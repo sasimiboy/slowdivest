@@ -7,6 +7,7 @@
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -16,6 +17,49 @@ BOT = "github-actions[bot]"
 def gh(path):
     out = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout
     return json.loads(out)
+
+
+# 질문에 한글 이름으로 나오는 미국 종목
+ALIAS = {"META": ("메타",), "NVDA": ("엔비디아",), "AAPL": ("애플",), "MSFT": ("마이크로소프트",), "GOOGL": ("구글", "알파벳"),
+         "AMZN": ("아마존",), "TSLA": ("테슬라",), "AVGO": ("브로드컴",), "TSM": ("TSMC",), "AMD": ("AMD",)}
+
+
+def repo_root():
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def data_brief(root, text):
+    """질문에 나온 종목의 시세·지표·재무만 간추린다. 큰 데이터 파일을 Claude가 통째로 읽지 않게."""
+    try:
+        m = json.load(open(os.path.join(root, "data", "market.json"), encoding="utf-8"))
+        f = json.load(open(os.path.join(root, "data", "fund.json"), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return ""
+    syms = m.get("symbols", {})
+    low = text.lower()
+    hit = []
+    for k, a in syms.items():
+        code = k.split(".")[0].lstrip("^")
+        label = str(a.get("label") or "")
+        if any(al in text for al in ALIAS.get(k, ())):
+            hit.append(k)
+            continue
+        if (len(code) >= 2 and re.search(r"(?<![A-Za-z0-9])" + re.escape(code.lower()) + r"(?![A-Za-z0-9])", low)) or (label and label.lower() in low):
+            hit.append(k)
+    out = ["\n## 저장소 숫자 (질문에 나온 종목, data/market.json·data/fund.json에서 발췌)",
+           f"시세 기준: {m.get('generated_at')}. 재무 기준: {f.get('generated_at')}."]
+    idx = {k: {x: syms[k].get(x) for x in ("label", "last", "asof", "dd_pct", "ma200_gap_pct", "above_ma200")} for k in ("^GSPC", "^NDX", "^KS11", "KRW=X", "^TNX") if k in syms}
+    out.append("지수 요약: " + json.dumps(idx, ensure_ascii=False))
+    for k in hit[:3]:
+        a = {x: v for x, v in syms[k].items() if x not in ("spark", "splits")}
+        out.append(f"\n### {k} 시세·기술적 지표\n" + json.dumps(a, ensure_ascii=False))
+        fs = f.get("stocks", {}).get(k)
+        if fs:
+            out.append(f"### {k} 재무\n" + json.dumps(fs, ensure_ascii=False))
+    if not hit:
+        out.append("질문에 나온 종목은 아직 수집 전이다. 숫자는 웹에서 찾고 출처를 붙인다.")
+    out.append("위 숫자가 있으니 data/ 파일은 읽지 않는다.")
+    return "\n".join(out)
 
 
 def main():
@@ -37,6 +81,7 @@ def main():
             parts.append(f"[사용자]\n{c['body']}\n")
         elif who == BOT:
             parts.append(f"[이전 답변]\n{c['body']}\n")
+    parts.append(data_brief(repo_root(), "\n".join(parts[4:])))
     parts.append("\n마지막 [사용자] 글에 답하라. 종목 분석이면 보고서 전체를 report/<키>.md에 쓰고, 최종 응답에는 지침대로 3~6줄 요약만 쓴다. 일반 질문이면 최종 응답에 답 전체를 쓴다.")
     sys.stdout.write("\n".join(parts))
 

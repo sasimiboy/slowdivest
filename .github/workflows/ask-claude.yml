@@ -27,7 +27,7 @@ jobs:
       contains(github.event.issue.labels.*.name, 'ask') &&
       !github.event.issue.pull_request
     runs-on: ubuntu-latest
-    timeout-minutes: 80
+    timeout-minutes: 50
     env:
       GH_TOKEN: ${{ github.token }}
       N: ${{ github.event.issue.number }}
@@ -47,7 +47,7 @@ jobs:
         run: python3 scripts/ask_build.py "$N" > "$RUNNER_TEMP/prompt.md"
       - name: Claude 실행
         id: run
-        timeout-minutes: 65
+        timeout-minutes: 40
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -58,10 +58,10 @@ jobs:
           # 복사할 때 섞인 줄바꿈·공백 제거 (터미널 폭에서 토큰이 두 줄로 잘려 복사되는 경우)
           CLAUDE_CODE_OAUTH_TOKEN=$(printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')
           export CLAUDE_CODE_OAUTH_TOKEN
-          DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Bash"]}}'
+          DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Read(./data/**)","Bash"]}}'
           set +e
           claude -p \
-            --model opus --effort high \
+            --model opus --effort medium --max-turns 45 \
             --output-format json \
             --permission-mode acceptEdits \
             --allowedTools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
