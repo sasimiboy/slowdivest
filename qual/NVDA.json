@@ -1,58 +1,419 @@
 {
   "symbol": "NVDA",
+  "label": "NVIDIA",
   "asof": "2026-12-09",
   "by": "Claude 웹 검색 (사람 검토 전)",
   "src": {
-    "q3": {"t": "NVIDIA 3분기(FY2027) 실적 보도자료", "u": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Third-Quarter-Fiscal-2027/", "d": "2026-11-17"},
-    "q2": {"t": "NVIDIA 2분기(FY2027) 실적 보도자료", "u": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Second-Quarter-Fiscal-2027/", "d": "2026-08"},
-    "ceo1": {"t": "8-K: CEO 교체 발표", "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvidiaannouncesceotransiti.htm", "d": "2026-11-12"},
-    "ceo2": {"t": "8-K: 황 CEO 복귀, 독립위원회 조사 계속", "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nov23pressrelease.htm", "d": "2026-11-23"},
-    "forbes": {"t": "Forbes: 사건 경과, 캘리포니아 조사 착수", "u": "https://forbes.com/sites/alisondurkee/2026/11/20/jensen-huang-ousted-timeline-of-the-nvidia-scandal-as-california-launches-investigation", "d": "2026-11-20"},
-    "nt": {"t": "Stock Analysis: 10-Q 지연, 내부통제 중대한 취약점", "u": "https://stockanalysis.com/news/nvidia-delays-10-q-material-weaknesses/", "d": "2026-12"},
-    "fin": {"t": "Finimize: 10-Q 기한 놓치고 통제 취약점 공시", "u": "https://finimize.com/content/nvidia-missed-its-10-q-deadline-and-flagged-control-weaknesses", "d": "2026-12"},
-    "china": {"t": "FourWeekMBA: 중국 비중 상반기 매출 7%", "u": "https://fourweekmba.com/ai-nvidias-china-exposure-in-5-numbers-7-of-first-half-sales/", "d": "2026-08"},
-    "rubin": {"t": "NVIDIA: Vera Rubin 양산", "u": "https://nvidianews.nvidia.com/news/vera-rubin-full-production-agentic-ai-factory", "d": "2026"},
-    "asic": {"t": "Tom's Hardware: 맞춤형 AI 칩 현황 (2026년 5월)", "u": "https://www.tomshardware.com/tech-industry/semiconductors/custom-ai-asics-examined-from-broadcom-to-mtia", "d": "2026-05"},
-    "fool": {"t": "Motley Fool: 아마존·알파벳 자체 칩은 위협인가", "u": "https://www.fool.com/investing/2026/05/07/are-amazon-and-alphabets-chips-a-threat-to-nvidia/", "d": "2026-05-07"},
-    "tsmc": {"t": "NVIDIA 10-K (FY2014) 위험요인: 파운드리 의존", "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581014000030/nvda-2014x10k.htm", "d": "2014-03"},
-    "samr": {"t": "JURIST: 중국 SAMR 예비조사서 반독점법 위반 판단", "u": "https://www.jurist.org/news/2025/09/china-finds-nvidia-violated-antimonopoly-law-in-preliminary-probe/", "d": "2025-09-15"},
-    "scmp": {"t": "SCMP: 수출통제 관련 상무부·법무부 검토", "u": "https://www.scmp.com/news/world/united-states-canada/article/3377195/us-told-nvidias-jensen-huang-he-not-under-investigation-vance-says", "d": "2026-11"},
-    "edgar": {"t": "SEC EDGAR NVIDIA 공시 목록", "u": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045810", "d": ""}
+    "q3": {
+      "t": "NVIDIA 3분기(FY2027) 실적 보도자료",
+      "u": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Third-Quarter-Fiscal-2027/",
+      "d": "2026-11-17"
+    },
+    "q2": {
+      "t": "NVIDIA 2분기(FY2027) 실적 보도자료",
+      "u": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Second-Quarter-Fiscal-2027/",
+      "d": "2026-08"
+    },
+    "ceo1": {
+      "t": "8-K: CEO 교체 발표",
+      "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000082/nvidiaannouncesceotransiti.htm",
+      "d": "2026-11-12"
+    },
+    "ceo2": {
+      "t": "8-K: 황 CEO 복귀, 독립위원회 조사 계속",
+      "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nov23pressrelease.htm",
+      "d": "2026-11-23"
+    },
+    "forbes": {
+      "t": "Forbes: 사건 경과, 캘리포니아 조사 착수",
+      "u": "https://forbes.com/sites/alisondurkee/2026/11/20/jensen-huang-ousted-timeline-of-the-nvidia-scandal-as-california-launches-investigation",
+      "d": "2026-11-20"
+    },
+    "nt": {
+      "t": "Stock Analysis: 10-Q 지연, 내부통제 중대한 취약점",
+      "u": "https://stockanalysis.com/news/nvidia-delays-10-q-material-weaknesses/",
+      "d": "2026-12"
+    },
+    "fin": {
+      "t": "Finimize: 10-Q 기한 놓치고 통제 취약점 공시",
+      "u": "https://finimize.com/content/nvidia-missed-its-10-q-deadline-and-flagged-control-weaknesses",
+      "d": "2026-12"
+    },
+    "china": {
+      "t": "FourWeekMBA: 중국 비중 상반기 매출 7%",
+      "u": "https://fourweekmba.com/ai-nvidias-china-exposure-in-5-numbers-7-of-first-half-sales/",
+      "d": "2026-08"
+    },
+    "rubin": {
+      "t": "NVIDIA: Vera Rubin 양산",
+      "u": "https://nvidianews.nvidia.com/news/vera-rubin-full-production-agentic-ai-factory",
+      "d": "2026"
+    },
+    "asic": {
+      "t": "Tom's Hardware: 맞춤형 AI 칩 현황 (2026년 5월)",
+      "u": "https://www.tomshardware.com/tech-industry/semiconductors/custom-ai-asics-examined-from-broadcom-to-mtia",
+      "d": "2026-05"
+    },
+    "fool": {
+      "t": "Motley Fool: 아마존·알파벳 자체 칩은 위협인가",
+      "u": "https://www.fool.com/investing/2026/05/07/are-amazon-and-alphabets-chips-a-threat-to-nvidia/",
+      "d": "2026-05-07"
+    },
+    "tsmc": {
+      "t": "NVIDIA 10-K (FY2014) 위험요인: 파운드리 의존",
+      "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581014000030/nvda-2014x10k.htm",
+      "d": "2014-03"
+    },
+    "samr": {
+      "t": "JURIST: 중국 SAMR 예비조사서 반독점법 위반 판단",
+      "u": "https://www.jurist.org/news/2025/09/china-finds-nvidia-violated-antimonopoly-law-in-preliminary-probe/",
+      "d": "2025-09-15"
+    },
+    "scmp": {
+      "t": "SCMP: 수출통제 관련 상무부·법무부 검토",
+      "u": "https://www.scmp.com/news/world/united-states-canada/article/3377195/us-told-nvidias-jensen-huang-he-not-under-investigation-vance-says",
+      "d": "2026-11"
+    },
+    "edgar": {
+      "t": "SEC EDGAR NVIDIA 공시 목록",
+      "u": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001045810",
+      "d": ""
+    }
   },
   "segments": [
-    {"name": "데이터센터", "val": "$107.6B", "share": 0.929, "period": "FY2027 3분기 (2026-10-25 종료)", "note": "전년 대비 +110%. 하이퍼스케일러 $60.1B, AI 클라우드·산업·기업 $47.5B", "src": ["q3"]},
-    {"name": "에지 컴퓨팅", "val": "$8.2B", "share": 0.071, "period": "FY2027 3분기", "note": "전년 대비 +42%", "src": ["q3"]}
+    {
+      "name": "데이터센터",
+      "val": "$107.6B",
+      "share": 0.929,
+      "period": "FY2027 3분기 (2026-10-25 종료)",
+      "note": "전년 대비 +110%. 하이퍼스케일러 $60.1B, AI 클라우드·산업·기업 $47.5B",
+      "src": [
+        "q3"
+      ]
+    },
+    {
+      "name": "에지 컴퓨팅",
+      "val": "$8.2B",
+      "share": 0.071,
+      "period": "FY2027 3분기",
+      "note": "전년 대비 +42%",
+      "src": [
+        "q3"
+      ]
+    }
   ],
   "competitors": [
-    {"name": "구글 TPU", "area": "AI 가속기 (자체 칩)", "note": "하이퍼스케일러 자체 칩 중 가장 성숙. 외부 판매 검토 보도", "src": ["asic", "fool"]},
-    {"name": "아마존 Trainium", "area": "AI 가속기 (자체 칩)", "note": "Trainium3 거의 매진 보도, 전 세대 대비 가격 대비 성능 30~40% 개선(아마존 주장)", "src": ["fool"]},
-    {"name": "브로드컴 (맞춤형 ASIC 설계)", "area": "AI 가속기 설계 대행", "note": "하이퍼스케일러 자체 칩 설계 협력", "src": ["asic"]},
-    {"name": "AMD", "area": "GPU", "note": "범용 GPU 경쟁사. 이번 조사에서 점유율 수치는 확인하지 않음", "src": []}
+    {
+      "name": "구글 TPU",
+      "area": "AI 가속기 (자체 칩)",
+      "note": "하이퍼스케일러 자체 칩 중 가장 성숙. 외부 판매 검토 보도",
+      "src": [
+        "asic",
+        "fool"
+      ]
+    },
+    {
+      "name": "아마존 Trainium",
+      "area": "AI 가속기 (자체 칩)",
+      "note": "Trainium3 거의 매진 보도, 전 세대 대비 가격 대비 성능 30~40% 개선(아마존 주장)",
+      "src": [
+        "fool"
+      ]
+    },
+    {
+      "name": "브로드컴 (맞춤형 ASIC 설계)",
+      "area": "AI 가속기 설계 대행",
+      "note": "하이퍼스케일러 자체 칩 설계 협력",
+      "src": [
+        "asic"
+      ]
+    },
+    {
+      "name": "AMD",
+      "area": "GPU",
+      "note": "범용 GPU 경쟁사. 이번 조사에서 점유율 수치는 확인하지 않음",
+      "src": []
+    }
   ],
   "trends": [
-    {"t": "자체 칩은 추론, NVIDIA는 학습", "d": "맞춤형 칩이 대규모 추론을 맡고 NVIDIA는 최첨단 모델 학습을 맡는 분업 구도라는 분석", "src": ["asic"]},
-    {"t": "점유율 추정이 출처마다 다름", "d": "AI 칩 시장 약 70%(Tom's Hardware) / AI 가속기 매출 약 80%(다른 매체). 둘 다 추정치", "src": ["asic"]},
-    {"t": "중국 데이터센터 매출 0 가정", "d": "4분기 가이던스는 중국 데이터센터 컴퓨트 매출을 가정하지 않음. 3분기 호퍼 $2.4B 중국 출하", "src": ["q3"]}
+    {
+      "t": "자체 칩은 추론, NVIDIA는 학습",
+      "d": "맞춤형 칩이 대규모 추론을 맡고 NVIDIA는 최첨단 모델 학습을 맡는 분업 구도라는 분석",
+      "src": [
+        "asic"
+      ]
+    },
+    {
+      "t": "점유율 추정이 출처마다 다름",
+      "d": "AI 칩 시장 약 70%(Tom's Hardware) / AI 가속기 매출 약 80%(다른 매체). 둘 다 추정치",
+      "src": [
+        "asic"
+      ]
+    },
+    {
+      "t": "중국 데이터센터 매출 0 가정",
+      "d": "4분기 가이던스는 중국 데이터센터 컴퓨트 매출을 가정하지 않음. 3분기 호퍼 $2.4B 중국 출하",
+      "src": [
+        "q3"
+      ]
+    }
   ],
   "swot": {
-    "s": [{"t": "데이터센터 매출 전년 대비 +110%", "src": ["q3"]}, {"t": "CUDA 표준화로 전환 비용", "src": ["fool"]}],
-    "w": [{"t": "CEO 관련 조사 진행, 내부통제 중대한 취약점", "src": ["ceo2", "nt"]}, {"t": "매출의 93%가 데이터센터 한 부문", "src": ["q3"]}],
-    "o": [{"t": "Vera Rubin 양산·출하 (AWS, 구글 클라우드, MS, OCI)", "src": ["rubin"]}],
-    "t": [{"t": "대형 고객의 자체 칩 확대", "src": ["asic", "fool"]}, {"t": "중국 수출 제한, 중국 반독점 조사", "src": ["q3", "samr"]}]
+    "s": [
+      {
+        "t": "데이터센터 매출 전년 대비 +110%",
+        "src": [
+          "q3"
+        ]
+      },
+      {
+        "t": "CUDA 표준화로 전환 비용",
+        "src": [
+          "fool"
+        ]
+      }
+    ],
+    "w": [
+      {
+        "t": "CEO 관련 조사 진행, 내부통제 중대한 취약점",
+        "src": [
+          "ceo2",
+          "nt"
+        ]
+      },
+      {
+        "t": "매출의 93%가 데이터센터 한 부문",
+        "src": [
+          "q3"
+        ]
+      }
+    ],
+    "o": [
+      {
+        "t": "Vera Rubin 양산·출하 (AWS, 구글 클라우드, MS, OCI)",
+        "src": [
+          "rubin"
+        ]
+      }
+    ],
+    "t": [
+      {
+        "t": "대형 고객의 자체 칩 확대",
+        "src": [
+          "asic",
+          "fool"
+        ]
+      },
+      {
+        "t": "중국 수출 제한, 중국 반독점 조사",
+        "src": [
+          "q3",
+          "samr"
+        ]
+      }
+    ]
   },
   "checks": {
-    "g1": {"hit": true, "ev": "11/12 CEO 사임 → 11/23 복귀. 독립위원회 조사 계속, 캘리포니아 조사 착수 보도", "src": ["ceo1", "ceo2", "forbes"]},
-    "g2": {"hit": true, "ev": "NT 10-Q에서 재무보고 내부통제의 중대한 취약점(공개되지 않은 이해충돌 관련) 공시. 과거 재무제표 수정은 없다고 밝힘", "src": ["nt", "fin"]},
-    "g4": {"hit": true, "ev": "2026-11-12 CEO 사임, 11-23 복귀 (12개월 안의 CEO 변동)", "src": ["ceo1", "ceo2"]},
-    "g5": {"hit": false, "ev": "보통주 한 종류. 차등의결권 구조 없음 (EDGAR 표지에서 직접 확인 권장)", "src": ["edgar"]},
-    "c1": {"hit": true, "ev": "AI 칩 점유율 약 70~80% 추정 (출처마다 다름)", "src": ["asic"]},
-    "c2": {"hit": true, "ev": "많은 AI 기업이 CUDA로 표준화. 모든 클라우드에서 돌아가는 범용성", "src": ["fool"]},
-    "c4": {"hit": true, "ev": "Vera Rubin 양산·출하", "src": ["rubin"]},
-    "c5": {"hit": false, "ev": "최대 고객인 구글·아마존·메타가 자체 칩(TPU·Trainium·MTIA) 확대", "src": ["asic", "fool"]},
-    "r1": {"hit": true, "ev": "데이터센터 92.9% (3분기)", "src": ["q3"]},
-    "r2": {"hit": true, "ev": "고객 1곳이 2분기 매출의 16%", "src": ["q2"]},
-    "r3": {"hit": true, "ev": "중국 데이터센터 매출 0 가정(수출 제한). 수출통제 관련 상무부·법무부 검토 보도", "src": ["q3", "china", "scmp"]},
-    "r4": {"hit": true, "ev": "웨이퍼 대부분을 TSMC에 의존, 대체 공급처 확보에 1년 이상. 근거가 FY2014 10-K라 최신 문구는 미확인", "src": ["tsmc"]},
-    "r5": {"hit": true, "ev": "중국 SAMR 예비조사에서 반독점법(멜라녹스 인수 조건) 위반 판단, 추가 조사 후 제재 결정 예정. 이후 종결 여부는 찾지 못함", "src": ["samr"]}
+    "g1": {
+      "hit": true,
+      "ev": "11/12 CEO 사임 → 11/23 복귀. 독립위원회 조사 계속, 캘리포니아 조사 착수 보도",
+      "src": [
+        "ceo1",
+        "ceo2",
+        "forbes"
+      ]
+    },
+    "g2": {
+      "hit": true,
+      "ev": "NT 10-Q에서 재무보고 내부통제의 중대한 취약점(공개되지 않은 이해충돌 관련) 공시. 과거 재무제표 수정은 없다고 밝힘",
+      "src": [
+        "nt",
+        "fin"
+      ]
+    },
+    "g4": {
+      "hit": true,
+      "ev": "2026-11-12 CEO 사임, 11-23 복귀 (12개월 안의 CEO 변동)",
+      "src": [
+        "ceo1",
+        "ceo2"
+      ]
+    },
+    "g5": {
+      "hit": false,
+      "ev": "보통주 한 종류. 차등의결권 구조 없음 (EDGAR 표지에서 직접 확인 권장)",
+      "src": [
+        "edgar"
+      ]
+    },
+    "c1": {
+      "hit": true,
+      "ev": "AI 칩 점유율 약 70~80% 추정 (출처마다 다름)",
+      "src": [
+        "asic"
+      ]
+    },
+    "c2": {
+      "hit": true,
+      "ev": "많은 AI 기업이 CUDA로 표준화. 모든 클라우드에서 돌아가는 범용성",
+      "src": [
+        "fool"
+      ]
+    },
+    "c4": {
+      "hit": true,
+      "ev": "Vera Rubin 양산·출하",
+      "src": [
+        "rubin"
+      ]
+    },
+    "c5": {
+      "hit": false,
+      "ev": "최대 고객인 구글·아마존·메타가 자체 칩(TPU·Trainium·MTIA) 확대",
+      "src": [
+        "asic",
+        "fool"
+      ]
+    },
+    "r1": {
+      "hit": true,
+      "ev": "데이터센터 92.9% (3분기)",
+      "src": [
+        "q3"
+      ]
+    },
+    "r2": {
+      "hit": true,
+      "ev": "고객 1곳이 2분기 매출의 16%",
+      "src": [
+        "q2"
+      ]
+    },
+    "r3": {
+      "hit": true,
+      "ev": "중국 데이터센터 매출 0 가정(수출 제한). 수출통제 관련 상무부·법무부 검토 보도",
+      "src": [
+        "q3",
+        "china",
+        "scmp"
+      ]
+    },
+    "r4": {
+      "hit": true,
+      "ev": "웨이퍼 대부분을 TSMC에 의존, 대체 공급처 확보에 1년 이상. 근거가 FY2014 10-K라 최신 문구는 미확인",
+      "src": [
+        "tsmc"
+      ]
+    },
+    "r5": {
+      "hit": true,
+      "ev": "중국 SAMR 예비조사에서 반독점법(멜라녹스 인수 조건) 위반 판단, 추가 조사 후 제재 결정 예정. 이후 종결 여부는 찾지 못함",
+      "src": [
+        "samr"
+      ]
+    }
+  },
+  "buffett": {
+    "asof": "2026-12-09",
+    "by": "Claude (주주서한 1977–2025 읽기 메모 기준, 사람 검토 전)",
+    "summary": "서한 원칙으로는 지금 매수 근거가 서지 않습니다. 수익성 숫자는 훌륭한 사업의 모습이지만, 능력 범위와 경영진이라는 두 관문을 통과하지 못합니다.",
+    "needs": [
+      "CEO 관련 독립 조사의 결론, 그리고 분기보고서(10-Q)의 정상 제출과 내부통제 취약점 해소 확인",
+      "10년 뒤에도 고객이 NVIDIA 칩을 쓸 이유를 한 문단으로 설명할 수 있을 것 (못 하면 능력 범위 밖)",
+      "그 뒤 가격: 이익수익률을 국채 금리와 비교했을 때 불확실성을 감당할 만큼 높은지"
+    ],
+    "points": [
+      {
+        "k": "능력 범위",
+        "s": "concern",
+        "view": "AI 가속기는 1~2년마다 제품 세대가 바뀌는 산업입니다. 서한은 기술이 많은 사업은 이해하지 못한다고 했고, 기술 변화가 빠른 산업은 장기 경제성을 평가할 수 없다고 봤습니다. 원의 크기보다 경계를 아는 것이 중요하다는 기준으로 보면 경계 밖일 가능성이 큽니다",
+        "letters": [
+          1990,
+          1993,
+          1996,
+          1999
+        ],
+        "quote": "if there's lots of technology, we won't understand it"
+      },
+      {
+        "k": "해자",
+        "s": "concern",
+        "view": "지금의 높은 마진·ROE는 해자가 있는 사업의 결과처럼 보입니다. 다만 우위의 상당 부분이 매 세대 신제품(Vera Rubin)으로 유지되고, 서한은 계속 다시 쌓아야 하는 해자는 결국 해자가 아니라고 봅니다. CUDA 생태계의 전환 비용은 더 오래가는 부분이고, 최대 고객들이 자체 칩을 늘리는 것이 해자의 시험대입니다",
+        "letters": [
+          1986,
+          2007
+        ],
+        "quote": "A moat that must be continuously rebuilt will eventually be no moat at all.",
+        "facts": [
+          "rubin",
+          "asic",
+          "fool"
+        ]
+      },
+      {
+        "k": "경영진",
+        "s": "concern",
+        "view": "CEO 관련 독립위원회 조사가 진행 중이고, 내부통제 중대한 취약점과 분기보고서 지연이 겹쳤습니다. 서한은 정직하고 유능한 경영진을 종목 선택 4기준에 넣었고, 이사회의 핵심 과제를 정직한 CEO를 찾고 지키는 것으로 봤습니다. 나쁜 소식은 줄줄이 나온다(바퀴벌레)는 경고와, 실망한 경영진의 종목을 천천히 판 Tesco를 실수로 꼽은 것을 함께 보면 결론 전까지는 판단 보류가 서한에 맞습니다",
+        "letters": [
+          1977,
+          2002,
+          2014,
+          2019
+        ],
+        "facts": [
+          "ceo2",
+          "nt"
+        ]
+      },
+      {
+        "k": "한 사람에 대한 의존",
+        "s": "concern",
+        "view": "서한은 슈퍼스타 경영자에 의존하는 사업은 위대한 사업이 아니라고 봤습니다(뇌외과의 vs Mayo Clinic). CEO 사임·복귀 과정에서 주가와 회사가 한 사람에게 크게 묶여 있음이 드러났습니다",
+        "letters": [
+          2007
+        ],
+        "facts": [
+          "ceo1",
+          "ceo2"
+        ]
+      },
+      {
+        "k": "꾸준한 수익력",
+        "s": "open",
+        "view": "이익이 1년 새 크게 늘었지만, 서한의 인수 기준은 전망이 아니라 이미 입증된 꾸준한 수익력입니다. 매출의 93%가 데이터센터이고 고객 1곳이 16%라, 고객 투자 주기가 꺾일 때의 이익은 현재 수집 범위(8개 분기)로 확인할 수 없습니다",
+        "letters": [
+          1982
+        ],
+        "facts": [
+          "q3",
+          "q2"
+        ]
+      },
+      {
+        "k": "이익의 질",
+        "s": "open",
+        "view": "위 숫자 칸의 잉여현금흐름이 순이익보다 작고, 주식보상비용은 이 사이트 데이터에 없습니다. 서한은 주식보상을 비용으로 봐야 한다고 했습니다",
+        "letters": [
+          1986,
+          2015
+        ]
+      },
+      {
+        "k": "가격",
+        "s": "open",
+        "view": "PER은 과거 분포의 하단이지만, 서한의 가격 판단은 '덤불 속 새가 언제, 몇 마리, 얼마나 확실히 나오나'입니다. 확실성이 낮은 사업은 같은 PER도 비쌉니다. 좋은 사업이라도 적정 가격이어야 한다는 기준은 그대로입니다",
+        "letters": [
+          1989,
+          2000,
+          2012
+        ]
+      }
+    ],
+    "questions": [
+      "10년 뒤 이 회사의 이익을 대략이라도 말할 수 있나? 못 하면 원 밖이다.",
+      "CEO가 내일 떠나도 이 사업의 경제성은 그대로인가?",
+      "구글·아마존·메타가 자체 칩으로 옮겨도 남는 고객과 마진은 얼마인가?",
+      "주식보상까지 비용으로 넣은 오너 이익은 얼마이고, 그 대비 지금 가격은 국채보다 나은가?"
+    ]
   }
 }

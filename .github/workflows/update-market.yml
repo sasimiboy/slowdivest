@@ -8,6 +8,8 @@ on:
     branches: [main]
     paths:
       - "stocks/**"          # 사이트에서 종목을 추가·삭제하면 바로 수집
+      - "track/**"           # 대시보드에서 검색해 추적 요청한 종목
+      - "qual/**"            # 정성 조사·버핏 시각 파일 (최근 분석 목록 갱신)
       - "watchlist.json"
       - "scripts/**"
   workflow_dispatch:
@@ -35,15 +37,16 @@ jobs:
         run: |
           echo "DART 키 등록: $([ -n "$DART_API_KEY" ] && echo 예 || echo 아니오)"
           echo "SEC 연락처 등록: $([ -n "$SEC_USER_AGENT" ] && echo 예 || echo 아니오)"
+          python3 scripts/symbols.py || echo "종목 목록 갱신 실패 (기존 목록 유지)"
           python3 scripts/fetch_market.py
       - name: 변경 시 커밋
         run: |
-          if git diff --quiet -- data/; then
+          if git diff --quiet -- data/ && [ -z "$(git ls-files --others --exclude-standard data/)" ]; then
             echo "변경 없음"; exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/market.json data/fund.json
+          git add data/market.json data/fund.json $( [ -f data/symbols.json ] && echo data/symbols.json )
           git commit -m "시세 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"
           for i in 1 2 3; do
             git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0

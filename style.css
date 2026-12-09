@@ -1,4 +1,4 @@
-/* 관점별 색: 우리 규칙 = rose, 버핏 = dusk, GPT 방식 = teal. 색을 섞지 않는다. */
+/* 관점별 색: 우리 규칙 = rose, 버핏 = dusk, 매수 판단 = teal. 색을 섞지 않는다. */
 :root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--panel2:#2d1d36;--ink:#f6f1f7;--mute:#b9a9c2;--line:#3a2843;--rose:#ff8fa3;--dusk:#a893c4;--teal:#6fd0c8;--ok:#7fd6a5;--bad:#ff6b6b;--warn:#ffd166}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -121,3 +121,22 @@ code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:5px}
 @media(max-width:760px){.pickrow{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}.rt>div.gp::before{content:"GPT 방식 · ";color:var(--teal)}}
 #gpBody h4{margin:14px 0 4px;font:600 14px Inter,"Noto Sans KR",sans-serif;color:var(--teal)}
 #gpBody .r .d a{color:var(--teal)}
+/* 대시보드 */
+.search{position:relative;margin-top:16px}
+.search .big{display:block;font:600 15px Inter,"Noto Sans KR",sans-serif;margin-bottom:6px}
+#q{font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;width:100%}
+#q:focus{border-color:var(--teal);outline:none}
+.qlist{list-style:none;margin:6px 0 0;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;max-height:360px;overflow:auto;position:absolute;left:16px;right:16px;z-index:4}
+.qlist li{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.qlist li[aria-selected=true],.qlist li:hover{background:var(--panel)}
+.qlist li b{color:var(--teal);min-width:5.5em}
+.result{margin-top:16px;border-color:color-mix(in srgb,var(--teal) 45%,var(--line))}
+.rhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:8px}
+.rhead h2{margin:0}
+.ask textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;resize:vertical}
+.askrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0 6px}
+.askrow .chk{margin-right:auto}
+#home td a{color:var(--ink)}
+.bzsum{margin:8px 0 12px;border-color:color-mix(in srgb,var(--dusk) 45%,var(--line))}
+.bzsum ul{margin:8px 0 0;padding-left:1.2em;color:var(--mute)}
+.askrow .chk{display:flex;align-items:center;gap:8px}

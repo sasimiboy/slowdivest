@@ -74,14 +74,33 @@ const DRAFT0 = {pick: '', type: 'idx_sp', amt: 500000, why: 'monthly', theme: ''
 let draft = Object.assign({}, DRAFT0, store.get('sd.draft', {}));
 const mk = sym => M && M.symbols ? M.symbols[sym] : null;
 const mineList = () => (M && Array.isArray(M.mine) ? M.mine : []).map(x => typeof x === 'string' ? {symbol: x} : x);
+const trackList = () => (M && Array.isArray(M.track) ? M.track : []);
+// 개별주 전체 (내 종목 + 대시보드에서 추적 요청한 종목)
+const stockList = () => mineList().filter(m => m.kind === 'stock').map(m => ({...m, own: 'mine'}))
+  .concat(trackList().filter(m => m.kind === 'stock').map(m => ({...m, own: 'track'})));
+const fundOf = sym => F && F.stocks ? F.stocks[sym] || null : null;
+const TODAY = () => new Date(new Date().toLocaleString('en-US', {timeZone: 'Asia/Seoul'}));
+function daysAgo(d) { if (!d) return null; return Math.max(0, Math.floor((TODAY() - new Date(d + 'T00:00:00')) / 864e5)); }
+const agoTxt = d => { const n = daysAgo(d); return n == null ? '—' : n === 0 ? '오늘' : n + '일 전'; };
+function stockOptions(list, sel) {
+  if (!list.length) return '<option value="">개별주 없음</option>';
+  const g = (own, l) => { const x = list.filter(m => m.own === own); return x.length ? `<optgroup label="${l}">${x.map(m => `<option value="${esc(m.symbol)}"${m.symbol === sel ? ' selected' : ''}>${esc(m.label || m.symbol)} (${esc(m.symbol)})</option>`).join('')}</optgroup>` : ''; };
+  return g('mine', '내 종목') + g('track', '추적 종목');
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove(); return ok;
+  }
+}
 
 // ---------- 라우팅 ----------
-const VIEWS = ['market', 'mine', 'ours', 'buffett', 'gpt', 'compare'];
-const OLD = {signals: 'ours', portfolio: 'mine', check: 'ours', rules: 'compare'};
+const VIEWS = ['home', 'market', 'mine', 'ours', 'buffett', 'judge', 'compare'];
+const OLD = {signals: 'ours', portfolio: 'mine', check: 'ours', rules: 'compare', gpt: 'judge'};
 function route() {
-  let h = (location.hash || '#market').slice(1);
+  let h = (location.hash || '#home').slice(1);
   h = OLD[h] || h;
-  const v = VIEWS.includes(h) ? h : 'market';
+  const v = VIEWS.includes(h) ? h : 'home';
   VIEWS.forEach(id => { document.getElementById(id).hidden = id !== v; });
   $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v));
   window.scrollTo(0, 0);
@@ -100,8 +119,9 @@ async function load() {
   renderAll();
 }
 function renderAll() {
+  renderHome();
   renderMarket(); renderStocks(); renderHolds();
-  renderOurs(); renderBuffett(); renderGpt(); renderCompare();
+  renderOurs(); renderBuffett(); renderBuffettStock(); renderGpt(); renderCompare();
   renderBuyForms(); renderBuy();
 }
 
@@ -262,7 +282,7 @@ const BF = {
 const BF_LENS = {us: ['pick', 'type', 'amt', 'why', 'theme', 'sidecar', 'event', 'cyclical', 'reason'], bz: ['pick', 'type', 'amt', 'hold10', 'forecast', 'sellwin']};
 function pickOptions() {
   const wl = M ? Object.values(M.symbols).filter(a => a.kind === 'etf' || a.kind === 'stock') : [];
-  return [['', '직접 입력']].concat(wl.map(a => ['m:' + a.symbol, `${a.label} (${a.symbol})`])).concat(holds.map((h, i) => ['h:' + i, '보유: ' + h.name]));
+  return [['', '직접 입력']].concat(wl.map(a => ['m:' + a.symbol, `${a.label} (${a.symbol})${a.tracked && !a.mine ? ' · 추적' : ''}`])).concat(holds.map((h, i) => ['h:' + i, '보유: ' + h.name]));
 }
 function renderBuyForms() {
   const po = pickOptions(), to = Object.entries(TYPES).map(([k, v]) => [k, v.l]);
@@ -546,7 +566,7 @@ function renderBuffettBuy() {
 }
 
 // =====================================================================
-// 관점 3: GPT 방식 (품질 · 가격 · 시점 · 위험 분리, 계산식 고정)
+// 관점 3: 매수 판단 (품질 · 가격 · 시점 · 위험 분리, 계산식 고정)
 // =====================================================================
 // 기준표: 방향 high = 클수록 좋음, low = 작을수록 좋음. [기준값, 원점수] 순서로 검사.
 const MET = {
@@ -665,26 +685,25 @@ function quality(fi, ql) {
   return {items, score, wUsed, conf, grade: score == null ? null : GRADE(score)};
 }
 
-function gpPickOptions() {
-  return mineList().filter(m => m.kind === 'stock');
-}
+function gpPickOptions() { return stockList(); }
 let gpSel = store.get('sd.gp', '');
 const QL = {};  // 종목 → 정성 조사 파일 (없으면 null)
 async function loadQual(sym) {
   if (sym in QL) return;
+  if (M && Array.isArray(M.qual) && !M.qual.some(x => x.symbol === sym)) { QL[sym] = null; return; }  // 조사 파일 없음 (목록 기준)
   QL[sym] = undefined;
   try { QL[sym] = await getJSON('qual/' + encodeURIComponent(sym) + '.json'); } catch (e) { QL[sym] = null; }
-  if (sym === gpSel) renderGpt();
+  renderGpt(); renderBuffettStock(); renderHome();
 }
 $('#gpPick').addEventListener('change', () => { gpSel = $('#gpPick').value; store.set('sd.gp', gpSel); renderGpt(); });
 
 function renderGpt() {
   const list = gpPickOptions();
   if (!list.find(m => m.symbol === gpSel)) gpSel = list.length ? list[0].symbol : '';
-  $('#gpPick').innerHTML = list.length ? list.map(m => `<option value="${esc(m.symbol)}"${m.symbol === gpSel ? ' selected' : ''}>${esc(m.label || m.symbol)} (${esc(m.symbol)})</option>`).join('') : '<option value="">개별주 없음</option>';
+  $('#gpPick').innerHTML = stockOptions(list, gpSel);
   $('#gpMeta').textContent = F ? `재무 수집 ${F.generated_at}` : '재무 파일을 아직 불러오지 못했습니다.';
   const body = $('#gpBody');
-  if (!gpSel) { body.innerHTML = '<p class="sub">내 종목 탭에서 개별주를 추가하세요.</p>'; return; }
+  if (!gpSel) { body.innerHTML = '<p class="sub">대시보드에서 종목을 검색하거나 내 종목 탭에서 개별주를 추가하세요.</p>'; return; }
   const a = mk(gpSel), f = F && F.stocks ? F.stocks[gpSel] : null, fi = f && f.fin;
   if (!a) { body.innerHTML = '<p class="sub">이 종목의 시세가 아직 없습니다. 자동 수집 뒤 다시 보세요.</p>'; return; }
   const cur = a.currency;
@@ -692,21 +711,8 @@ function renderGpt() {
   let html = '';
 
   // ---- 요약: 네 가지 판정을 따로
-  if (!(gpSel in QL)) loadQual(gpSel);
-  const ql = QL[gpSel] || null;
-  const Q = fi ? quality(fi, ql) : null;
-  const ph = fi ? (fi.per_hist_5y && fi.per_hist_5y.p50 ? fi.per_hist_5y : fi.per_hist_10y && fi.per_hist_10y.p50 ? fi.per_hist_10y : null) : null;
-  const pn = fi && fi.per_now;
-  const priceTxt = pn && pn.per ? `${num(pn.per, 1)}배` : '—';
-  const pos = pn && pn.per && ph && fin(ph.now_pctile) ? ph.now_pctile : null;
-  const posTxt = pos == null ? '과거 분포 없음' : `과거 ${ph.years}년 PER 중 하위 ${Math.round(pos * 100)}% 위치 · ${pos < 0.25 ? '분포 하단' : pos > 0.75 ? '분포 상단' : '분포 중간'}`;
-  const rr = riskReward(fi, a, ph);
-  html += `<div class="scorebar">
-    ${scoreBox('gp', '기업 품질', Q && Q.grade ? `${Q.grade} · ${Math.round(Q.score)}점` : '미확인', Q ? `반영 비중 ${Q.wUsed}/100 · 신뢰도 ${Q.conf}` : '재무 없음')}
-    ${scoreBox('gp', '가격 (현재 PER)', priceTxt, posTxt)}
-    ${scoreBox('gp', '시점 (추세)', a.above_ma200 ? '200일선 위' : '200일선 아래', `200일선 대비 ${fin(a.ma200_gap_pct) ? pct(a.ma200_gap_pct) : '—'} · 고점 대비 ${pct(a.dd_pct)}`)}
-    ${scoreBox('gp', '리스크 대비 보상', rr && fin(rr.ratio) ? num(rr.ratio, 2) + ' : 1' : '계산 불가', rr ? rr.note : '재무 없음')}
-  </div><p class="sub">네 칸은 서로 합치지 않습니다. 각 칸의 계산식은 아래에 있습니다.</p>`;
+  const J = judgeCore(gpSel), ql = J.ql, Q = J.Q, ph = J.ph, pn = J.pn, rr = J.rr;
+  html += J.boxes + '<p class="sub">네 칸은 서로 합치지 않습니다. 각 칸의 계산식은 아래에 있습니다.</p>';
 
   // ---- PART I 재무
   html += `<h2 class="mt">1. 재무 (최근 4개 분기 합)</h2>`;
@@ -817,12 +823,236 @@ function qualSections(ql) {
   if (sw) h += `<h3 class="mt3">SWOT</h3><div class="scroll"><table class="tbl"><tbody>${[['s', '강점'], ['w', '약점'], ['o', '기회'], ['t', '위협']].map(([k, l]) => `<tr><td>${l}</td><td>${(sw[k] || []).map(x => `${esc(x.t)}<span class="sub">${srcLinks(ql, x.src)}</span>`).join('<br>') || '—'}</td></tr>`).join('')}</tbody></table></div>`;
   return h;
 }
+// 매수 판단 요약 (대시보드와 매수 판단 탭이 같이 씀)
+function judgeCore(sym) {
+  const a = mk(sym), f = fundOf(sym), fi = f && f.fin;
+  if (sym && !(sym in QL)) loadQual(sym);
+  const ql = QL[sym] || null;
+  const Q = fi ? quality(fi, ql) : null;
+  const ph = fi ? (fi.per_hist_5y && fi.per_hist_5y.p50 ? fi.per_hist_5y : fi.per_hist_10y && fi.per_hist_10y.p50 ? fi.per_hist_10y : null) : null;
+  const pn = fi && fi.per_now;
+  const pos = pn && pn.per && ph && fin(ph.now_pctile) ? ph.now_pctile : null;
+  const posTxt = pos == null ? '과거 분포 없음' : `과거 ${ph.years}년 PER 중 하위 ${Math.round(pos * 100)}% 위치 · ${pos < 0.25 ? '분포 하단' : pos > 0.75 ? '분포 상단' : '분포 중간'}`;
+  const rr = a ? riskReward(fi, a, ph) : null;
+  const boxes = a ? `<div class="scorebar">
+    ${QL[sym] === undefined && fi ? scoreBox('gp', '기업 품질', '…', '정성 조사 불러오는 중') : scoreBox('gp', '기업 품질', Q && Q.grade ? `${Q.grade} · ${Math.round(Q.score)}점` : '미확인', Q ? `반영 비중 ${Q.wUsed}/100 · 신뢰도 ${Q.conf}` : '재무 없음')}
+    ${scoreBox('gp', '가격 (현재 PER)', pn && pn.per ? `${num(pn.per, 1)}배` : '—', posTxt)}
+    ${scoreBox('gp', '시점 (추세)', a.above_ma200 ? '200일선 위' : '200일선 아래', `200일선 대비 ${fin(a.ma200_gap_pct) ? pct(a.ma200_gap_pct) : '—'} · 고점 대비 ${pct(a.dd_pct)}`)}
+    ${scoreBox('gp', '리스크 대비 보상', rr && fin(rr.ratio) ? num(rr.ratio, 2) + ' : 1' : '계산 불가', rr ? rr.note : '재무 없음')}
+  </div>` : '';
+  return {a, f, fi, ql, Q, ph, pn, pos, rr, boxes};
+}
 function riskReward(fi, a, ph) {
   if (!fi || !fi.per_now || !(fi.per_now.eps > 0) || !ph) return null;
   const e = fi.per_now.eps, lo = e * ph.p10, hi = e * ph.p50, p = a.last;
   if (p <= lo) return {lo, hi, ratio: null, note: '현재가가 하단보다 낮음 (과거 분포 하단 이탈)'};
   if (p >= hi) return {lo, hi, ratio: 0, note: '현재가가 상단 이상 (보상 여지 없음)'};
   return {lo, hi, ratio: (hi - p) / (p - lo), note: `상단까지 ${pct((hi / p - 1) * 100)}, 하단까지 ${pct((lo / p - 1) * 100)}`};
+}
+
+// =====================================================================
+// 대시보드: 종목 검색 → 매수 판단 요약, 최근 분석, 질문 문구
+// =====================================================================
+const SITE = `https://${REPO.split('/')[0]}.github.io/${REPO.split('/')[1]}/`;
+// 한글로 자주 찾는 미국 종목 (SEC 목록은 영문 회사명뿐이라 보조)
+const KO = {'엔비디아': 'NVDA', '애플': 'AAPL', '마이크로소프트': 'MSFT', '메타': 'META', '페이스북': 'META', '구글': 'GOOGL', '알파벳': 'GOOGL',
+  '아마존': 'AMZN', '테슬라': 'TSLA', '브로드컴': 'AVGO', '넷플릭스': 'NFLX', '버크셔': 'BRK-B', '코카콜라': 'KO', '인텔': 'INTC', '티에스엠씨': 'TSM', '대만반도체': 'TSM',
+  '팔란티어': 'PLTR', '코스트코': 'COST', '비자': 'V', '마스터카드': 'MA', '일라이릴리': 'LLY', '오라클': 'ORCL', '퀄컴': 'QCOM', '마이크론': 'MU',
+  '제이피모건': 'JPM', '월마트': 'WMT', '디즈니': 'DIS', '나이키': 'NKE', '스타벅스': 'SBUX', '맥도날드': 'MCD', '펩시': 'PEP', '존슨앤존슨': 'JNJ',
+  '엑슨모빌': 'XOM', '쿠팡': 'CPNG', '어도비': 'ADBE', '세일즈포스': 'CRM', '아이비엠': 'IBM', '에이엠디': 'AMD', '유나이티드헬스': 'UNH', '아메리칸익스프레스': 'AXP'};
+let SYMS = null, symsLoading = null;
+function loadSymbols() {
+  if (SYMS) return Promise.resolve(SYMS);
+  if (!symsLoading) symsLoading = getJSON('data/symbols.json').then(d => (SYMS = d)).catch(() => (SYMS = {us: [], kr: []}));
+  return symsLoading;
+}
+let qSel = store.get('sd.q', null);  // {mkt: 'US'|'KR', code, name}
+const keyOf = r => { if (!r) return null; if (r.mkt === 'US') return mk(r.code) ? r.code : null; for (const suf of ['.KS', '.KQ']) if (mk(r.code + suf)) return r.code + suf; return null; };
+const fromKey = sym => { const a = mk(sym) || {}; const kr = /\.(KS|KQ)$/.test(sym); return {mkt: kr ? 'KR' : 'US', code: kr ? sym.slice(0, 6) : sym, name: a.label || sym}; };
+const qualKey = r => keyOf(r) || (r.mkt === 'US' ? r.code : null);
+
+function searchSymbols(q) {
+  q = q.trim(); if (!q) return [];
+  const up = q.toUpperCase(), lo = q.toLowerCase(), out = new Map();
+  const add = (mkt, code, name, rank) => { const k = mkt + ':' + code; const o = out.get(k); if (!o || o.rank > rank) out.set(k, {mkt, code, name, rank}); };
+  const usName = t => { const x = (SYMS && SYMS.us || []).find(r => r[0] === t); return x ? x[1] : t; };
+  // 이미 데이터가 있는 종목
+  stockList().forEach(m => { const r = fromKey(m.symbol); if (m.symbol.toUpperCase().startsWith(up) || (m.label || '').toLowerCase().includes(lo)) add(r.mkt, r.code, m.label || r.name, 0); });
+  Object.entries(KO).forEach(([k, t]) => { if (k.includes(q) || (q.length >= 2 && q.includes(k))) add('US', t, `${k} · ${usName(t)}`, 1); });
+  if (SYMS) {
+    for (const [t, n] of SYMS.us || []) {
+      if (t === up) add('US', t, n, 1);
+      else if (t.startsWith(up) && up.length >= 1) add('US', t, n, 3);
+      else if (lo.length >= 3 && n.toLowerCase().includes(lo)) add('US', t, n, n.toLowerCase().startsWith(lo) ? 2 : 4);
+      if (out.size > 200) break;
+    }
+    for (const [c, n] of SYMS.kr || []) {
+      if (c === q) add('KR', c, n, 1);
+      else if (/^\d+$/.test(q) && c.startsWith(q)) add('KR', c, n, 3);
+      else if (n === q) add('KR', c, n, 1);
+      else if (n.startsWith(q)) add('KR', c, n, 2);
+      else if (q.length >= 2 && n.includes(q)) add('KR', c, n, 4);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.rank - b.rank || a.name.length - b.name.length).slice(0, 12);
+}
+let qItems = [], qIdx = -1;
+function renderQList() {
+  const ul = $('#qList');
+  if (!qItems.length) { ul.hidden = true; ul.innerHTML = ''; return; }
+  ul.hidden = false;
+  ul.innerHTML = qItems.map((r, i) => { const k = keyOf(r); return `<li role="option" data-i="${i}"${i === qIdx ? ' aria-selected="true"' : ''}><b>${esc(r.code)}</b> <span>${esc(r.name)}</span> <span class="sub">${r.mkt === 'US' ? '미국' : '한국'}${k ? ' · 데이터 있음' : ''}</span></li>`; }).join('');
+}
+$('#q').addEventListener('input', async e => {
+  const v = e.target.value;
+  if (!SYMS) { $('#qHint').textContent = '종목 목록을 불러오는 중…'; await loadSymbols(); $('#qHint').textContent = (SYMS.us || []).length ? `미국 ${SYMS.us.length.toLocaleString()}개(SEC) · 한국 ${SYMS.kr.length.toLocaleString()}개(DART) 목록에서 찾습니다.` : '전체 종목 목록이 아직 없습니다(다음 자동 수집 때 생성). 지금은 내 종목·추적 종목과 한글 별칭만 찾습니다.'; }
+  if ($('#q').value !== v) return;
+  qItems = searchSymbols(v); qIdx = qItems.length ? 0 : -1; renderQList();
+});
+$('#q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!qItems.length) return; e.preventDefault(); qIdx = (qIdx + (e.key === 'ArrowDown' ? 1 : -1) + qItems.length) % qItems.length; renderQList(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (qItems[qIdx]) pickResult(qItems[qIdx]); }
+  else if (e.key === 'Escape') { qItems = []; renderQList(); }
+});
+$('#qList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pickResult(qItems[+li.dataset.i]); });
+document.addEventListener('click', e => { if (!e.target.closest('.search')) { qItems = []; renderQList(); } });
+function pickResult(r) {
+  qSel = {mkt: r.mkt, code: r.code, name: r.name.includes(' · ') ? r.name.split(' · ').pop() : r.name};
+  const k0 = keyOf(qSel); if (k0 && mk(k0) && mk(k0).label) qSel.name = mk(k0).label;
+  store.set('sd.q', qSel);
+  $('#q').value = ''; qItems = []; renderQList();
+  renderHomeResult();
+  $('#qResult').scrollIntoView({block: 'nearest'});
+}
+function trackLink(r) {
+  const file = r.code.replace(/[^A-Z0-9.\-]/gi, '') + '.json';
+  const val = JSON.stringify({symbol: r.code, label: r.name.slice(0, 40), market: r.mkt, kind: 'stock'});
+  return `https://github.com/${REPO}/new/main/track?filename=${encodeURIComponent(file)}&value=${encodeURIComponent(val)}`;
+}
+function researchPrompt(r) {
+  const k = keyOf(r) || r.code;
+  return `[slowdivest 조사 요청] ${r.name} (${k}, ${r.mkt === 'US' ? '미국' : '한국'})
+1. 정성 조사 → qual/${k}.json: 경영진·거버넌스 / 경쟁우위·제품 / 사업 위험 체크리스트, 사업 부문·경쟁사·시장 동향·SWOT. 모든 항목에 출처와 날짜.
+2. 버핏 시각 → 같은 파일의 buffett 항목: 주주서한 원칙(연도 인용)으로 이 종목을 어떻게 볼지. 숫자는 매수 판단 탭 데이터 사용.
+${keyOf(r) ? '' : '3. 아직 추적 전이면 track/ 파일도 추가해서 숫자 수집.\n'}조사 후 저장소에 커밋.`;
+}
+function stockBrief(sym) {
+  if (!sym) return '';
+  const J = judgeCore(sym), a = J.a; if (!a) return '';
+  const p = [`${a.label} (${sym})`, `현재가 ${px(a.last, a.currency)} (${a.asof})`];
+  if (J.pn && J.pn.per) p.push(`최근 4개 분기 PER ${num(J.pn.per, 1)}배${J.pos != null ? `, 과거 ${J.ph.years}년 PER 하위 ${Math.round(J.pos * 100)}%` : ''}`);
+  if (J.Q && J.Q.grade) p.push(`품질 등급 ${J.Q.grade} ${Math.round(J.Q.score)}점 (반영 ${J.Q.wUsed}/100)`);
+  p.push(`200일선 ${a.above_ma200 ? '위' : '아래'} ${fin(a.ma200_gap_pct) ? pct(a.ma200_gap_pct) : ''}, 고점 대비 ${pct(a.dd_pct)}`);
+  if (J.rr && fin(J.rr.ratio)) p.push(`리스크 대비 보상 ${num(J.rr.ratio, 2)}:1`);
+  p.push(J.ql ? `정성 조사 ${J.ql.asof}` : '정성 조사 없음');
+  return p.join(' · ');
+}
+$('#askCopy').addEventListener('click', async () => {
+  const q = $('#askText').value.trim();
+  if (!q) { $('#askMsg').textContent = '질문을 먼저 적으세요.'; return; }
+  const k = qSel ? keyOf(qSel) : null;
+  let t = `[slowdivest 질문]\n${q}`;
+  if ($('#askCtx').checked && qSel) t += `\n\n선택 종목: ${k ? stockBrief(k) : `${qSel.name} (${qSel.code}) · 사이트 데이터 아직 없음`}\n데이터 기준: ${M ? M.generated_at : '—'} · ${SITE}#judge`;
+  const ok = await copyText(t);
+  $('#askMsg').textContent = ok ? '복사했습니다. Claude 대화창에 붙여넣으세요.' : '복사하지 못했습니다. 브라우저 권한을 확인하세요.';
+});
+function renderHomeResult() {
+  const box = $('#qResult'); if (!box) return;
+  if (!qSel) { box.innerHTML = ''; return; }
+  const r = qSel, k = keyOf(r), qk = qualKey(r);
+  if (qk && !(qk in QL)) loadQual(qk);
+  const ql = qk ? QL[qk] : null, J = k ? judgeCore(k) : null;
+  const own = k ? (mineList().some(m => m.symbol === k) ? '내 종목' : trackList().some(m => m.symbol === k) ? '추적 종목' : '') : '';
+  const tf = trackList().find(m => m.symbol === k);
+  let h = `<div class="panel result"><div class="rhead"><h2>${esc(r.name)}</h2><span class="sub">${esc(k || r.code)} · ${r.mkt === 'US' ? '미국' : '한국'}${own ? ' · ' + own : ''}</span></div>`;
+  if (J && J.a) {
+    h += J.boxes + `<p class="sub">현재가 ${px(J.a.last, J.a.currency)} (${esc(J.a.asof)} 종가) · 오늘 ${pct(J.a.chg_pct, 2)}. 네 칸은 합치지 않습니다.${J.f ? '' : ' 재무는 다음 수집 때 붙습니다.'}</p>`;
+  } else {
+    h += `<p><b>아직 숫자를 수집하지 않은 종목입니다.</b></p><ol class="steps sub"><li>아래 <b>숫자 수집 요청</b>을 누르면 GitHub 새 파일 화면이 열립니다(내용 미리 채워짐).</li><li><b>Commit changes</b>를 누릅니다.</li><li>3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다. 이후 하루 2번 자동 갱신.</li></ol>`;
+  }
+  const bz = ql && ql.buffett;
+  h += `<div class="rows">
+    ${info('정성 조사', ql ? `${agoTxt(ql.asof)} (${ql.asof})${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}` : '없음', ql ? '경영진·경쟁우위·사업 위험 체크리스트, 사업 부문·경쟁사·SWOT' : '아래 조사 요청 문구를 Claude에게 보내면 조사해서 저장합니다')}
+    ${info('버핏 시각', bz ? `${agoTxt(bz.asof)} (${bz.asof})` : '없음', bz ? '주주서한 원칙으로 본 정리' : '조사 요청에 함께 포함됩니다')}
+  </div><div class="actions">`;
+  if (k) h += `<button class="primary" data-go="judge" data-k="${esc(k)}">매수 판단 자세히</button><button data-go="ours" data-k="${esc(k)}">우리 규칙으로 점검</button><button data-go="buffett" data-k="${esc(k)}">버핏 시각으로 보기</button>`;
+  else h += `<a class="btn primary" href="${trackLink(r)}" target="_blank" rel="noopener">숫자 수집 요청 (GitHub)</a>`;
+  h += `<button data-copy="research">조사 요청 문구 복사</button>`;
+  if (tf && tf.file) h += `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/track/${encodeURIComponent(tf.file)}">추적 해제 (GitHub)</a>`;
+  h += `</div><p class="sub" id="qMsg" role="status"></p></div>`;
+  box.innerHTML = h;
+}
+$('#qResult').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.copy === 'research') { const ok = await copyText(researchPrompt(qSel)); $('#qMsg').textContent = ok ? '조사 요청 문구를 복사했습니다. Claude 대화창에 붙여넣으세요.' : '복사하지 못했습니다.'; return; }
+  const k = b.dataset.k, go = b.dataset.go; if (!k) return;
+  if (go === 'judge') { gpSel = k; store.set('sd.gp', k); location.hash = '#judge'; renderGpt(); }
+  if (go === 'buffett') { bzSel = k; store.set('sd.bz', k); location.hash = '#buffett'; renderBuffettStock(); setTimeout(() => $('#bzPick').scrollIntoView({block: 'start'}), 50); }
+  if (go === 'ours') {
+    draft.pick = 'm:' + k; applyPick(); store.set('sd.draft', draft); renderBuyForms(); renderBuy(); location.hash = '#ours';
+    setTimeout(() => $('.buyform[data-lens=us]').scrollIntoView({block: 'start'}), 50);
+  }
+});
+function goStock(sym) { qSel = fromKey(sym); store.set('sd.q', qSel); renderHomeResult(); $('#qResult').scrollIntoView({block: 'start'}); }
+function renderHome() {
+  $('#homeMeta').textContent = M ? `데이터 기준 ${M.generated_at}. 숫자는 공시(SEC·DART)와 시세(Yahoo), 정성 조사는 출처 붙은 웹 조사입니다.` : '데이터를 불러오는 중…';
+  const rq = (M && M.qual) || [];
+  $('#recentTable').innerHTML = '<thead><tr><th>종목</th><th>정성 조사</th><th>버핏 시각</th><th>상태</th></tr></thead><tbody>' + (rq.length ? rq.map(x => {
+    const stale = daysAgo(x.asof) > QUAL_STALE_DAYS;
+    return `<tr><td><a href="#home" data-sym="${esc(x.symbol)}">${esc(x.label || x.symbol)}</a> <span class="sub">${esc(x.symbol)}</span></td><td>${x.asof ? `${agoTxt(x.asof)} <span class="sub">${esc(x.asof)}</span>` : '—'}</td><td>${x.buffett_asof ? `${agoTxt(x.buffett_asof)} <span class="sub">${esc(x.buffett_asof)}</span>` : '없음'}</td><td>${stale ? '<span class="tag warn">재조사 필요</span>' : '<span class="tag ok">유효</span>'}</td></tr>`;
+  }).join('') : '<tr class="empty"><td colspan="4">아직 없음</td></tr>') + '</tbody>';
+  const sl = stockList();
+  $('#watchTable').innerHTML = '<thead><tr><th>종목</th><th>구분</th><th class="n">현재가</th><th class="n">오늘</th><th>품질</th><th class="n">PER</th><th>200일선</th></tr></thead><tbody>' + (sl.length ? sl.map(m => {
+    const J = judgeCore(m.symbol), a = J.a, ready = QL[m.symbol] !== undefined;
+    const qtxt = !ready ? '…' : J.Q && J.Q.grade ? `${J.Q.grade} ${Math.round(J.Q.score)}${J.Q.wUsed < 100 ? ` <span class="sub">반영 ${J.Q.wUsed}</span>` : ''}` : '—';
+    return `<tr><td><a href="#home" data-sym="${esc(m.symbol)}">${esc(m.label || m.symbol)}</a> <span class="sub">${esc(m.symbol)}</span></td><td>${m.own === 'mine' ? '내 종목' : '추적'}</td><td class="n">${a ? px(a.last, a.currency) : '—'}</td><td class="n ${a && a.chg_pct >= 0 ? 'up' : 'dn'}">${a ? pct(a.chg_pct, 2) : '—'}</td><td>${qtxt}</td><td class="n">${J.pn && J.pn.per ? num(J.pn.per, 1) : '—'}</td><td>${a ? (a.above_ma200 ? '위' : '아래') : '—'}</td></tr>`;
+  }).join('') : '<tr class="empty"><td colspan="7">없음</td></tr>') + '</tbody>';
+  renderHomeResult();
+}
+$('#home').addEventListener('click', e => { const x = e.target.closest('a[data-sym]'); if (x) { e.preventDefault(); goStock(x.dataset.sym); } });
+
+// =====================================================================
+// 버핏: 종목을 서한 원칙으로
+// =====================================================================
+let bzSel = store.get('sd.bz', '');
+$('#bzPick').addEventListener('change', () => { bzSel = $('#bzPick').value; store.set('sd.bz', bzSel); renderBuffettStock(); });
+const BZT = {fit: ['ok', '부합'], concern: ['warn', '걸림'], open: ['un', '판단 보류']};
+const bzTag = s => { const t = BZT[s] || ['na', '참고']; return `<span class="tag ${t[0]}">${t[1]}</span>`; };
+const yrs = a => a && a.length ? ` (${a.join(', ')})` : '';
+function renderBuffettStock() {
+  const list = stockList();
+  if (!list.find(m => m.symbol === bzSel)) bzSel = list.length ? list[0].symbol : '';
+  $('#bzPick').innerHTML = stockOptions(list, bzSel);
+  const box = $('#bzStock');
+  if (!bzSel) { box.innerHTML = '<p class="sub">대시보드에서 종목을 검색하거나 내 종목을 추가하세요.</p>'; $('#bzPickMeta').textContent = ''; return; }
+  const J = judgeCore(bzSel), a = J.a, fi = J.fi, ql = J.ql, cur = a ? a.currency : null;
+  $('#bzPickMeta').textContent = F ? `재무 ${F.generated_at}` : '';
+  let h = '<h3 class="mt3">숫자로 본 서한 기준</h3>';
+  if (!fi) h += `<p class="sub">재무가 아직 없습니다. ${esc(((J.f && J.f.errors) || []).map(e => e.part + ' ' + e.error).join(' / '))}</p>`;
+  else {
+    const r = fi.ratios || {}, t = fi.ttm || {}, tp = fi.ttm_prev || {}, qe = (fi.quarters && fi.quarters.eps) || [];
+    const posQ = qe.filter(x => x[1] > 0).length;
+    const epsCh = t.eps && tp.eps && tp.eps.val > 0 ? pct((t.eps.val / tp.eps.val - 1) * 100) : '—';
+    const rows = [];
+    rows.push(info('검증된 수익력', qe.length ? `최근 ${qe.length}개 분기 중 흑자 ${posQ}개 · 4개 분기 EPS 1년 전 대비 ${epsCh}` : '—', '인수 기준: 전망·턴어라운드가 아니라 이미 입증된 꾸준한 수익력 (1982). 수집 범위가 최근 8개 분기라 경기 한 바퀴의 일관성은 여기서 판단하지 못함'));
+    rows.push(info('ROE와 부채', `ROE ${fin(r.roe) ? num(r.roe * 100, 1) + '%' : '—'} · 총부채/자본 ${fin(r.debt_to_equity) ? num(r.debt_to_equity * 100, 0) + '%' : '—'}`, '인수 기준: 빚을 적게 쓰면서 좋은 자기자본이익률 (1982). 성과 척도는 EPS 증가가 아니라 ROE (1977)'));
+    rows.push(info('오너 이익 (근사)', t.fcf ? `잉여현금흐름 ${money(t.fcf.val, fi.currency)} · 순이익 대비 ${fin(r.fcf_to_net) ? num(r.fcf_to_net * 100, 0) + '%' : '—'}` : '—', '오너 이익 = 보고이익 + 감가상각 − 경쟁력 유지 설비투자 (1986). 여기 값은 성장 투자까지 뺀 잉여현금흐름이라 더 보수적. 주식보상비용은 빼지 않음: "보상이 비용이 아니면 뭔가" (2015)'));
+    const tnx = mk('^TNX'), ey = J.pn && J.pn.per ? 100 / J.pn.per : null;
+    rows.push(info('이익수익률 vs 국채', ey ? `이익수익률(1/PER) ${num(ey, 2)}%${tnx && cur === 'USD' ? ` · 미국 10년물 ${num(tnx.last, 2)}% (${tnx.asof})` : cur === 'KRW' ? ' · 한국 10년물은 수집 안 함' : ''}` : '계산 불가', '금리는 모든 생산 자산 가격의 기준 (2021). 가치 = 미래 현금흐름을 금리로 할인한 값 (1989, 1992). 금리 예측은 하지 않음 (1988)'));
+    rows.push(info('해자의 숫자 흔적', `영업이익률 ${fin(r.op_margin) ? num(r.op_margin * 100, 1) + '%' : '—'} · 매출총이익률 ${fin(r.gross_margin) ? num(r.gross_margin * 100, 1) + '%' : '—'}`, '훌륭한 사업은 투하자본의 높은 수익을 지키는 지속적 해자가 있어야 함 (2007). 숫자는 결과일 뿐 해자 자체를 보여주지 않음. 해자는 아래 서한 시각에서 따짐'));
+    h += `<div class="rows">${rows.join('')}</div><p class="sub">출처: ${esc(fi.source)}. 버핏은 숫자 기준선을 주지 않아 통과·위반을 매기지 않습니다.</p>`;
+  }
+  h += '<h3 class="mt3">서한 원칙으로 본 이 종목</h3>';
+  const bz = ql && ql.buffett;
+  if (!bz) {
+    h += `<p class="sub">아직 정리하지 않았습니다. 대시보드에서 이 종목을 고른 뒤 '조사 요청 문구 복사'로 Claude에게 요청하세요.</p>`;
+  } else {
+    h += `<p class="sub">정리 ${esc(bz.asof)} · ${esc(bz.by || '')}. 버핏이 이 종목을 두고 한 말이 아니라, 서한의 원칙을 이 종목의 사실에 대입한 것입니다. 괄호 안은 서한 연도.</p>`;
+    if (bz.summary) h += `<div class="panel bzsum"><b>${esc(bz.summary)}</b>${bz.needs && bz.needs.length ? `<ul>${bz.needs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
+    h += `<div class="rows">${(bz.points || []).map(p => `<div class="r">${bzTag(p.s)}<div><b>${esc(p.k)}</b><span class="d">${esc(p.view)}${yrs(p.letters)}${p.quote ? ` — "${esc(p.quote)}"` : ''}${p.facts && p.facts.length ? srcLinks(ql, p.facts) : ''}</span></div></div>`).join('')}</div>`;
+    if (bz.questions && bz.questions.length) h += `<h3 class="mt3">버핏이라면 먼저 물을 질문</h3><ol class="steps">${bz.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol>`;
+  }
+  box.innerHTML = h;
 }
 
 // =====================================================================
@@ -840,7 +1070,7 @@ const RULES = [
   ['성과 평가', '연 15% 달성 여부', '최소 5년, 비교 대상은 S&P(1983)', '다루지 않음'],
 ];
 function renderCompare() {
-  $('#ruleTable').innerHTML = '<div class="rt"><div class="h">주제</div><div class="h us">우리 규칙</div><div class="h bz">버핏</div><div class="h gp">GPT 방식</div>'
+  $('#ruleTable').innerHTML = '<div class="rt"><div class="h">주제</div><div class="h us">우리 규칙</div><div class="h bz">버핏</div><div class="h gp">매수 판단</div>'
     + RULES.map(([k, u, b, g]) => `<div class="k">${esc(k)}</div><div class="us">${esc(u)}</div><div class="bz">${esc(b)}</div><div class="gp">${esc(g)}</div>`).join('') + '</div>';
 }
 

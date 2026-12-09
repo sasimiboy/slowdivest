@@ -224,59 +224,116 @@ def analyze(rows):
     }
 
 
+def _read_dir(name):
+    d = os.path.join(ROOT, name)
+    out = []
+    if not os.path.isdir(d):
+        return out
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".json"):
+            continue
+        try:
+            it = json.load(open(os.path.join(d, fn), encoding="utf-8"))
+            sym = str(it["symbol"]).strip().upper()
+            if not sym or len(sym) > 20:
+                raise ValueError("티커 형식")
+            out.append((fn, sym, it))
+        except Exception as e:
+            print(f"ERR {name}/{fn} {e}", file=sys.stderr)
+    return out
+
+
+def _market(sym, it):
+    m = (it.get("market") or "").upper()
+    if sym.endswith(".KS"):
+        return "KS"
+    if sym.endswith(".KQ"):
+        return "KQ"
+    return m if m in ("KS", "KQ", "KR") else "US"
+
+
 def load_list():
-    """규칙용 목록(watchlist.json) + 내 종목(stocks/*.json). 같은 티커는 내 종목 표시를 덧붙인다."""
+    """규칙용 목록(watchlist.json) + 내 종목(stocks/*.json) + 검색해서 추적하는 종목(track/*.json)."""
     wl = json.load(open(os.path.join(ROOT, "watchlist.json"), encoding="utf-8"))
     items = {it["symbol"]: dict(it) for it in wl["symbols"]}
-    sdir = os.path.join(ROOT, "stocks")
-    mine = []
-    if os.path.isdir(sdir):
-        for fn in sorted(os.listdir(sdir)):
-            if not fn.endswith(".json"):
-                continue
+    mine, track = [], []
+    for folder, flag, lst in (("stocks", "mine", mine), ("track", "tracked", track)):
+        for fn, sym, it in _read_dir(folder):
+            mkt = _market(sym, it)
+            if mkt == "KR" and "." not in sym:
+                sym_key = sym  # 코스피/코스닥은 수집 때 .KS → .KQ 순서로 확인
+            else:
+                sym_key = sym
+            base = items.get(sym_key, {})
+            if folder == "track" and base.get("mine"):
+                continue  # 이미 내 종목
+            base.update({"symbol": sym_key, "label": it.get("label") or base.get("label"),
+                         "kind": it.get("kind") or base.get("kind") or "stock", "market": mkt, flag: True})
+            items[sym_key] = base
+            lst.append({"symbol": sym_key, "file": fn, "label": base.get("label"), "market": mkt, "kind": base["kind"]})
+    return list(items.values()), mine, track
+
+
+def qual_index():
+    """qual/*.json 요약 (최근 분석 목록용)."""
+    out = []
+    for fn, sym, it in _read_dir("qual"):
+        bz = it.get("buffett") or {}
+        out.append({"symbol": sym, "label": it.get("label") or sym, "asof": it.get("asof"),
+                    "buffett_asof": bz.get("asof"), "by": it.get("by")})
+    out.sort(key=lambda x: max(x.get("asof") or "", x.get("buffett_asof") or ""), reverse=True)
+    return out
+
+
+def fetch_rows(item):
+    """KR(시장 미정)이면 .KS → .KQ 순서로 시도하고 찾은 티커를 돌려준다."""
+    sym = item["symbol"]
+    if item.get("source") == "upbit":
+        return sym, upbit_daily(sym)
+    if item.get("market") == "KR" and "." not in sym:
+        last = None
+        for suf in (".KS", ".KQ"):
             try:
-                it = json.load(open(os.path.join(sdir, fn), encoding="utf-8"))
-                sym = str(it["symbol"]).strip().upper()
-                if not sym or len(sym) > 20:
-                    raise ValueError("티커 형식")
+                return sym + suf, yahoo_daily(sym + suf)
             except Exception as e:
-                print(f"ERR stocks/{fn} {e}", file=sys.stderr)
-                continue
-            base = items.get(sym, {})
-            base.update({"symbol": sym, "label": it.get("label") or base.get("label"), "kind": it.get("kind") or base.get("kind") or "stock",
-                         "market": it.get("market") or ("KR" if sym.endswith((".KS", ".KQ")) else "US"), "mine": True})
-            items[sym] = base
-            mine.append({"symbol": sym, "file": fn, "label": base.get("label"), "market": base["market"], "kind": base["kind"]})
-    return list(items.values()), mine
+                last = e
+        raise RuntimeError(f"코스피·코스닥 모두 시세 없음: {last}")
+    if item.get("market") in ("KS", "KQ") and "." not in sym:
+        sym = sym + "." + item["market"]
+    return sym, yahoo_daily(sym)
 
 
 def main():
-    items, mine = load_list()
+    items, mine, track = load_list()
     kst = datetime.now(timezone(timedelta(hours=9)))
-    out = {"generated_at": kst.strftime("%Y-%m-%d %H:%M KST"), "symbols": {}, "mine": mine, "errors": []}
+    out = {"generated_at": kst.strftime("%Y-%m-%d %H:%M KST"), "symbols": {}, "mine": mine, "track": track, "errors": []}
     fnd = {"generated_at": out["generated_at"], "stocks": {}, "errors": []}
+    resolved = {}
     for item in items:
-        sym = item["symbol"]
         try:
-            if item.get("source") == "upbit":
-                rows, meta = upbit_daily(sym)
-            else:
-                rows, meta = yahoo_daily(sym)
+            sym, (rows, meta) = fetch_rows(item)
             if len(rows) < 30:
                 raise RuntimeError("데이터가 30일 미만")
             a = analyze(rows)
             a.update({"symbol": sym, "label": item.get("label") or meta["name"], "kind": item.get("kind"),
                       "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
-                      "market": item.get("market"), "splits": meta.get("splits", [])})
+                      "tracked": bool(item.get("tracked")), "market": item.get("market"), "splits": meta.get("splits", [])})
             out["symbols"][sym] = a
+            resolved[item["symbol"]] = sym
             print(f"ok {sym} {a['asof']} {a['last']}", file=sys.stderr)
         except Exception as e:
-            out["errors"].append({"symbol": sym, "error": str(e)[:300]})
-            print(f"ERR {sym} {e}", file=sys.stderr)
+            out["errors"].append({"symbol": item["symbol"], "error": str(e)[:300]})
+            print(f"ERR {item['symbol']} {e}", file=sys.stderr)
             continue
-        if item.get("mine") and item.get("kind") == "stock":
-            fnd["stocks"][sym] = fund_one(item, rows, meta)
+        if (item.get("mine") or item.get("tracked")) and item.get("kind") == "stock":
+            fnd["stocks"][sym] = fund_one(dict(item, symbol=sym), rows, meta)
         time.sleep(0.3)
+    for lst in (mine, track):  # 찾은 티커(.KS/.KQ)로 바꿔 둠
+        for m in lst:
+            m["symbol"] = resolved.get(m["symbol"], m["symbol"])
+            if m["symbol"].endswith((".KS", ".KQ")):
+                m["market"] = m["symbol"][-2:]
+    out["qual"] = qual_index()
     path = os.path.join(ROOT, "data", "market.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
@@ -291,7 +348,7 @@ def fund_one(item, rows, meta):
     sym = item["symbol"]
     res = {"symbol": sym, "errors": []}
     try:
-        if item.get("market") == "KR" or sym.endswith((".KS", ".KQ")):
+        if item.get("market") in ("KR", "KS", "KQ") or sym.endswith((".KS", ".KQ")):
             res["fin"] = fund.fetch_dart(sym.split(".")[0], rows, meta.get("splits", []))
         else:
             res["fin"] = fund.fetch_sec(sym, rows, meta.get("splits", []))

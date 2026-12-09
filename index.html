@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>slowdivest · 관점별 점검판</title>
-<meta name="description" content="관점별 투자 점검판. 우리 규칙, 버핏, GPT 방식을 서로 섞지 않고 따로 판정합니다. 보유 내역은 브라우저에만 저장됩니다.">
+<meta name="description" content="관점별 투자 점검판. 우리 규칙, 버핏, 매수 판단을 서로 섞지 않고 따로 판정합니다. 보유 내역은 브라우저에만 저장됩니다.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@300;400;600&display=swap" rel="stylesheet">
@@ -15,19 +15,53 @@
   <div class="wrap bar">
     <div class="brand">slowdivest<span>관점별 점검판</span></div>
     <nav id="tabs">
+      <a href="#home">대시보드</a>
       <a href="#market">시세</a>
       <a href="#mine">내 종목</a>
       <a href="#ours" class="l-us">우리 규칙</a>
       <a href="#buffett" class="l-bz">버핏</a>
-      <a href="#gpt" class="l-gp">GPT 방식</a>
+      <a href="#judge" class="l-gp">매수 판단</a>
       <a href="#compare">비교</a>
     </nav>
   </div>
 </header>
 
 <main>
+<!-- 대시보드: 검색 → 매수 판단 요약 · 최근 분석 · 질문 -->
+<section id="home" class="band view">
+  <div class="wrap">
+    <h1>대시보드</h1>
+    <p class="sub" id="homeMeta"></p>
+    <div class="search panel">
+      <label for="q" class="big">종목 검색</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="이름 또는 티커 · 예: 엔비디아, NVDA, 삼성전자, 005930" aria-controls="qList">
+      <ul id="qList" class="qlist" role="listbox" hidden></ul>
+      <p class="sub" id="qHint">보유하지 않은 종목도 됩니다. 미국은 SEC, 한국은 DART 상장사 목록에서 찾습니다.</p>
+    </div>
+    <div id="qResult"></div>
+
+    <h2 class="mt">질문하기</h2>
+    <div class="panel ask">
+      <textarea id="askText" rows="3" maxlength="2000" placeholder="예: 엔비디아 지금 사도 돼? / 메타 광고 의존도가 위험한 수준이야?"></textarea>
+      <div class="askrow">
+        <label class="chk"><input type="checkbox" id="askCtx" checked>선택한 종목 데이터 요약을 같이 넣기</label>
+        <button class="primary" id="askCopy" type="button">질문 문구 복사</button>
+        <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기</a>
+      </div>
+      <p class="sub" id="askMsg" role="status">이 사이트는 답을 만들지 않습니다. 복사한 문구를 Claude 대화창에 붙여넣으면 답합니다(추가 비용 없음). 조사 결과는 저장소에 저장돼 아래 '최근 분석'에 쌓입니다.</p>
+    </div>
+
+    <h2 class="mt">최근 분석</h2>
+    <p class="sub">정성 조사·버핏 시각을 정리한 종목입니다. 다시 조사하지 않고 그대로 봅니다. 90일이 지나면 재조사 필요로 표시합니다.</p>
+    <div class="scroll"><table class="tbl" id="recentTable"></table></div>
+
+    <h2 class="mt">내 종목 · 추적 종목</h2>
+    <div class="scroll"><table class="tbl" id="watchTable"></table></div>
+  </div>
+</section>
+
 <!-- 시세: 판정 없음 -->
-<section id="market" class="band view">
+<section id="market" class="band view" hidden>
   <div class="wrap">
     <h1>시세</h1>
     <p class="sub" id="mkMeta">시세를 불러오는 중…</p>
@@ -115,6 +149,7 @@
     <div class="scorebar" id="usPfScore"></div>
     <div id="usPf"></div>
     <h2 class="mt">매수 전 점검</h2>
+    <p class="sub">상품 칸에서 내 종목뿐 아니라 대시보드에서 검색해 추적 중인 종목도 고를 수 있습니다.</p>
     <div class="grid2">
       <form class="form panel buyform" data-lens="us" onsubmit="return false"></form>
       <div><div class="scorebar" id="usBuyScore"></div><div id="usBuy"></div></div>
@@ -132,6 +167,13 @@
   <div class="wrap">
     <h1>버핏 <small>주주서한 1977–2025</small></h1>
     <p class="sub">서한 원문의 원칙으로만 판정합니다. 우리 규칙의 결과는 읽지 않습니다.</p>
+    <h2 class="mt">종목을 버핏 시각으로</h2>
+    <p class="sub">숫자는 매수 판단 탭과 같은 공시 데이터를 씁니다. 버핏은 숫자 기준선을 주지 않았으므로 숫자 칸은 통과·위반을 매기지 않고 서한 근거만 붙입니다.</p>
+    <div class="form panel pickrow">
+      <label>종목<select id="bzPick"></select></label>
+      <p class="sub" id="bzPickMeta"></p>
+    </div>
+    <div id="bzStock"></div>
     <h2 class="mt">포트폴리오 점검</h2>
     <div class="scorebar" id="bzPfScore"></div>
     <div id="bzPf"></div>
@@ -145,10 +187,10 @@
   </div>
 </section>
 
-<!-- GPT 방식 -->
-<section id="gpt" class="band view lens-gp" hidden>
+<!-- 매수 판단 -->
+<section id="judge" class="band view lens-gp" hidden>
   <div class="wrap">
-    <h1>GPT 방식 <small>16단계 분석 틀, 우리 식으로 고정</small></h1>
+    <h1>매수 판단 <small>품질 · 가격 · 시점 · 위험을 따로, 계산식 고정</small></h1>
     <p class="sub">기업 품질 · 가격 · 시점 · 위험을 따로 판정하고 합치지 않습니다. 같은 데이터면 같은 결과가 나오도록 계산식과 기준을 모두 고정했습니다. 적정가 한 점은 내지 않습니다.</p>
     <div class="form panel pickrow">
       <label>종목<select id="gpPick"></select></label>
