@@ -146,13 +146,13 @@ def summarize(series, inst, rows, splits, extra):
     # 분기 표 (최근 8개)
     for m in ("revenue", "gross", "op", "net", "eps", "ocf", "capex"):
         qd = series.get(m) or {}
-        out["quarters"][m] = [[e, v["val"], v["filed"], v["derived"]] for e, v in list(qd.items())[-8:]]
+        out["quarters"][m] = [[e, v["val"], v.get("first", v["filed"]), v["derived"]] for e, v in list(qd.items())[-8:]]
     # 최근 4개 분기 합 (TTM)과 1년 전 TTM
     for m in ("revenue", "gross", "op", "net", "eps", "ocf", "capex"):
         ts = ttm_series(series.get(m) or {})
         if ts:
             t = ts[-1]
-            out["ttm"][m] = {"end": t["end"], "val": t["val"], "filed": t["filed"], "derived": t["derived"]}
+            out["ttm"][m] = {"end": t["end"], "val": t["val"], "filed": t["filed"], "first": t.get("first", t["filed"]), "derived": t["derived"]}
             prev = [x for x in ts if abs((d_(t["end"]) - d_(x["end"])).days - 365) <= 15]
             if prev:
                 out["ttm_prev"][m] = {"end": prev[-1]["end"], "val": prev[-1]["val"]}

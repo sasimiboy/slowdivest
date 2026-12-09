@@ -655,12 +655,12 @@ function renderGpt() {
   else {
     const t = fi.ttm || {}, tp = fi.ttm_prev || {}, b = fi.bs || {};
     const lines = [['매출', 'revenue'], ['매출총이익', 'gross'], ['영업이익', 'op'], ['순이익', 'net'], ['EPS (' + (fi.eps_kind || '') + ')', 'eps'], ['영업현금흐름', 'ocf'], ['설비투자', 'capex'], ['잉여현금흐름 = 영업현금흐름 − 설비투자', 'fcf']];
-    html += `<p class="sub">출처 ${esc(fi.source)} · ${esc(fi.company || '')} · 결산월 ${esc(fi.fiscal_year_end_mmdd || '—')}${fi.fs_div ? ' · ' + esc(fi.fs_div) : ''}. * 표시는 누적값의 차이로 만든 분기가 포함된 값.</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>항목</th><th class="n">값</th><th>기간</th><th class="n">1년 전</th><th class="n">변화</th><th>최근 공시일</th></tr></thead><tbody>${lines.map(([l, k]) => {
+    html += `<p class="sub">출처 ${esc(fi.source)} · ${esc(fi.company || '')} · 결산월 ${esc(fi.fiscal_year_end_mmdd || '—')}${fi.fs_div ? ' · ' + esc(fi.fs_div) : ''}. * 표시는 누적값의 차이로 만든 분기가 포함된 값. 공시일은 그 숫자가 처음 공시된 날(뒤 공시에서 고쳐진 값이 있으면 값은 최신 공시 기준).</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>항목</th><th class="n">값</th><th>기간</th><th class="n">1년 전</th><th class="n">변화</th><th>공시일</th></tr></thead><tbody>${lines.map(([l, k]) => {
       const x = t[k]; if (!x) return `<tr><td>${esc(l)}</td><td class="n">—</td><td colspan="4" class="sub">미확인</td></tr>`;
       const p = tp[k], isE = k === 'eps', v = k === 'capex' ? -Math.abs(x.val) : x.val;
       const ch = p && p.val > 0 && x.val > 0 && k !== 'capex' ? pct((x.val / p.val - 1) * 100) : '—';
-      return `<tr><td>${esc(l)}</td><td class="n">${isE ? eps(v, cur) : money(v, fi.currency)}${x.derived ? '*' : ''}</td><td>4개 분기 · ~${esc(x.end)} 종료</td><td class="n">${p ? (isE ? eps(p.val, cur) : money(k === 'capex' ? -Math.abs(p.val) : p.val, fi.currency)) : '—'}</td><td class="n">${ch}</td><td>${esc(x.filed || '')}</td></tr>`;
+      return `<tr><td>${esc(l)}</td><td class="n">${isE ? eps(v, cur) : money(v, fi.currency)}${x.derived ? '*' : ''}</td><td>4개 분기 · ~${esc(x.end)} 종료</td><td class="n">${p ? (isE ? eps(p.val, cur) : money(k === 'capex' ? -Math.abs(p.val) : p.val, fi.currency)) : '—'}</td><td class="n">${ch}</td><td>${esc(x.first || x.filed || '')}</td></tr>`;
     }).join('')}</tbody></table></div>`;
     const bl = [['총자산', 'assets'], ['총부채', 'liab'], ['자본', 'equity'], ['유동자산', 'cur_assets'], ['유동부채', 'cur_liab']];
     html += `<h3 class="mt3">재무상태 (분기말 시점)</h3><div class="scroll"><table class="tbl"><thead><tr><th>항목</th><th class="n">값</th><th>기준일</th></tr></thead><tbody>${bl.map(([l, k]) => b[k] ? `<tr><td>${esc(l)}</td><td class="n">${money(b[k].val, fi.currency)}${b[k].derived ? '*' : ''}</td><td>${esc(b[k].end)}</td></tr>` : `<tr><td>${esc(l)}</td><td class="n">—</td><td class="sub">미확인</td></tr>`).join('')}</tbody></table></div>`;
@@ -720,6 +720,10 @@ function renderGpt() {
 
   // ---- 신뢰도·미확인
   const miss = [];
+  if (fi && fi.ttm && fi.ttm.eps) {
+    const age = Math.round((new Date(a.asof) - new Date(fi.ttm.eps.end)) / 864e5);
+    if (age > 135) miss.push(`최근 4개 분기의 마지막이 ${fi.ttm.eps.end} 종료 분기로 ${age}일 전입니다. 그 뒤 분기의 정기보고서(10-Q·분기보고서)가 아직 공시되지 않아 반영되지 않았습니다. 실적 발표 보도자료의 숫자는 공시 원본이 아니라서 쓰지 않습니다.`);
+  }
   if (Q) Q.items.forEach(it => { if (it.raw == null) miss.push(`${it.l}: ${it.why || '데이터 없음'}`); });
   errs.forEach(e => miss.push(`${e.part}: ${e.error}`));
   (fi && fi.notes || []).forEach(n => miss.push(n));
