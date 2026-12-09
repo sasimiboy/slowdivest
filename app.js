@@ -144,6 +144,7 @@ async function getJSON(path) {
 async function load() {
   try { M = await getJSON('data/market.json'); } catch (e) { M = null; }
   try { F = await getJSON('data/fund.json'); } catch (e) { F = null; }
+  syncHoldValues();
   renderAll();
 }
 function renderAll() {
@@ -249,6 +250,33 @@ const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], i
 // 이름 뒤 괄호에 계좌가 적혀 있으면 계좌별로 묶을 때는 뺀다
 const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/, '');
 const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
+// 수량·평균단가가 있으면 시세로 평가액과 손익을 계산한다. 달러 종목 손익률은 달러 기준(환율 효과 제외)
+const fxNow = () => { const a = M && M.symbols && M.symbols['KRW=X']; return a && fin(a.last) ? a.last : null; };
+function holdCalc(h) {
+  const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, a = M && h.symbol && M.symbols[h.symbol];
+  const live = q > 0 && a && fin(a.last) && (!usd || fx);
+  const v = live ? q * a.last * (usd ? fx : 1) : (+h.value || 0);
+  const vN = usd ? (live ? q * a.last : (fx ? v / fx : null)) : v;
+  const cN = +h.cost > 0 ? +h.cost : q > 0 && +h.avg > 0 ? q * +h.avg : null;
+  const r = {v, vN, cN, live, asof: live ? a.asof : '', usd};
+  if (cN && vN != null) { r.plN = vN - cN; r.pct = r.plN / cN * 100; r.c = usd ? cN * fx : cN; r.pl = usd ? r.plN * fx : r.plN; }
+  return r;
+}
+function syncHoldValues() {
+  let ch = false;
+  holds.forEach(h => { const c = holdCalc(h); if (c.live && Math.round(c.v) !== +h.value) { h.value = Math.round(c.v); ch = true; } });
+  if (ch) store.set('sd.holds', holds);
+}
+const plCls = x => x > 0 ? 'up' : x < 0 ? 'dn' : 'eq';
+const sgn = x => x > 0 ? '+' : x < 0 ? '−' : '';
+const plWon = x => sgn(x) + won(Math.abs(x));
+const plUsd = x => sgn(x) + '$' + num(Math.abs(x), 2);
+const plPct = x => sgn(x) + Math.abs(x).toFixed(1) + '%';
+function plSum(list) {
+  let c = 0, pl = 0, miss = 0;
+  list.forEach(h => { if (h.type === 'cash') return; const r = holdCalc(h); if (r.c) { c += r.c; pl += r.pl; } else miss++; });
+  return {c, pl, pct: c ? pl / c * 100 : null, miss};
+}
 function renderHolds() {
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['비트코인·금', h => h.type === 'btc' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
@@ -257,17 +285,26 @@ function renderHolds() {
   holds.forEach((h, i) => { const k = h.account || '일반'; (accts[k] = accts[k] || []).push(i); });
   const keys = Object.keys(accts).sort((x, y) => (ACCT_ORDER.indexOf(x) + 99) % 99 - (ACCT_ORDER.indexOf(y) + 99) % 99);
   const sum = k => accts[k].reduce((s, i) => s + (+holds[i].value || 0), 0);
-  $('#pfMix').innerHTML = holds.length ? `<div class="pftop"><div><span class="eyebrow">총 평가액</span><b class="pftotal">${esc(won(total))}</b><span class="sub">${keys.length}개 계좌 · ${holds.length}개 항목</span></div></div>`
+  const P = plSum(holds);
+  const plLine = s => s.pct == null ? '<span class="pl eq">원금 미입력</span>' : `<span class="pl ${plCls(s.pl)}">${esc(plWon(s.pl))} (${esc(plPct(s.pct))})</span>`;
+  $('#pfMix').innerHTML = holds.length ? `<div class="pftop"><div><span class="eyebrow">총 평가액</span><b class="pftotal">${esc(won(total))}</b>`
+    + `<div class="pfpl">${P.c ? `<span>원금 <b>${esc(won(P.c))}</b></span><span>손익 ${plLine(P)}</span>` : '<span class="sub">수량과 평균단가를 넣으면 원금과 수익률이 보입니다.</span>'}</div>`
+    + `<span class="sub">${keys.length}개 계좌 · ${holds.length}개 항목${P.miss ? ` · 원금 미입력 ${P.miss}개는 손익에서 빠짐` : ''} · 현금은 손익 계산 제외 · 달러 종목 수익률은 달러 기준</span></div></div>`
     + `<div class="mixbar">${g.map(([n, v, c]) => `<i style="width:${v}%;background:${c}" title="${esc(n)} ${v.toFixed(1)}%"></i>`).join('')}</div><div class="legend">${g.filter(x => x[1] > 0).map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} <b>${v.toFixed(1)}%</b></span>`).join('')}</div>`
     + `<div class="acctchips">${keys.map(k => `<a class="acctchip" href="#acct-${esc(k)}" data-acct="${esc(k)}"><span>${esc(k)}</span><b>${esc(won(sum(k)))}</b><i>${(sum(k) / total * 100).toFixed(1)}%</i></a>`).join('')}</div>` : '';
   if (!holds.length) { $('#holdTable').innerHTML = '<div class="emptyc"><b>보유 내역이 없습니다</b><p class="sub">보유 추가 또는 파일 불러오기로 넣습니다.</p></div>'; return; }
   $('#holdTable').innerHTML = keys.map(k => {
-    const st = sum(k), rows = accts[k].slice().sort((x, y) => (+holds[y].value || 0) - (+holds[x].value || 0));
-    return `<section class="acct" id="acct-${esc(k)}"><header><div><h3>${esc(k)}</h3><span class="sub">${esc(ACCT_NOTE[k] || '')} · ${rows.length}개</span></div><div class="acctsum"><b>${esc(won(st))}</b><span>전체의 ${(st / total * 100).toFixed(1)}%</span></div></header>`
+    const st = sum(k), rows = accts[k].slice().sort((x, y) => (+holds[y].value || 0) - (+holds[x].value || 0)), S = plSum(accts[k].map(i => holds[i]));
+    return `<section class="acct" id="acct-${esc(k)}"><header><div><h3>${esc(k)}</h3><span class="sub">${esc(ACCT_NOTE[k] || '')} · ${rows.length}개 · 전체의 ${(st / total * 100).toFixed(1)}%</span></div><div class="acctsum"><b>${esc(won(st))}</b>${S.c ? `<span class="pl ${plCls(S.pl)}">${esc(plWon(S.pl))} (${esc(plPct(S.pct))})</span>` : ''}</div></header>`
       + rows.map(i => {
-        const h = holds[i], v = +h.value || 0, w = total ? v / total * 100 : 0, tg = TYPE_TAG[h.type] || [(TYPES[h.type] || {}).l || h.type, 'safe'];
+        const h = holds[i], r = holdCalc(h), v = r.v, w = total ? v / total * 100 : 0, tg = TYPE_TAG[h.type] || [(TYPES[h.type] || {}).l || h.type, 'safe'];
         const need = (TYPES[h.type] || {}).sat && !h.reason ? '<span class="hwarn">산 이유 미기록</span>' : '';
-        return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}${need}</span></span><span class="hval"><b>${esc(won(v))}</b><span class="hbar"><i style="width:${Math.min(100, w * 2)}%"></i></span><span class="hw">${w.toFixed(1)}%</span></span></button>`;
+        const qtxt = +h.qty > 0 ? `${num(+h.qty, 6)}${h.type === 'btc' ? '개' : '주'}` + (+h.avg > 0 ? ` · 평균 ${r.usd ? '$' + num(+h.avg, 2) : won(+h.avg)}` : '') : '';
+        const main = r.usd && r.vN != null ? '$' + num(r.vN, 2) : won(v);
+        const plt = h.type === 'cash' ? '<span class="pl eq">현금</span>' : r.pct == null ? '<span class="pl eq">원금 미입력</span>'
+          : `<span class="pl ${plCls(r.plN)}">${esc(r.usd ? plUsd(r.plN) : plWon(r.plN))} (${esc(plPct(r.pct))})</span>`;
+        return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${qtxt ? `<span>${esc(qtxt)}</span>` : h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}<span>비중 ${w.toFixed(1)}%</span>${need}</span></span>`
+          + `<span class="hval"><b>${esc(main)}</b>${plt}${r.usd ? `<span class="hsub">${esc(won(v))}</span>` : ''}</span></button>`;
       }).join('') + '</section>';
   }).join('');
 }
@@ -281,7 +318,7 @@ function openEdit(i) {
   const h = i >= 0 ? holds[i] : {type: 'idx_sp', account: '일반', hold10: true};
   $('#dlgTitle').textContent = i >= 0 ? '보유 수정' : '보유 추가';
   $('#f_name').value = h.name || ''; $('#f_type').value = h.type; $('#f_value').value = h.value ?? '';
-  $('#f_symbol').value = h.symbol || ''; $('#f_theme').value = h.theme || ''; $('#f_account').value = h.account || '일반';
+  $('#f_symbol').value = h.symbol || ''; $('#f_qty').value = h.qty ?? ''; $('#f_avg').value = h.avg ?? ''; $('#f_cur').value = h.cur || 'KRW'; $('#f_cost').value = h.cost ?? ''; $('#f_theme').value = h.theme || ''; $('#f_account').value = h.account || '일반';
   $('#f_ter').value = h.ter ?? ''; $('#f_reason').value = h.reason || ''; $('#f_exit').value = h.exit || '';
   $('#f_cyclical').checked = !!h.cyclical; $('#f_hold10').checked = !!h.hold10; $('#f_understand').checked = !!h.understand;
   $('#dlgDel').hidden = i < 0;
@@ -292,8 +329,10 @@ dlg.addEventListener('close', () => {
   if (v === 'save') {
     const h = {name: $('#f_name').value.trim(), type: $('#f_type').value, value: Math.max(0, +$('#f_value').value || 0), symbol: $('#f_symbol').value.trim(),
       theme: $('#f_theme').value.trim(), account: $('#f_account').value, ter: $('#f_ter').value === '' ? '' : +$('#f_ter').value,
+      qty: $('#f_qty').value === '' ? '' : Math.max(0, +$('#f_qty').value), avg: $('#f_avg').value === '' ? '' : Math.max(0, +$('#f_avg').value), cur: $('#f_cur').value, cost: $('#f_cost').value === '' ? '' : Math.max(0, +$('#f_cost').value),
       reason: $('#f_reason').value.trim(), exit: $('#f_exit').value.trim(), cyclical: $('#f_cyclical').checked, hold10: $('#f_hold10').checked, understand: $('#f_understand').checked};
     if (!h.name) return;
+    { const c = holdCalc(h); if (c.live) h.value = Math.round(c.v); }
     if (editIdx >= 0) holds[editIdx] = h; else holds.push(h);
     saveHolds('저장했습니다.');
   } else if (v === 'delete' && editIdx >= 0) {
@@ -320,6 +359,7 @@ $('#importFile').addEventListener('change', async e => {
     if (!Array.isArray(d.holds)) throw new Error('형식');
     holds = d.holds.filter(h => h && typeof h.name === 'string' && TYPES[h.type]).map(h => ({...h, value: Math.max(0, +h.value || 0)}));
     if (d.tr && typeof d.tr === 'object') { tr = d.tr; store.set('sd.tr', tr); }
+    syncHoldValues();
     saveHolds(`${holds.length}개 종목을 불러왔습니다.`);
   } catch (err) { $('#pfMsg').textContent = '불러오지 못했습니다. slowdivest에서 내보낸 파일인지 확인하세요.'; }
   e.target.value = '';
@@ -1193,6 +1233,7 @@ function renderChat(t) {
     ? `<article class="bmsg bot"><span class="who">Claude · ${esc(rel(m.at))}</span>${md(m.body)}</article>`
     : `<article class="bmsg me"><span class="who">나 · ${esc(rel(m.at))}</span><p>${esc(m.body.split('\n\n관련 종목 데이터:')[0]).replace(/\n/g, '<br>')}</p></article>`).join('')
     + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 질문은 2~10분, 종목 분석은 15~40분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p></article>` : '');
+  body.querySelectorAll('.bmsg.bot').forEach(decorateReport);
   if (atEnd || t.state === 'run') body.scrollTop = body.scrollHeight;
   $('#chatMore').disabled = $('#chatSend').disabled = !GH.ok() || t.state === 'run';
   $('#chatMore').placeholder = !GH.ok() ? 'GitHub 연결 후 이어서 물을 수 있습니다' : t.state === 'run' ? '답이 끝나면 이어서 물을 수 있습니다' : '이어서 묻기';
@@ -1327,6 +1368,63 @@ async function loadReport(k) {
   try { const r = await fetch('report/' + encodeURIComponent(k) + '.md?t=' + Date.now(), {cache: 'no-store'}); RP[k] = r.ok ? await r.text() : null; } catch (e) { RP[k] = null; }
   renderStock();
 }
+
+// 보고서 꾸미기: 판결·판정·평가어를 색 블록으로 (원문 Markdown은 그대로)
+const TONE_WORDS = [
+  ['good', /^(매우 우수|우수|매우 강함|강함|긍정|매수 우세|양호|우호)/],
+  ['bad', /^(위험|매우 약함|약함|부정|회피|매우 부정|비우호|높은 위험)/],
+  ['warn', /^(보통|주의|혼합|관망|분할 접근|중립|불안정|미확인)/],
+  ['mute', /^(매우 높음|높음|중간|낮음|낮음~중간|중간~높음)/],
+];
+const toneOf = t => { t = String(t || '').trim(); for (const [k, re] of TONE_WORDS) if (re.test(t)) return k; return ''; };
+const gradeTone = g => /^A/.test(g) ? 'good' : /^B/.test(g) ? 'info' : /^C/.test(g) ? 'warn' : 'bad';
+const buyTone = t => /매수 우세/.test(t) ? 'good' : /분할/.test(t) ? 'info' : /관망/.test(t) ? 'warn' : /회피/.test(t) ? 'bad' : 'info';
+function decorateReport(root) {
+  // PART 제목: 번호 배지
+  root.querySelectorAll('h3.m2').forEach(h => {
+    const m = h.textContent.match(/^PART\s+([IVXLC]+(?:\s*~\s*[IVXLC]+)?)\.?\s*(.*)$/);
+    if (m) h.innerHTML = `<span class="pno">PART ${esc(m[1].replace(/\s+/g, ''))}</span><span>${esc(m[2])}</span>`;
+  });
+  // 한 줄 판결
+  root.querySelectorAll('blockquote').forEach(bq => {
+    const t = bq.textContent;
+    if (!/판결/.test(t)) return;
+    const g = (t.match(/기업 품질\s*:?\s*([A-D][+-]?)/) || [])[1], b = (t.match(/매수 매력\s*:?\s*(매수 우세|분할 접근|관망 우세|관망|회피)/) || [])[1];
+    const why = t.split(/—|–/).slice(1).join('—').trim();
+    if (!g && !b) return;
+    bq.outerHTML = `<div class="vhero">${g ? `<div class="vt ${gradeTone(g)}"><span>기업 품질</span><b>${esc(g)}</b></div>` : ''}${b ? `<div class="vt ${buyTone(b)}"><span>주식 매수 매력</span><b>${esc(b)}</b></div>` : ''}${why ? `<p class="vwhy">${esc(why)}</p>` : ''}</div>`;
+  });
+  root.querySelectorAll('p').forEach(p => {
+    const b = p.querySelector('b:first-child'); if (!b || p.firstChild !== b) return;
+    const label = b.textContent.trim();
+    // PART 판정
+    const pm = label.match(/^(?:PART[^판]*)?판정\s*(?:\((긍정|중립|주의|부정)\))?\s*:?$/);
+    if (pm) {
+      const rest = p.innerHTML.slice(b.outerHTML.length).trim();
+      const tone = {긍정: 'good', 중립: 'info', 주의: 'warn', 부정: 'bad'}[pm[1]] || 'info';
+      p.outerHTML = `<div class="pverdict ${tone}"><span class="vlab">PART 판정${pm[1] ? ' · ' + pm[1] : ''}</span><p>${rest}</p></div>`;
+      return;
+    }
+    // 최종 판결 두 줄
+    let m = label.match(/^기업 품질\s*:\s*([A-D][+-]?)$/);
+    if (m) { p.outerHTML = `<div class="vbig ${gradeTone(m[1])}"><span>기업 품질</span><b>${esc(m[1])}</b></div>`; return; }
+    m = label.match(/^주식 매수 매력\s*:\s*(.+)$/);
+    if (m) { p.outerHTML = `<div class="vbig ${buyTone(m[1])}"><span>주식 매수 매력</span><b>${esc(m[1])}</b></div>`; return; }
+    if (/^(결론|종합 판단|한 줄 결론)\s*:?$/.test(label)) {
+      p.outerHTML = `<div class="vconc"><span class="vlab">결론</span><p>${p.innerHTML.slice(b.outerHTML.length).trim()}</p></div>`;
+    }
+  });
+  // 표 안 평가어·태그
+  root.querySelectorAll('.mdt td').forEach(td => {
+    const t = td.textContent.trim();
+    if (!t || t.length > 18 || td.querySelector('a')) return;
+    const tone = toneOf(t.replace(/\s*\(.*$/, ''));
+    if (tone) td.innerHTML = `<span class="rt-pill ${tone}">${td.innerHTML}</span>`;
+  });
+  // 연속된 큰 판결 두 개는 나란히
+  root.querySelectorAll('.vbig + .vbig').forEach(v => { const a = v.previousElementSibling; if (a && !a.parentElement.classList.contains('vpair')) { const w = document.createElement('div'); w.className = 'vpair'; a.before(w); w.append(a, v); } });
+  return root;
+}
 function renderReport(r, k, qk, S) {
   const box = $('#repBody'); if (!box) return;
   const rp = RP[qk];
@@ -1336,7 +1434,7 @@ function renderReport(r, k, qk, S) {
     box.innerHTML = `<div class="panel emptyc"><b>${S.rj ? 'Claude가 분석 보고서를 쓰는 중입니다' : '아직 분석 보고서가 없습니다'}</b><p class="sub">재무 · 업계 · 경영진 · 해자 · 제품 · 기술적 지표 · 뉴스 · 심리 · 거시 · 정책을 순서대로 조사하고, 기업 품질과 주식 매수 매력을 따로 판결합니다. 보통 15~40분 걸리고, 끝나면 여기와 답변 패널에 올라옵니다.</p>${live || `<button class="primary" data-act="research">분석 보고서 받기</button>`}${S.rj ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
     return;
   }
-  const tmp = document.createElement('div'); tmp.innerHTML = md(rp);
+  const tmp = document.createElement('div'); tmp.innerHTML = md(rp); decorateReport(tmp);
   const hs = [...tmp.querySelectorAll('h3.m2')];
   hs.forEach((h, i) => { h.id = 'rp' + i; });
   const toc = hs.map((h, i) => `<a href="#rp${i}" data-jump="rp${i}">${esc(h.textContent.replace(/^PART\s+([IVXLC~]+)\.?\s*/, '$1 · ').slice(0, 28))}</a>`).join('');

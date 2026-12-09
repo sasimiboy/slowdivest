@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#d3e6f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261210a">
 </head>
 <body>
 <header class="top">
@@ -153,8 +153,12 @@
         <div class="form">
           <label>이름<input id="f_name" required maxlength="60"></label>
           <label>유형<select id="f_type"></select></label>
-          <label>평가금액(원)<input id="f_value" type="number" min="0" step="1" inputmode="numeric" required></label>
           <label>티커 (선택)<input id="f_symbol" maxlength="20" placeholder="예: 069500.KS, META"></label>
+          <label>통화<select id="f_cur"><option value="KRW">원화</option><option value="USD">달러</option></select></label>
+          <label>수량<input id="f_qty" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>평균단가 (통화 기준)<input id="f_avg" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>원금 총액 (선택, 평균단가 대신)<input id="f_cost" type="number" min="0" step="any" inputmode="decimal"></label>
+          <label>평가금액(원) <span class="sub">수량·티커가 있으면 시세로 자동 계산</span><input id="f_value" type="number" min="0" step="1" inputmode="numeric" required></label>
           <label>테마 (개별·테마·레버리지)<input id="f_theme" maxlength="30" placeholder="예: 반도체, 금"></label>
           <label>계좌<select id="f_account"><option>일반</option><option>ISA</option><option>연금저축</option><option>IRP</option><option>해외직투</option><option>코인</option></select></label>
           <label>운용보수 TER %(선택)<input id="f_ter" type="number" min="0" step="0.01"></label>
@@ -243,6 +247,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js"></script>
+<script src="app.js?v=20261210a"></script>
 </body>
 </html>

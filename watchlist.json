@@ -1,5 +1,5 @@
 {
-  "_note": "이 파일은 공개됩니다. 보유 수량이나 금액은 적지 마세요. kind: index=규칙 판정용 지수, etf=상품, stock=개별주, crypto=코인, fx=환율",
+  "_note": "이 파일은 공개됩니다. 보유 수량이나 금액은 적지 마세요. kind: index=규칙 판정용 지수, etf=상품, stock=개별주, crypto=코인, fx=환율 quote=보유 평가액 계산용 시세(수량은 브라우저에만 저장)",
   "symbols": [
     {
       "symbol": "^GSPC",
@@ -65,6 +65,41 @@
       "symbol": "^TNX",
       "label": "미국 10년물 국채 금리",
       "kind": "rate"
+    },
+    {
+      "symbol": "METU",
+      "label": "Direxion 메타 2배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "DRAM",
+      "label": "Roundhill Memory",
+      "kind": "quote"
+    },
+    {
+      "symbol": "GDXU",
+      "label": "MicroSectors 금광주 3배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "0173Y0.KS",
+      "label": "KODEX 미국AI광통신네트워크",
+      "kind": "quote"
+    },
+    {
+      "symbol": "379800.KS",
+      "label": "KODEX 미국S&P500",
+      "kind": "quote"
+    },
+    {
+      "symbol": "498410.KS",
+      "label": "KODEX 금융고배당TOP10타겟위클리커버드콜",
+      "kind": "quote"
+    },
+    {
+      "symbol": "438080.KS",
+      "label": "ACE 미국S&P500미국채혼합50액티브",
+      "kind": "quote"
     }
   ]
 }
