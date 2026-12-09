@@ -140,3 +140,15 @@ code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:5px}
 .bzsum{margin:8px 0 12px;border-color:color-mix(in srgb,var(--dusk) 45%,var(--line))}
 .bzsum ul{margin:8px 0 0;padding-left:1.2em;color:var(--mute)}
 .askrow .chk{display:flex;align-items:center;gap:8px}
+/* GitHub 연결·Claude 답 */
+#ghTok{font:inherit;font-size:16px;flex:1 1 220px;min-width:0;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.answer{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.answer .msg{padding:10px 12px;border-radius:10px;margin:8px 0;overflow-wrap:anywhere}
+.answer .msg.me{background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.answer .msg.bot{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.answer .msg>.sub{display:block;margin-bottom:4px}
+.answer h4{margin:12px 0 4px}
+.answer p,.answer li{margin:4px 0;line-height:1.6}
+.answer ul,.answer ol{padding-left:20px;margin:4px 0}
+.answer .mdrow{font-size:.92em}
+.answer textarea{flex:1 1 240px;min-width:0}

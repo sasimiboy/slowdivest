@@ -1,0 +1,105 @@
+name: Claude 질문·조사
+
+# 사이트에서 'ask' 라벨 이슈를 만들거나 그 이슈에 댓글을 달면 실행된다.
+# 저장소 주인이 쓴 글만 처리한다 (다른 사람의 이슈·댓글은 무시).
+# Claude는 Claude 구독 토큰(CLAUDE_CODE_OAUTH_TOKEN)으로 돌고, 셸 명령은 쓰지 못한다.
+# 결과 파일은 track/, qual/ 의 검증된 JSON만 반영한다.
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: ask-claude
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    if: >-
+      github.event.sender.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'ask') &&
+      !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      N: ${{ github.event.issue.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: 접수 표시
+        run: gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --add-label working || true
+      - name: Claude Code 설치
+        run: npm install -g @anthropic-ai/claude-code
+      - name: 질문 정리
+        run: python3 scripts/ask_build.py "$N" > "$RUNNER_TEMP/prompt.md"
+      - name: Claude 실행
+        id: run
+        timeout-minutes: 35
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "구독 토큰(CLAUDE_CODE_OAUTH_TOKEN)이 등록되지 않았습니다." > "$RUNNER_TEMP/answer.md"
+            exit 0
+          fi
+          DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Bash"]}}'
+          set +e
+          claude -p \
+            --permission-mode acceptEdits \
+            --allowedTools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
+            --disallowedTools "Bash" \
+            --settings "$DENY" \
+            < "$RUNNER_TEMP/prompt.md" > "$RUNNER_TEMP/answer.md" 2> "$RUNNER_TEMP/err.txt"
+          code=$?
+          set -e
+          echo "종료 코드 $code"; tail -c 2000 "$RUNNER_TEMP/err.txt" || true
+          if [ $code -ne 0 ] || [ ! -s "$RUNNER_TEMP/answer.md" ]; then
+            printf '실행 실패 (종료 코드 %s). 로그: %s\n' "$code" "$RUN_URL" >> "$RUNNER_TEMP/answer.md"
+          fi
+      - name: 결과 파일 반영
+        id: save
+        run: |
+          files=$(python3 scripts/ask_check.py)
+          if [ -z "$files" ]; then echo "반영할 파일 없음"; exit 0; fi
+          echo "$files"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          keep="$RUNNER_TEMP/keep"; mkdir -p "$keep"
+          for f in $files; do mkdir -p "$keep/$(dirname "$f")"; cp "$f" "$keep/$f"; done
+          git reset --hard -q && git clean -fdq
+          cp -R "$keep"/. .
+          git add -- $files
+          git commit -q -m "Claude 조사 반영 (#$N)"
+          ok=0
+          for i in 1 2 3; do
+            git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main \
+              && git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main && { ok=1; break; }
+            sleep 5
+          done
+          if [ $ok -eq 1 ]; then
+            printf '\n\n---\n반영한 파일: %s\n시세·재무 수집을 시작했습니다. 3~5분 뒤 사이트에 붙습니다.\n' "$(echo "$files" | paste -sd, -)" >> "$RUNNER_TEMP/answer.md"
+            gh workflow run update-market.yml --repo "$GITHUB_REPOSITORY" --ref main || true
+          else
+            printf '\n\n---\n파일 반영 실패. 로그: %s\n' "$RUN_URL" >> "$RUNNER_TEMP/answer.md"
+          fi
+      - name: 답변 게시
+        if: always()
+        run: |
+          f="$RUNNER_TEMP/answer.md"
+          [ -s "$f" ] || printf '실행 중 오류. 로그: %s\n' "$RUN_URL" > "$f"
+          head -c 60000 "$f" > "$f.cut"
+          gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file "$f.cut"
+          gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --remove-label working || true

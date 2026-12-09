@@ -48,6 +48,31 @@ const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
+// ---------- GitHub 연결 (토큰은 이 브라우저에만 저장) ----------
+const GH = {
+  tok: () => store.get('sd.ghtok', ''),
+  ok: () => !!store.get('sd.ghok', false) && !!GH.tok(),
+  async api(path, opt = {}) {
+    const h = {Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
+    const t = GH.tok(); if (t && opt.auth !== false) h.Authorization = 'Bearer ' + t;
+    if (opt.body) h['Content-Type'] = 'application/json';
+    const r = await fetch('https://api.github.com/' + path, {method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, cache: 'no-store'});
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+    return r.status === 204 ? null : r.json();
+  },
+  async sha(path) { try { return (await GH.api(`repos/${REPO}/contents/${path}`)).sha; } catch (e) { if (e.status === 404) return null; throw e; } },
+  async put(path, obj, msg) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj) + '\n');
+    const content = btoa(Array.from(bytes, c => String.fromCharCode(c)).join(''));
+    const sha = await GH.sha(path);
+    return GH.api(`repos/${REPO}/contents/${path}`, {method: 'PUT', body: {message: msg, content, ...(sha ? {sha} : {})}});
+  },
+  async del(path, msg) {
+    const sha = await GH.sha(path); if (!sha) return null;
+    return GH.api(`repos/${REPO}/contents/${path}`, {method: 'DELETE', body: {message: msg, sha}});
+  },
+};
+const ghErr = e => e.status === 401 ? '토큰이 틀렸거나 만료됐습니다. 내 종목 탭에서 다시 넣으세요.' : e.status === 403 || e.status === 404 ? '토큰 권한이 부족합니다(Contents·Issues 쓰기 필요).' : e.status === 422 ? 'GitHub가 요청을 거부했습니다(이미 있는 파일 등).' : '연결 실패: ' + (e.message || e);
 const TAG = {ok: '통과', bad: '위반', warn: '주의', na: '해당 없음', un: '미확인'};
 const tag = s => `<span class="tag ${s}">${TAG[s]}</span>`;
 const row = (s, title, detail) => `<div class="r">${tag(s)}<div><b>${esc(title)}</b>${detail ? `<span class="d">${esc(detail)}</span>` : ''}</div></div>`;
@@ -171,7 +196,7 @@ function renderStocks() {
     const a = mk(m.symbol), f = F && F.stocks ? F.stocks[m.symbol] : null;
     const finOk = f && f.fin && f.fin.ttm && f.fin.ttm.eps;
     const finTxt = m.kind !== 'stock' ? '해당 없음' : !f ? '대기' : finOk ? '수집됨' : '실패';
-    const del = m.file ? `<a class="btn sm" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/stocks/${encodeURIComponent(m.file)}">GitHub에서 삭제</a>` : '';
+    const del = !m.file ? '' : GH.ok() ? `<button class="sm" data-delstock="${esc(m.file)}">삭제</button>` : `<a class="btn sm" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/stocks/${encodeURIComponent(m.file)}">GitHub에서 삭제</a>`;
     return `<tr><td>${esc(m.symbol)}</td><td>${esc(m.label || '')}</td><td>${esc(m.market || '')}</td><td>${m.kind === 'etf' ? 'ETF' : '개별주'}</td><td class="n">${a ? px(a.last, a.currency) + `<br><span class="sub">${esc(a.asof)}</span>` : '—'}</td><td>${a ? '수집됨' : '실패'}</td><td>${finTxt}</td><td>${del}</td></tr>`;
   }).join('') : '<tr class="empty"><td colspan="8">등록된 종목 없음</td></tr>';
   $('#stockTable').innerHTML = head + '<tbody>' + body + '</tbody>';
@@ -190,11 +215,30 @@ function stockPreview() {
   const body = JSON.stringify({symbol: sym, label: name || sym, market: mkt === 'US' ? 'US' : 'KR', kind}, null, 0) + '\n';
   const file = sym + '.json';
   go.href = `https://github.com/${REPO}/new/main/stocks?filename=${encodeURIComponent(file)}&value=${encodeURIComponent(body)}`;
+  go.textContent = GH.ok() ? '추가하기' : 'GitHub에서 추가하기';
+  go.dataset.file = file; go.dataset.body = body;
   go.removeAttribute('aria-disabled');
   $('#s_preview').textContent = `저장될 파일: stocks/${file} · 내용 ${body.trim()}`;
 }
 ['#s_tic', '#s_mkt', '#s_name', '#s_kind'].forEach(s => $(s).addEventListener('input', stockPreview));
-$('#s_go').addEventListener('click', e => { if ($('#s_go').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+$('#s_go').addEventListener('click', async e => {
+  const go = $('#s_go');
+  if (go.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+  if (!GH.ok()) return;
+  e.preventDefault();
+  go.setAttribute('aria-disabled', 'true');
+  try {
+    await GH.put('stocks/' + go.dataset.file, JSON.parse(go.dataset.body), `종목 추가: ${go.dataset.file}`);
+    $('#s_preview').textContent = `stocks/${go.dataset.file}를 추가했습니다. 3~5분 뒤 새로고침하면 시세와 재무가 붙습니다.`;
+  } catch (err) { $('#s_preview').textContent = ghErr(err); go.removeAttribute('aria-disabled'); }
+});
+$('#stockTable').addEventListener('click', async e => {
+  const b = e.target.closest('[data-delstock]'); if (!b) return;
+  if (!confirm(`stocks/${b.dataset.delstock} 를 지울까요? 보유 내역(금액)은 그대로입니다.`)) return;
+  b.disabled = true;
+  try { await GH.del('stocks/' + b.dataset.delstock, `종목 삭제: ${b.dataset.delstock}`); b.textContent = '삭제됨'; }
+  catch (err) { b.disabled = false; alert(ghErr(err)); }
+});
 
 function renderHolds() {
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
@@ -947,15 +991,126 @@ function stockBrief(sym) {
   p.push(J.ql ? `정성 조사 ${J.ql.asof}` : '정성 조사 없음');
   return p.join(' · ');
 }
+function renderGh() {
+  const st = $('#ghState'); if (!st) return;
+  st.textContent = GH.ok() ? '연결됨. 버튼이 GitHub를 거치지 않고 바로 처리합니다.' : GH.tok() ? '토큰이 있지만 확인되지 않았습니다. 저장하고 확인을 누르세요.' : '연결 안 됨. 버튼을 누르면 GitHub 화면이 열립니다(Commit을 직접 누름).';
+  $('#askSend').disabled = !GH.ok();
+  if (!GH.ok()) $('#askMsg').textContent = 'Claude에게 바로 보내려면 내 종목 탭에서 GitHub를 연결하세요. 연결 전에는 문구를 복사해 Claude 앱에 붙여넣으면 됩니다.';
+}
+$('#ghSave').addEventListener('click', async () => {
+  const t = $('#ghTok').value.trim();
+  if (t) store.set('sd.ghtok', t);
+  $('#ghTok').value = '';
+  if (!GH.tok()) { $('#ghState').textContent = '토큰을 넣으세요.'; return; }
+  $('#ghState').textContent = '확인 중…';
+  try {
+    const r = await GH.api(`repos/${REPO}`);
+    const push = r.permissions && r.permissions.push;
+    store.set('sd.ghok', !!push);
+    renderGh(); renderStocks(); renderHomeResult(); renderAskList();
+    if (!push) $('#ghState').textContent = '토큰은 맞지만 이 저장소에 쓰기 권한이 없습니다. 토큰 권한을 확인하세요.';
+  } catch (e) { store.set('sd.ghok', false); renderGh(); $('#ghState').textContent = ghErr(e); }
+});
+$('#ghForget').addEventListener('click', () => { try { localStorage.removeItem('sd.ghtok'); localStorage.removeItem('sd.ghok'); } catch (e) {} renderGh(); renderHomeResult(); renderStocks(); });
+
+// ---------- Claude에게 질문 (이슈 → Actions에서 Claude 실행 → 답 댓글) ----------
+const ASK_BOT = 'github-actions[bot]';
+let askNum = store.get('sd.askn', null), askTimer = null;
+function askBody(q) {
+  const k = qSel ? keyOf(qSel) : null;
+  let t = q;
+  if ($('#askCtx').checked && qSel) t += `\n\n선택 종목: ${k ? stockBrief(k) : `${qSel.name} (${qSel.code}, ${qSel.mkt === 'US' ? '미국' : '한국'}) · 사이트 데이터 아직 없음`}\n데이터 기준: ${M ? M.generated_at : '—'}`;
+  return t;
+}
+async function askCreate(title, body) {
+  const r = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: title.slice(0, 120), body, labels: ['ask']}});
+  askNum = r.number; store.set('sd.askn', askNum);
+  askWatch(askNum, true);
+  renderAskList();
+  return r.number;
+}
+$('#askSend').addEventListener('click', async () => {
+  const q = $('#askText').value.trim();
+  if (!q) { $('#askMsg').textContent = '질문을 먼저 적으세요.'; return; }
+  if (!GH.ok()) { renderGh(); return; }
+  $('#askSend').disabled = true; $('#askMsg').textContent = '보내는 중…';
+  try {
+    const n = await askCreate(q.split('\n')[0], askBody(q));
+    $('#askText').value = '';
+    $('#askMsg').textContent = `#${n}로 보냈습니다. 보통 1~5분, 조사는 10분 넘게 걸릴 수 있습니다. 답이 오면 아래에 표시됩니다.`;
+  } catch (e) { $('#askMsg').textContent = ghErr(e); }
+  $('#askSend').disabled = !GH.ok();
+});
 $('#askCopy').addEventListener('click', async () => {
   const q = $('#askText').value.trim();
   if (!q) { $('#askMsg').textContent = '질문을 먼저 적으세요.'; return; }
-  const k = qSel ? keyOf(qSel) : null;
-  let t = `[slowdivest 질문]\n${q}`;
-  if ($('#askCtx').checked && qSel) t += `\n\n선택 종목: ${k ? stockBrief(k) : `${qSel.name} (${qSel.code}) · 사이트 데이터 아직 없음`}\n데이터 기준: ${M ? M.generated_at : '—'} · ${SITE}#judge`;
-  const ok = await copyText(t);
-  $('#askMsg').textContent = ok ? '복사했습니다. Claude 대화창에 붙여넣으세요.' : '복사하지 못했습니다. 브라우저 권한을 확인하세요.';
+  const ok = await copyText(`[slowdivest 질문]\n${askBody(q)}\n사이트: ${SITE}`);
+  $('#askMsg').textContent = ok ? '복사했습니다. Claude 앱에 붙여넣으세요.' : '복사하지 못했습니다. 브라우저 권한을 확인하세요.';
 });
+// 아주 작은 Markdown 표시기: 먼저 전부 이스케이프하고 제목·굵게·목록·링크(https)만 살린다
+function md(src) {
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of String(src || '').split('\n')) {
+    const l = raw.trimEnd(); let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); out.push(`<h4>${inline(m[2])}</h4>`); }
+    else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); }
+    else if (/^\s*\|/.test(l)) { close(); if (!/^\s*\|[\s:|-]+\|\s*$/.test(l)) out.push(`<p class="mdrow">${l.split('|').slice(1, -1).map(c => inline(c.trim())).join(' · ')}</p>`); }
+    else if (/^-{3,}$/.test(l.trim())) { close(); out.push('<hr>'); }
+    else if (!l.trim()) close();
+    else { close(); out.push(`<p>${inline(l)}</p>`); }
+  }
+  close();
+  return out.join('');
+}
+async function askShow(n) {
+  const box = $('#askAnswer'); if (!box) return 'none';
+  try {
+    const auth = GH.ok() ? {} : {auth: false};
+    const [is, cs] = await Promise.all([GH.api(`repos/${REPO}/issues/${n}`, auth), GH.api(`repos/${REPO}/issues/${n}/comments?per_page=100`, auth)]);
+    const working = (is.labels || []).some(l => l.name === 'working');
+    const msgs = [{who: 'me', body: is.body, at: is.created_at}].concat(cs.map(c => ({who: c.user.login === ASK_BOT ? 'bot' : 'me', body: c.body, at: c.created_at})));
+    const last = msgs[msgs.length - 1];
+    const waiting = working || last.who === 'me';
+    box.innerHTML = `<div class="answer"><p class="sub">#${n} · ${esc(is.title)} · <a href="${esc(is.html_url)}" target="_blank" rel="noopener">GitHub에서 보기</a></p>` +
+      msgs.map(m => `<div class="msg ${m.who}"><span class="sub">${m.who === 'bot' ? 'Claude' : '질문'} · ${esc(new Date(m.at).toLocaleString('ko-KR'))}</span>${m.who === 'bot' ? md(m.body) : `<p>${esc(m.body).replace(/\n/g, '<br>')}</p>`}</div>`).join('') +
+      (waiting ? '<p class="sub">Claude가 답을 쓰는 중입니다… (20초마다 확인)</p>' : '') +
+      (GH.ok() ? `<div class="askrow"><textarea id="askMore" rows="2" maxlength="2000" placeholder="이 대화에 이어서 묻기"></textarea><button id="askMoreSend" type="button" data-n="${n}">이어서 묻기</button></div>` : '') + '</div>';
+    return waiting ? 'wait' : 'done';
+  } catch (e) { box.innerHTML = `<p class="sub">#${n}을 불러오지 못했습니다. ${esc(ghErr(e))}</p>`; return 'err'; }
+}
+function askWatch(n, fresh) {
+  clearTimeout(askTimer);
+  const t0 = Date.now();
+  const tick = async () => {
+    const st = await askShow(n);
+    if (st === 'wait' && Date.now() - t0 < 30 * 60 * 1000) askTimer = setTimeout(tick, 20000);
+    else if (st === 'done') { renderAskList(); if (fresh) load(); }
+  };
+  tick();
+}
+$('#askAnswer').addEventListener('click', async e => {
+  const b = e.target.closest('#askMoreSend'); if (!b) return;
+  const q = $('#askMore').value.trim(); if (!q) return;
+  b.disabled = true;
+  try { await GH.api(`repos/${REPO}/issues/${b.dataset.n}/comments`, {method: 'POST', body: {body: q}}); askWatch(+b.dataset.n, true); }
+  catch (err) { b.disabled = false; $('#askMsg').textContent = ghErr(err); }
+});
+async function renderAskList() {
+  const tb = $('#askTable'); if (!tb) return;
+  try {
+    const list = await GH.api(`repos/${REPO}/issues?labels=ask&state=all&per_page=10&sort=created&direction=desc`, GH.ok() ? {} : {auth: false});
+    tb.innerHTML = '<thead><tr><th>#</th><th>질문</th><th>언제</th><th>상태</th></tr></thead><tbody>' + (list.length ? list.map(i => {
+      const w = (i.labels || []).some(l => l.name === 'working');
+      return `<tr><td>${i.number}</td><td><a href="#home" data-ask="${i.number}">${esc(i.title)}</a></td><td>${esc(agoTxt(i.created_at.slice(0, 10)))}</td><td>${w ? '답 쓰는 중' : i.comments ? `답 ${i.comments}` : '대기'}</td></tr>`;
+    }).join('') : '<tr class="empty"><td colspan="4">아직 질문 없음</td></tr>') + '</tbody>';
+  } catch (e) { tb.innerHTML = `<tbody><tr class="empty"><td>질문 목록을 불러오지 못했습니다 (${esc(e.message)})</td></tr></tbody>`; }
+}
+$('#askTable').addEventListener('click', e => { const a = e.target.closest('[data-ask]'); if (!a) return; e.preventDefault(); askNum = +a.dataset.ask; store.set('sd.askn', askNum); askWatch(askNum, false); $('#askAnswer').scrollIntoView({block: 'nearest'}); });
 function renderHomeResult() {
   const box = $('#qResult'); if (!box) return;
   if (!qSel) { box.innerHTML = ''; return; }
@@ -968,22 +1123,27 @@ function renderHomeResult() {
   if (J && J.a) {
     h += J.boxes + `<p class="sub">현재가 ${px(J.a.last, J.a.currency)} (${esc(J.a.asof)} 종가) · 오늘 ${pct(J.a.chg_pct, 2)}. 네 칸은 합치지 않습니다.${J.f ? '' : ' 재무는 다음 수집 때 붙습니다.'}</p>`;
   } else {
-    h += `<p><b>아직 숫자를 수집하지 않은 종목입니다.</b></p><ol class="steps sub"><li>아래 <b>숫자 수집 요청</b>을 누르면 GitHub 새 파일 화면이 열립니다(내용 미리 채워짐).</li><li><b>Commit changes</b>를 누릅니다.</li><li>3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다. 이후 하루 2번 자동 갱신.</li></ol>`;
+    h += `<p><b>아직 숫자를 수집하지 않은 종목입니다.</b></p>` + (GH.ok()
+      ? `<p class="sub"><b>수집 시작</b>: 시세·재무만 모읍니다(3~5분). <b>수집+조사</b>: Claude가 정성 조사·버핏 시각까지 써서 저장합니다(10분 이상). 이후 하루 2번 자동 갱신.</p>`
+      : `<ol class="steps sub"><li><b>숫자 수집 요청</b>을 누르면 GitHub 새 파일 화면이 열립니다(내용 미리 채워짐). <b>Commit changes</b>를 누릅니다.</li><li>3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다.</li><li>내 종목 탭에서 GitHub를 연결하면 이 과정이 버튼 한 번으로 줄고, 조사도 여기서 Claude에게 맡길 수 있습니다.</li></ol>`);
   }
   const bz = ql && ql.buffett;
   h += `<div class="rows">
-    ${info('정성 조사', ql ? `${agoTxt(ql.asof)} (${ql.asof})${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}` : '없음', ql ? '경영진·경쟁우위·사업 위험 체크리스트, 사업 부문·경쟁사·SWOT' : '아래 조사 요청 문구를 Claude에게 보내면 조사해서 저장합니다')}
+    ${info('정성 조사', ql ? `${agoTxt(ql.asof)} (${ql.asof})${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}` : '없음', ql ? '경영진·경쟁우위·사업 위험 체크리스트, 사업 부문·경쟁사·SWOT' : GH.ok() ? '아래 조사 요청을 누르면 Claude가 조사해서 저장합니다' : '조사 요청 문구를 Claude 앱에 보내면 조사해서 저장합니다')}
     ${info('버핏 시각', bz ? `${agoTxt(bz.asof)} (${bz.asof})` : '없음', bz ? '주주서한 원칙으로 본 정리' : '조사 요청에 함께 포함됩니다')}
   </div><div class="actions">`;
   if (k) h += `<button class="primary" data-go="judge" data-k="${esc(k)}">매수 판단 자세히</button><button data-go="ours" data-k="${esc(k)}">우리 규칙으로 점검</button><button data-go="buffett" data-k="${esc(k)}">버핏 시각으로 보기</button>`;
+  else if (GH.ok()) h += `<button class="primary" data-act="track">수집 시작</button><button class="primary" data-act="research">수집+조사 (Claude)</button>`;
   else h += `<a class="btn primary" href="${trackLink(r)}" target="_blank" rel="noopener">숫자 수집 요청 (GitHub)</a>`;
-  h += `<button data-copy="research">조사 요청 문구 복사</button>`;
-  if (tf && tf.file) h += `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/track/${encodeURIComponent(tf.file)}">추적 해제 (GitHub)</a>`;
+  if (k && GH.ok()) h += `<button data-act="research">${ql ? '다시 조사 (Claude)' : '조사 요청 (Claude)'}</button>`;
+  if (!GH.ok()) h += `<button data-copy="research">조사 요청 문구 복사</button>`;
+  if (tf && tf.file) h += GH.ok() ? `<button data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>` : `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/track/${encodeURIComponent(tf.file)}">추적 해제 (GitHub)</a>`;
   h += `</div><p class="sub" id="qMsg" role="status"></p></div>`;
   box.innerHTML = h;
 }
 $('#qResult').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.act) { qAct(b); return; }
   if (b.dataset.copy === 'research') { const ok = await copyText(researchPrompt(qSel)); $('#qMsg').textContent = ok ? '조사 요청 문구를 복사했습니다. Claude 대화창에 붙여넣으세요.' : '복사하지 못했습니다.'; return; }
   const k = b.dataset.k, go = b.dataset.go; if (!k) return;
   if (go === 'judge') { gpSel = k; store.set('sd.gp', k); location.hash = '#judge'; renderGpt(); }
@@ -993,6 +1153,25 @@ $('#qResult').addEventListener('click', async e => {
     setTimeout(() => $('.buyform[data-lens=us]').scrollIntoView({block: 'start'}), 50);
   }
 });
+function trackObj(r) { return {symbol: r.code, label: r.name.slice(0, 40), market: r.mkt, kind: 'stock'}; }
+function trackFile(r) { return r.code.replace(/[^A-Z0-9.\-]/gi, '') + '.json'; }
+async function qAct(b) {
+  const r = qSel, msg = t => { const m = $('#qMsg'); if (m) m.textContent = t; };
+  b.disabled = true;
+  try {
+    if (b.dataset.act === 'track') {
+      await GH.put('track/' + trackFile(r), trackObj(r), `추적 추가: ${r.name}`);
+      msg('추적에 넣었습니다. 3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다.');
+    } else if (b.dataset.act === 'untrack') {
+      await GH.del('track/' + b.dataset.f, `추적 해제: ${r.name}`);
+      msg('추적을 해제했습니다. 다음 수집부터 빠집니다.');
+    } else if (b.dataset.act === 'research') {
+      const n = await askCreate(`[조사] ${r.name} (${keyOf(r) || r.code})`, researchPrompt(r));
+      msg(`#${n}로 조사를 맡겼습니다. 10분 이상 걸릴 수 있습니다. 진행은 아래 질문하기에 표시됩니다.`);
+      $('#askAnswer').scrollIntoView({block: 'nearest'});
+    }
+  } catch (e) { msg(ghErr(e)); b.disabled = false; }
+}
 function goStock(sym) { qSel = fromKey(sym); store.set('sd.q', qSel); renderHomeResult(); $('#qResult').scrollIntoView({block: 'start'}); }
 function renderHome() {
   $('#homeMeta').textContent = M ? `데이터 기준 ${M.generated_at}. 숫자는 공시(SEC·DART)와 시세(Yahoo), 정성 조사는 출처 붙은 웹 조사입니다.` : '데이터를 불러오는 중…';
@@ -1076,5 +1255,8 @@ function renderCompare() {
 
 route();
 renderAll();
+renderGh();
+renderAskList();
+if (askNum) askWatch(askNum, false);
 load();
 }
