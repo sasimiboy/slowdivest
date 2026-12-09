@@ -53,7 +53,8 @@ jobs:
           git add data/market.json data/fund.json $(for f in data/symbols.json data/dart_cache.json data/flows.json; do [ -f "$f" ] && echo "$f"; done)
           git commit -m "시세 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"
           for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            git rebase --abort 2>/dev/null || true
             sleep 5
           done
           exit 1
