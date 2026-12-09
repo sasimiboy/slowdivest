@@ -3,128 +3,147 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>slowdivest · 관점별 점검판</title>
-<meta name="description" content="관점별 투자 점검판. 우리 규칙, 버핏, 매수 판단을 서로 섞지 않고 따로 판정합니다. 보유 내역은 브라우저에만 저장됩니다.">
+<title>slowdivest</title>
+<meta name="description" content="규칙 기반 투자 점검판. 오늘 할 일, 종목 판단, Claude 조사를 한 곳에서. 보유 금액은 브라우저에만 저장됩니다.">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#d3e6f8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@300;400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap bar">
-    <div class="brand">slowdivest<span>관점별 점검판</span></div>
-    <nav id="tabs">
-      <a href="#home">대시보드</a>
-      <a href="#market">시세</a>
-      <a href="#mine">내 종목</a>
-      <a href="#ours" class="l-us">우리 규칙</a>
-      <a href="#buffett" class="l-bz">버핏</a>
-      <a href="#judge" class="l-gp">매수 판단</a>
-      <a href="#compare">비교</a>
+    <a class="brand" href="#home">slowdivest</a>
+    <nav id="tabs" aria-label="화면">
+      <a href="#home">오늘</a>
+      <a href="#stock">종목</a>
+      <a href="#mine">내 자산</a>
+      <a href="#rules">원칙</a>
     </nav>
+    <div class="tools">
+      <button id="jobPill" class="jobpill" type="button" hidden></button>
+      <button id="setBtn" class="iconbtn" type="button" aria-label="설정 · GitHub 연결">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
 <main>
-<!-- 대시보드: 검색 → 매수 판단 요약 · 최근 분석 · 질문 -->
+<!-- 오늘 -->
 <section id="home" class="band view">
   <div class="wrap">
-    <h1>대시보드</h1>
-    <p class="sub" id="homeMeta"></p>
-    <div class="search panel">
-      <label for="q" class="big">종목 검색</label>
-      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="이름 또는 티커 · 예: 엔비디아, NVDA, 삼성전자, 005930" aria-controls="qList">
-      <ul id="qList" class="qlist" role="listbox" hidden></ul>
-      <p class="sub" id="qHint">보유하지 않은 종목도 됩니다. 미국은 SEC, 한국은 DART 상장사 목록에서 찾습니다.</p>
+    <div class="hello">
+      <h1 id="hello">오늘</h1>
+      <p class="sub" id="homeMeta"></p>
     </div>
-    <div id="qResult"></div>
 
-    <h2 class="mt">질문하기</h2>
-    <div class="panel ask">
-      <textarea id="askText" rows="3" maxlength="2000" placeholder="예: 엔비디아 지금 사도 돼? / 메타 광고 의존도가 위험한 수준이야?"></textarea>
-      <div class="askrow">
-        <label class="chk"><input type="checkbox" id="askCtx" checked>위에서 고른 종목 데이터 같이 보내기</label>
-        <button class="primary" id="askSend" type="button">Claude에게 보내기</button>
-        <button id="askCopy" type="button">문구 복사</button>
+    <div class="cmd" role="search">
+      <div class="cmdrow">
+        <svg class="cmdic" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+        <input id="q" type="text" autocomplete="off" spellcheck="false" enterkeyhint="send" placeholder="종목 검색 또는 Claude에게 질문" aria-label="종목 검색 또는 질문" aria-controls="qList">
+        <button id="qSend" class="send" type="button" aria-label="Claude에게 묻기"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
       </div>
-      <p class="sub" id="askMsg" role="status"></p>
-      <div id="askAnswer"></div>
+      <ul id="qList" class="qlist" role="listbox" hidden></ul>
+      <div class="sugs" id="sugs">
+        <button type="button" data-sug="오늘 우리 규칙상 할 일이 뭐야? 이유와 함께">오늘 할 일 설명해줘</button>
+        <button type="button" data-sug="코스피 지금 하락장 1차 매수 들어가도 돼? 위험 요인도">코스피 1차 매수 해도 돼?</button>
+        <button type="button" data-sug="관심 종목 중 지금 매수 판단상 가장 나은 건? 근거와 함께">관심 종목 중 제일 나은 건?</button>
+      </div>
     </div>
-    <h3 class="mt">최근 질문</h3>
-    <p class="sub">질문과 답은 공개 저장소의 이슈로 남습니다(금액은 보내지 않음). 같은 이슈에 이어 물으면 앞 대화를 이어서 답합니다.</p>
-    <div class="scroll"><table class="tbl" id="askTable"></table></div>
 
-    <h2 class="mt">최근 분석</h2>
-    <p class="sub">정성 조사·버핏 시각을 정리한 종목입니다. 다시 조사하지 않고 그대로 봅니다. 90일이 지나면 재조사 필요로 표시합니다.</p>
-    <div class="scroll"><table class="tbl" id="recentTable"></table></div>
+    <div id="jobs"></div>
 
-    <h2 class="mt">내 종목 · 추적 종목</h2>
-    <div class="scroll"><table class="tbl" id="watchTable"></table></div>
+    <div class="homegrid">
+      <div class="panel todo" id="todo"></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+
+    <div class="sechead"><h2>관심 종목</h2><span class="sub">보유 · 추적 종목. 누르면 자세히</span></div>
+    <div class="wgrid" id="watch"></div>
+
+    <div class="sechead"><h2>최근 질문과 조사</h2><span class="sub">누르면 답변을 엽니다</span></div>
+    <div class="panel feed" id="feed"></div>
   </div>
 </section>
 
-<!-- 시세: 판정 없음 -->
-<section id="market" class="band view" hidden>
+<!-- 종목 -->
+<section id="stock" class="band view" hidden>
   <div class="wrap">
-    <h1>시세</h1>
-    <p class="sub" id="mkMeta">시세를 불러오는 중…</p>
-    <p class="sub">이 탭은 숫자만 보여주고 판정하지 않습니다. 판정은 관점별 탭에서 따로 합니다.</p>
-    <h2 class="mt">지수·코인·환율</h2>
-    <div class="cards" id="mkIdx"></div>
-    <h2 class="mt">내 종목</h2>
-    <div class="cards" id="mkMine"></div>
+    <div class="stockbar">
+      <div class="minisearch">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+        <input id="sq" type="text" autocomplete="off" spellcheck="false" placeholder="다른 종목 찾기" aria-label="다른 종목 찾기" aria-controls="sqList">
+        <ul id="sqList" class="qlist" role="listbox" hidden></ul>
+      </div>
+      <div class="chiprow" id="stockChips"></div>
+    </div>
+    <div id="stockHead"></div>
+    <div id="lensWrap" hidden>
+      <div class="seg" id="lensTabs" role="tablist" aria-label="관점">
+        <button type="button" role="tab" data-lens="judge"><i class="ld gp"></i>매수 판단</button>
+        <button type="button" role="tab" data-lens="us"><i class="ld us"></i>우리 규칙</button>
+        <button type="button" role="tab" data-lens="bz"><i class="ld bz"></i>버핏</button>
+      </div>
+      <div id="lensJudge" class="lens lens-gp">
+        <p class="lensnote">기업 품질 · 가격 · 시점 · 위험을 따로 판정하고 합치지 않습니다. 계산식은 고정입니다.</p>
+        <select id="gpPick" hidden aria-hidden="true"></select><p id="gpMeta" hidden></p>
+        <div id="gpBody"></div>
+      </div>
+      <div id="lensUs" class="lens lens-us" hidden>
+        <p class="lensnote">투자 원칙 P1–P9 문구대로 이 종목을 살 때 걸리는 항목을 봅니다. 금액·이유를 바꾸면 바로 다시 판정합니다.</p>
+        <div id="lensUsBuy"></div>
+      </div>
+      <div id="lensBz" class="lens lens-bz" hidden>
+        <p class="lensnote">버크셔 주주서한 원칙만으로 봅니다. 우리 규칙의 결과는 읽지 않습니다.</p>
+        <select id="bzPick" hidden aria-hidden="true"></select><p id="bzPickMeta" hidden></p>
+        <div id="bzStock"></div>
+        <div id="lensBzBuy"></div>
+      </div>
+    </div>
   </div>
 </section>
 
-<!-- 내 종목: 목록 관리 + 보유 내역 (판정 없음) -->
+<!-- 내 자산 -->
 <section id="mine" class="band view" hidden>
   <div class="wrap">
-    <h1>내 종목</h1>
-    <p class="sub">종목 목록은 공개 저장소의 <code>stocks</code> 폴더에 티커만 저장됩니다(금액·수량 없음). 보유 금액은 이 브라우저에만 저장됩니다.</p>
-
-    <h2 class="mt">GitHub 연결</h2>
-    <div class="panel" id="ghPanel">
-      <p class="sub" id="ghState"></p>
-      <form class="askrow" onsubmit="return false">
-        <input id="ghTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_로 시작하는 토큰" aria-label="GitHub 토큰">
-        <button class="primary" id="ghSave" type="button">저장하고 확인</button>
-        <button id="ghForget" type="button">이 브라우저에서 지우기</button>
-      </form>
-      <p class="sub">연결하면 종목 추가·삭제, 추적, Claude 질문·조사가 버튼 한 번에 처리됩니다. 토큰은 이 브라우저에만 저장되고 GitHub 말고는 어디에도 보내지 않습니다. 만드는 법: GitHub → Settings → Developer settings → Fine-grained tokens → 저장소 <code>sasimiboy/slowdivest</code>만, 권한 Contents·Issues 읽기/쓰기. 공용 PC에는 넣지 마세요.</p>
-    </div>
-
-    <h2 class="mt">종목 목록</h2>
-    <div class="scroll"><table class="tbl" id="stockTable"></table></div>
-
-    <h2 class="mt">종목 추가</h2>
-    <form id="addStock" class="form panel" onsubmit="return false">
-      <label>티커<input id="s_tic" maxlength="12" placeholder="미국: META · 한국: 005930" autocomplete="off" autocapitalize="characters"></label>
-      <label>시장<select id="s_mkt"><option value="US">미국</option><option value="KS">코스피</option><option value="KQ">코스닥</option></select></label>
-      <label>이름<input id="s_name" maxlength="40" placeholder="예: 메타, 삼성전자"></label>
-      <label>종류<select id="s_kind"><option value="stock">개별주 (재무 수집)</option><option value="etf">ETF (시세만)</option></select></label>
-      <div class="wide">
-        <p class="sub" id="s_preview"></p>
-        <a class="btn primary" id="s_go" href="#" target="_blank" rel="noopener" aria-disabled="true">GitHub에서 추가하기</a>
+    <div class="hello"><h1>내 자산</h1><p class="sub">금액은 이 브라우저에만 저장됩니다. 공개 저장소에는 티커만 올라갑니다.</p></div>
+    <div class="panel">
+      <div id="pfMix"></div>
+      <div class="scroll bare"><table class="tbl hold" id="holdTable"></table></div>
+      <div class="actions">
+        <button id="addHold" class="primary" type="button">보유 추가</button>
+        <button id="exportBtn" type="button">파일로 내보내기</button>
+        <label class="btn">파일 불러오기<input type="file" id="importFile" accept="application/json" hidden></label>
+        <button id="clearBtn" class="ghost danger" type="button">전체 삭제</button>
       </div>
-    </form>
-    <ol class="steps sub">
-      <li>버튼을 누르면 GitHub 새 파일 화면이 열립니다. 내용은 미리 채워져 있습니다.</li>
-      <li>아래쪽 <b>Commit changes</b>를 누릅니다.</li>
-      <li>자동 수집이 돌아갑니다. 2~5분 뒤 이 화면을 새로고침하면 시세와 재무가 붙습니다.</li>
-    </ol>
-
-    <h2 class="mt">보유 내역</h2>
-    <p class="sub">관점별 탭이 이 내역으로 각자 점검합니다. 이 화면에서는 점수를 매기지 않습니다.</p>
-    <div id="pfMix"></div>
-    <div class="scroll"><table class="tbl hold" id="holdTable"></table></div>
-    <div class="actions">
-      <button id="addHold" class="primary">보유 추가</button>
-      <button id="exportBtn">파일로 내보내기</button>
-      <label class="btn">파일 불러오기<input type="file" id="importFile" accept="application/json" hidden></label>
-      <button id="clearBtn" class="danger">전체 삭제</button>
+      <p class="msg" id="pfMsg" role="status"></p>
     </div>
-    <p class="msg" id="pfMsg" role="status"></p>
+
+    <div class="sechead"><h2>규칙 점검</h2></div>
+    <div class="seg" id="mineTabs" role="tablist">
+      <button type="button" role="tab" data-tab="mUs"><i class="ld us"></i>우리 규칙</button>
+      <button type="button" role="tab" data-tab="mBz"><i class="ld bz"></i>버핏</button>
+    </div>
+    <div id="mUs" class="lens lens-us"><div class="scorebar" id="usPfScore"></div><div id="usPf"></div></div>
+    <div id="mBz" class="lens lens-bz" hidden><div class="scorebar" id="bzPfScore"></div><div id="bzPf"></div></div>
+
+    <details class="panel fold">
+      <summary><b>종목 목록 관리</b><span class="sub">사이트가 시세·재무를 모으는 보유 종목 (티커만 공개)</span></summary>
+      <div class="scroll bare"><table class="tbl" id="stockTable"></table></div>
+      <h3 class="mt3">종목 추가</h3>
+      <form id="addStock" class="form" onsubmit="return false">
+        <label>티커<input id="s_tic" maxlength="12" placeholder="미국: META · 한국: 005930" autocomplete="off" autocapitalize="characters"></label>
+        <label>시장<select id="s_mkt"><option value="US">미국</option><option value="KS">코스피</option><option value="KQ">코스닥</option></select></label>
+        <label>이름<input id="s_name" maxlength="40" placeholder="예: 메타, 삼성전자"></label>
+        <label>종류<select id="s_kind"><option value="stock">개별주 (재무 수집)</option><option value="etf">ETF (시세만)</option></select></label>
+        <div class="wide">
+          <p class="sub" id="s_preview"></p>
+          <a class="btn primary" id="s_go" href="#" target="_blank" rel="noopener" aria-disabled="true">추가하기</a>
+        </div>
+      </form>
+    </details>
 
     <dialog id="holdDlg">
       <form method="dialog" id="holdForm">
@@ -153,77 +172,68 @@
   </div>
 </section>
 
-<!-- 우리 규칙 -->
-<section id="ours" class="band view lens-us" hidden>
+<!-- 원칙 -->
+<section id="rules" class="band view" hidden>
   <div class="wrap">
-    <h1>우리 규칙 <small>투자 원칙 P1–P9</small></h1>
-    <p class="sub" id="usMeta"></p>
-    <h2 class="mt">지수 신호</h2>
-    <div class="cards" id="usCards"></div>
-    <h2 class="mt">포트폴리오 점검</h2>
-    <div class="scorebar" id="usPfScore"></div>
-    <div id="usPf"></div>
-    <h2 class="mt">매수 전 점검</h2>
-    <p class="sub">상품 칸에서 내 종목뿐 아니라 대시보드에서 검색해 추적 중인 종목도 고를 수 있습니다.</p>
-    <div class="grid2">
-      <form class="form panel buyform" data-lens="us" onsubmit="return false"></form>
-      <div><div class="scorebar" id="usBuyScore"></div><div id="usBuy"></div></div>
+    <div class="hello"><h1>원칙</h1><p class="sub" id="usMeta"></p></div>
+    <div class="seg" id="rulesTabs" role="tablist">
+      <button type="button" role="tab" data-tab="rSig">지수 신호</button>
+      <button type="button" role="tab" data-tab="rBuy">매수 전 점검</button>
+      <button type="button" role="tab" data-tab="rTxt">원칙 원문</button>
+      <button type="button" role="tab" data-tab="rCmp">관점 비교</button>
     </div>
-    <h2 class="mt">하락장 1차 매수 기록</h2>
-    <p class="sub">P3 1차를 집행했다면 가격을 적어 두세요. 2·3차 가격을 계산합니다. 이 브라우저에만 저장됩니다.</p>
-    <div class="form panel tr" id="trForm"></div>
-    <h2 class="mt">규칙 원문 요약</h2>
-    <div id="usRules"></div>
-  </div>
-</section>
-
-<!-- 버핏 -->
-<section id="buffett" class="band view lens-bz" hidden>
-  <div class="wrap">
-    <h1>버핏 <small>주주서한 1977–2025</small></h1>
-    <p class="sub">서한 원문의 원칙으로만 판정합니다. 우리 규칙의 결과는 읽지 않습니다.</p>
-    <h2 class="mt">종목을 버핏 시각으로</h2>
-    <p class="sub">숫자는 매수 판단 탭과 같은 공시 데이터를 씁니다. 버핏은 숫자 기준선을 주지 않았으므로 숫자 칸은 통과·위반을 매기지 않고 서한 근거만 붙입니다.</p>
-    <div class="form panel pickrow">
-      <label>종목<select id="bzPick"></select></label>
-      <p class="sub" id="bzPickMeta"></p>
+    <div id="rSig" class="lens lens-us">
+      <div class="cards" id="usCards"></div>
+      <div class="sechead"><h2>하락장 1차 매수 기록</h2><span class="sub">1차를 집행했다면 가격을 적으세요. 2·3차 가격을 계산합니다(이 브라우저에만 저장).</span></div>
+      <div class="form panel tr" id="trForm"></div>
     </div>
-    <div id="bzStock"></div>
-    <h2 class="mt">포트폴리오 점검</h2>
-    <div class="scorebar" id="bzPfScore"></div>
-    <div id="bzPf"></div>
-    <h2 class="mt">매수 전 점검</h2>
-    <div class="grid2">
-      <form class="form panel buyform" data-lens="bz" onsubmit="return false"></form>
-      <div><div class="scorebar" id="bzBuyScore"></div><div id="bzBuy"></div></div>
+    <div id="rBuy" hidden>
+      <p class="lensnote">사려는 상품과 금액을 넣으면 우리 규칙과 버핏 원칙이 각자 판정합니다. 두 결과는 합치지 않습니다.</p>
+      <div id="rulesBuy">
+        <div id="usBuyBox" class="buybox lens-us"><h3 class="bh"><i class="ld us"></i>우리 규칙 · 매수 전 점검</h3><div class="grid2"><form class="form panel buyform" data-lens="us" onsubmit="return false"></form><div><div class="scorebar" id="usBuyScore"></div><div id="usBuy"></div></div></div></div>
+        <div id="bzBuyBox" class="buybox lens-bz"><h3 class="bh"><i class="ld bz"></i>버핏 · 매수 전 점검</h3><div class="grid2"><form class="form panel buyform" data-lens="bz" onsubmit="return false"></form><div><div class="scorebar" id="bzBuyScore"></div><div id="bzBuy"></div></div></div></div>
+      </div>
     </div>
-    <h2 class="mt">원칙 요약</h2>
-    <div id="bzRules"></div>
-  </div>
-</section>
-
-<!-- 매수 판단 -->
-<section id="judge" class="band view lens-gp" hidden>
-  <div class="wrap">
-    <h1>매수 판단 <small>품질 · 가격 · 시점 · 위험을 따로, 계산식 고정</small></h1>
-    <p class="sub">기업 품질 · 가격 · 시점 · 위험을 따로 판정하고 합치지 않습니다. 같은 데이터면 같은 결과가 나오도록 계산식과 기준을 모두 고정했습니다. 적정가 한 점은 내지 않습니다.</p>
-    <div class="form panel pickrow">
-      <label>종목<select id="gpPick"></select></label>
-      <p class="sub" id="gpMeta"></p>
+    <div id="rTxt" hidden>
+      <div class="grid2">
+        <div class="panel lens-us"><h3 class="bh"><i class="ld us"></i>우리 규칙 P1–P9</h3><div id="usRules"></div></div>
+        <div class="panel lens-bz"><h3 class="bh"><i class="ld bz"></i>버핏 원칙 (주주서한 1977–2025)</h3><div id="bzRules"></div></div>
+      </div>
     </div>
-    <div id="gpBody"></div>
-  </div>
-</section>
-
-<!-- 비교: 판정 없음 -->
-<section id="compare" class="band view" hidden>
-  <div class="wrap">
-    <h1>비교</h1>
-    <p class="sub">관점별 원칙을 나란히 놓기만 합니다. 이 화면의 내용은 어떤 판정에도 쓰이지 않습니다.</p>
-    <div id="ruleTable"></div>
+    <div id="rCmp" hidden>
+      <p class="lensnote">관점별 원칙을 나란히 놓기만 합니다. 어떤 판정에도 쓰이지 않습니다.</p>
+      <div class="panel" id="ruleTable"></div>
+    </div>
   </div>
 </section>
 </main>
+
+<!-- 설정 -->
+<dialog id="setDlg" class="sheet">
+  <form method="dialog" class="sheethead"><h2>설정</h2><button class="iconbtn" value="close" aria-label="닫기">✕</button></form>
+  <p class="note-hl" id="setNote" hidden></p>
+  <h3 class="mt3">GitHub 연결</h3>
+  <p class="sub" id="ghState"></p>
+  <form class="askrow" onsubmit="return false">
+    <input id="ghTok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_로 시작하는 토큰" aria-label="GitHub 토큰">
+    <button class="primary" id="ghSave" type="button">저장하고 확인</button>
+  </form>
+  <p class="sub small">토큰은 이 브라우저에만 저장되고 GitHub 말고는 어디에도 보내지 않습니다. 만드는 법: GitHub → Settings → Developer settings → Fine-grained tokens → 저장소 <code>sasimiboy/slowdivest</code>만 선택, 권한 Contents·Issues 읽기/쓰기. 회사·공용 PC에는 넣지 마세요.</p>
+  <div class="actions"><button id="setCopy" type="button" hidden>대신 질문 문구 복사</button><button id="ghForget" class="ghost danger" type="button">이 브라우저에서 토큰 지우기</button></div>
+</dialog>
+
+<!-- 답변 패널 -->
+<dialog id="chat" class="drawer" aria-labelledby="chatTitle">
+  <div class="dhead">
+    <div><span class="eyebrow">Claude 답변</span><h2 id="chatTitle"></h2></div>
+    <div class="dtools"><a id="chatLink" class="btn sm ghost" href="#" target="_blank" rel="noopener">GitHub</a><button id="chatClose" class="iconbtn" type="button" aria-label="닫기">✕</button></div>
+  </div>
+  <ol class="steps3" id="chatSteps"></ol>
+  <div class="dbody" id="chatBody"></div>
+  <div class="dfoot"><textarea id="chatMore" rows="2" maxlength="2000" placeholder="이어서 묻기"></textarea><button id="chatSend" class="primary" type="button">보내기</button></div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
 
 <footer class="band foot">
   <div class="wrap">

@@ -72,7 +72,7 @@ const GH = {
     return GH.api(`repos/${REPO}/contents/${path}`, {method: 'DELETE', body: {message: msg, sha}});
   },
 };
-const ghErr = e => e.status === 401 ? '토큰이 틀렸거나 만료됐습니다. 내 종목 탭에서 다시 넣으세요.' : e.status === 403 || e.status === 404 ? '토큰 권한이 부족합니다(Contents·Issues 쓰기 필요).' : e.status === 422 ? 'GitHub가 요청을 거부했습니다(이미 있는 파일 등).' : '연결 실패: ' + (e.message || e);
+const ghErr = e => e.status === 401 ? '토큰이 틀렸거나 만료됐습니다. 오른쪽 위 설정에서 다시 넣으세요.' : e.status === 403 || e.status === 404 ? '토큰 권한이 부족합니다(Contents·Issues 쓰기 필요).' : e.status === 422 ? 'GitHub가 요청을 거부했습니다(이미 있는 파일 등).' : '연결 실패: ' + (e.message || e);
 const TAG = {ok: '통과', bad: '위반', warn: '주의', na: '해당 없음', un: '미확인'};
 const tag = s => `<span class="tag ${s}">${TAG[s]}</span>`;
 const row = (s, title, detail) => `<div class="r">${tag(s)}<div><b>${esc(title)}</b>${detail ? `<span class="d">${esc(detail)}</span>` : ''}</div></div>`;
@@ -120,14 +120,17 @@ async function copyText(t) {
 }
 
 // ---------- 라우팅 ----------
-const VIEWS = ['home', 'market', 'mine', 'ours', 'buffett', 'judge', 'compare'];
-const OLD = {signals: 'ours', portfolio: 'mine', check: 'ours', rules: 'compare', gpt: 'judge'};
+const VIEWS = ['home', 'stock', 'mine', 'rules'];
+const OLD = {market: 'home', signals: 'rules', portfolio: 'mine', check: 'rules', compare: 'rules', ours: 'rules', buffett: 'stock', judge: 'stock', gpt: 'stock'};
+let view = 'home';
+const curView = () => view;
 function route() {
   let h = (location.hash || '#home').slice(1);
-  h = OLD[h] || h;
-  const v = VIEWS.includes(h) ? h : 'home';
-  VIEWS.forEach(id => { document.getElementById(id).hidden = id !== v; });
-  $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + v));
+  if (!VIEWS.includes(h)) h = OLD[h] || 'home';
+  view = h;
+  VIEWS.forEach(id => { document.getElementById(id).hidden = id !== h; });
+  $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + h));
+  if (typeof mountBuy === 'function') mountBuy();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -144,10 +147,9 @@ async function load() {
   renderAll();
 }
 function renderAll() {
-  renderHome();
-  renderMarket(); renderStocks(); renderHolds();
-  renderOurs(); renderBuffett(); renderBuffettStock(); renderGpt(); renderCompare();
-  renderBuyForms(); renderBuy();
+  renderHome(); renderStocks(); renderHolds();
+  renderOurs(); renderBuffett(); renderCompare();
+  renderBuyForms(); renderBuy(); renderStock();
 }
 
 // ---------- 차트 ----------
@@ -178,12 +180,13 @@ function mktBody(a) {
   return info('고점', `${num(a.ath)} (${a.ath_date})`) + (fin(a.ma200) ? info('200일선', `${num(a.ma200)} · 현재 ${pct(a.ma200_gap_pct)}`) : '') + (rets ? `<div class="chips">${rets}</div>` : '');
 }
 function renderMarket() {
+  if (!$('#mkIdx')) return;
   $('#mkMeta').textContent = M ? `시세 기준 ${M.generated_at} 수집 · 출처 Yahoo Finance, Upbit` + (M.errors && M.errors.length ? ` · 수집 실패 ${M.errors.map(e => e.symbol).join(', ')}` : '') : '시세 파일을 불러오지 못했습니다.';
   if (!M) { $('#mkIdx').innerHTML = ''; $('#mkMine').innerHTML = ''; return; }
   const base = ['^GSPC', '^NDX', '^KS11', 'KRW-BTC', 'KRW=X'];
   $('#mkIdx').innerHTML = base.map(s => { const a = mk(s); return a ? card(a.label, a, mktBody(a), [], s === 'KRW-BTC' ? 'KRW' : null) : ''; }).join('');
   const ml = mineList();
-  $('#mkMine').innerHTML = ml.length ? ml.map(m => { const a = mk(m.symbol); return card(m.label || m.symbol, a, a ? mktBody(a) : '', [], a && a.currency); }).join('') : '<p class="sub">내 종목 탭에서 종목을 추가하세요.</p>';
+  $('#mkMine').innerHTML = ml.length ? ml.map(m => { const a = mk(m.symbol); return card(m.label || m.symbol, a, a ? mktBody(a) : '', [], a && a.currency); }).join('') : '<p class="sub">종목 검색에서 고르세요.</p>';
 }
 
 // =====================================================================
@@ -341,7 +344,7 @@ function renderBuyForms() {
       }
       if (k === 'amt') return `<label>${esc(d.l)}<input type="number" min="0" step="1" inputmode="numeric" data-k="amt" value="${esc(draft.amt)}"></label>`;
       return `<label>${esc(d.l)}<input maxlength="30" data-k="${k}" value="${esc(draft[k])}"></label>`;
-    }).join('') + '<p class="sub wide">입력은 우리 규칙 탭과 버핏 탭이 함께 씁니다. 판정은 각 탭에서 따로 합니다.</p>';
+    }).join('') + '<p class="sub wide">상품·금액은 우리 규칙과 버핏 점검이 함께 씁니다. 판정은 따로 합니다.</p>';
   });
 }
 document.addEventListener('input', onDraft);
@@ -461,7 +464,7 @@ const US_RULES = [
   ['P9', '규칙 밖 매매는 하지 않음. 규칙 변경은 12/31에만'],
 ];
 function renderOurs() {
-  $('#usMeta').textContent = M ? `시세 기준 ${M.generated_at}. 이 탭은 투자 원칙(노션) 문구대로만 판정합니다.` : '시세 없음';
+  $('#usMeta').textContent = M ? `시세 기준 ${M.generated_at}. 이 화면은 투자 원칙(노션) 문구대로만 판정합니다.` : '시세 없음';
   const cards = ['sp500', 'ndx', 'kospi'].map(key => { const {a, out, lines} = idxSignal(key); return card(IDX[key].label, a, out.map(o => row(o.s, o.t, o.d)).join(''), lines); });
   const b = mk(BTC.sym);
   if (b) {
@@ -477,7 +480,7 @@ function renderOurs() {
   $('#usCards').innerHTML = cards.join('');
   const P = usPortfolio(holds), tu = tally(P.us);
   $('#usPfScore').innerHTML = holds.length ? scoreBox('us', '우리 규칙 통과', tallyTxt(tu), 'P4·P5·P7·P8·원칙 5') : '';
-  $('#usPf').innerHTML = holds.length ? `<div class="col us">${P.us.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(usHold)}` : '<p class="sub">내 종목 탭에서 보유 내역을 넣으면 점검합니다.</p>';
+  $('#usPf').innerHTML = holds.length ? `<div class="col us">${P.us.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(usHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
   $('#usRules').innerHTML = `<div class="col us">${US_RULES.map(([k, v]) => info(k, v)).join('')}</div>`;
   renderTr();
 }
@@ -522,7 +525,7 @@ function renderOursBuy() {
     if (t.sat) { const th = P.us.find(x => x.t.startsWith('P5 테마')); if (th) us.push({s: th.s, t: '매수 후 ' + th.t, d: th.d}); }
     if (type === 'btc') us.push({s: P.btc <= BTC.cap ? 'ok' : 'bad', t: `매수 후 비트코인 ${P.btc.toFixed(1)}% (7% 이하)`});
     us.push({s: P.eq >= 85 && P.eq <= 90 ? 'ok' : 'warn', t: `매수 후 주식 비중 ${P.eq.toFixed(1)}% (85–90%)`});
-  } else us.push({s: 'na', t: '매수 후 비중 점검', d: '내 종목 탭에 보유 내역을 넣으면 계산'});
+  } else us.push({s: 'na', t: '매수 후 비중 점검', d: '내 자산에 보유 내역을 넣으면 계산'});
   const tu = tally(us), bad = us.filter(x => x.s === 'bad').length;
   $('#usBuyScore').innerHTML = scoreBox('us', '우리 규칙 통과', tallyTxt(tu), '위반 ' + bad + '개');
   $('#usBuy').innerHTML = `<p><b>${bad ? '우리 규칙상 지금은 사지 않습니다.' : '우리 규칙상 살 수 있습니다.'}</b></p><div class="col us">${us.map(o => row(o.s, o.t, o.d)).join('')}</div>`;
@@ -593,7 +596,7 @@ const BZ_RULES = [
 function renderBuffett() {
   const P = bzPortfolio(holds), tb = tally(P.bz);
   $('#bzPfScore').innerHTML = holds.length ? scoreBox('bz', '버핏 관점 통과', tallyTxt(tb), '서한 기준') : '';
-  $('#bzPf').innerHTML = holds.length ? `<div class="col bz">${P.bz.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(bzHold)}` : '<p class="sub">내 종목 탭에서 보유 내역을 넣으면 점검합니다.</p>';
+  $('#bzPf').innerHTML = holds.length ? `<div class="col bz">${P.bz.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(bzHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
   $('#bzRules').innerHTML = `<div class="col bz">${BZ_RULES.map(([k, v]) => info(k, v)).join('')}</div>`;
 }
 function renderBuffettBuy() {
@@ -737,7 +740,7 @@ async function loadQual(sym) {
   if (M && Array.isArray(M.qual) && !M.qual.some(x => x.symbol === sym)) { QL[sym] = null; return; }  // 조사 파일 없음 (목록 기준)
   QL[sym] = undefined;
   try { QL[sym] = await getJSON('qual/' + encodeURIComponent(sym) + '.json'); } catch (e) { QL[sym] = null; }
-  renderGpt(); renderBuffettStock(); renderHome();
+  renderStock(); renderHome();
 }
 $('#gpPick').addEventListener('change', () => { gpSel = $('#gpPick').value; store.set('sd.gp', gpSel); renderGpt(); });
 
@@ -747,7 +750,7 @@ function renderGpt() {
   $('#gpPick').innerHTML = stockOptions(list, gpSel);
   $('#gpMeta').textContent = F ? `재무 수집 ${F.generated_at}` : '재무 파일을 아직 불러오지 못했습니다.';
   const body = $('#gpBody');
-  if (!gpSel) { body.innerHTML = '<p class="sub">대시보드에서 종목을 검색하거나 내 종목 탭에서 개별주를 추가하세요.</p>'; return; }
+  if (!gpSel) { body.innerHTML = '<p class="sub">위 검색칸에서 종목을 고르세요.</p>'; return; }
   const a = mk(gpSel), f = F && F.stocks ? F.stocks[gpSel] : null, fi = f && f.fin;
   if (!a) { body.innerHTML = '<p class="sub">이 종목의 시세가 아직 없습니다. 자동 수집 뒤 다시 보세요.</p>'; return; }
   const cur = a.currency;
@@ -940,34 +943,6 @@ function searchSymbols(q) {
   }
   return [...out.values()].sort((a, b) => a.rank - b.rank || a.name.length - b.name.length).slice(0, 12);
 }
-let qItems = [], qIdx = -1;
-function renderQList() {
-  const ul = $('#qList');
-  if (!qItems.length) { ul.hidden = true; ul.innerHTML = ''; return; }
-  ul.hidden = false;
-  ul.innerHTML = qItems.map((r, i) => { const k = keyOf(r); return `<li role="option" data-i="${i}"${i === qIdx ? ' aria-selected="true"' : ''}><b>${esc(r.code)}</b> <span>${esc(r.name)}</span> <span class="sub">${r.mkt === 'US' ? '미국' : '한국'}${k ? ' · 데이터 있음' : ''}</span></li>`; }).join('');
-}
-$('#q').addEventListener('input', async e => {
-  const v = e.target.value;
-  if (!SYMS) { $('#qHint').textContent = '종목 목록을 불러오는 중…'; await loadSymbols(); $('#qHint').textContent = (SYMS.us || []).length ? `미국 ${SYMS.us.length.toLocaleString()}개(SEC) · 한국 ${SYMS.kr.length.toLocaleString()}개(DART) 목록에서 찾습니다.` : '전체 종목 목록이 아직 없습니다(다음 자동 수집 때 생성). 지금은 내 종목·추적 종목과 한글 별칭만 찾습니다.'; }
-  if ($('#q').value !== v) return;
-  qItems = searchSymbols(v); qIdx = qItems.length ? 0 : -1; renderQList();
-});
-$('#q').addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!qItems.length) return; e.preventDefault(); qIdx = (qIdx + (e.key === 'ArrowDown' ? 1 : -1) + qItems.length) % qItems.length; renderQList(); }
-  else if (e.key === 'Enter') { e.preventDefault(); if (qItems[qIdx]) pickResult(qItems[qIdx]); }
-  else if (e.key === 'Escape') { qItems = []; renderQList(); }
-});
-$('#qList').addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pickResult(qItems[+li.dataset.i]); });
-document.addEventListener('click', e => { if (!e.target.closest('.search')) { qItems = []; renderQList(); } });
-function pickResult(r) {
-  qSel = {mkt: r.mkt, code: r.code, name: r.name.includes(' · ') ? r.name.split(' · ').pop() : r.name};
-  const k0 = keyOf(qSel); if (k0 && mk(k0) && mk(k0).label) qSel.name = mk(k0).label;
-  store.set('sd.q', qSel);
-  $('#q').value = ''; qItems = []; renderQList();
-  renderHomeResult();
-  $('#qResult').scrollIntoView({block: 'nearest'});
-}
 function trackLink(r) {
   const file = r.code.replace(/[^A-Z0-9.\-]/gi, '') + '.json';
   const val = JSON.stringify({symbol: r.code, label: r.name.slice(0, 40), market: r.mkt, kind: 'stock'});
@@ -993,9 +968,9 @@ function stockBrief(sym) {
 }
 function renderGh() {
   const st = $('#ghState'); if (!st) return;
-  st.textContent = GH.ok() ? '연결됨. 버튼이 GitHub를 거치지 않고 바로 처리합니다.' : GH.tok() ? '토큰이 있지만 확인되지 않았습니다. 저장하고 확인을 누르세요.' : '연결 안 됨. 버튼을 누르면 GitHub 화면이 열립니다(Commit을 직접 누름).';
-  $('#askSend').disabled = !GH.ok();
-  if (!GH.ok()) $('#askMsg').textContent = 'Claude에게 바로 보내려면 내 종목 탭에서 GitHub를 연결하세요. 연결 전에는 문구를 복사해 Claude 앱에 붙여넣으면 됩니다.';
+  st.textContent = GH.ok() ? '연결됨 · 질문, 조사, 종목 추가가 버튼 한 번에 처리됩니다.' : GH.tok() ? '토큰이 있지만 확인되지 않았습니다. 저장하고 확인을 누르세요.' : '연결 안 됨 · 이 기기에서 한 번만 연결하면 됩니다.';
+  $('#setBtn').classList.toggle('on', GH.ok());
+  $('#setBtn').title = GH.ok() ? 'GitHub 연결됨' : 'GitHub 연결 안 됨';
 }
 $('#ghSave').addEventListener('click', async () => {
   const t = $('#ghTok').value.trim();
@@ -1007,59 +982,31 @@ $('#ghSave').addEventListener('click', async () => {
     const r = await GH.api(`repos/${REPO}`);
     const push = r.permissions && r.permissions.push;
     store.set('sd.ghok', !!push);
-    renderGh(); renderStocks(); renderHomeResult(); renderAskList();
+    renderGh(); renderAll(); renderFeed();
     if (!push) $('#ghState').textContent = '토큰은 맞지만 이 저장소에 쓰기 권한이 없습니다. 토큰 권한을 확인하세요.';
   } catch (e) { store.set('sd.ghok', false); renderGh(); $('#ghState').textContent = ghErr(e); }
 });
-$('#ghForget').addEventListener('click', () => { try { localStorage.removeItem('sd.ghtok'); localStorage.removeItem('sd.ghok'); } catch (e) {} renderGh(); renderHomeResult(); renderStocks(); });
+$('#ghForget').addEventListener('click', () => { try { localStorage.removeItem('sd.ghtok'); localStorage.removeItem('sd.ghok'); } catch (e) {} renderGh(); renderAll(); });
 
-// ---------- Claude에게 질문 (이슈 → Actions에서 Claude 실행 → 답 댓글) ----------
-const ASK_BOT = 'github-actions[bot]';
-let askNum = store.get('sd.askn', null), askTimer = null;
-function askBody(q) {
-  const k = qSel ? keyOf(qSel) : null;
-  let t = q;
-  if ($('#askCtx').checked && qSel) t += `\n\n선택 종목: ${k ? stockBrief(k) : `${qSel.name} (${qSel.code}, ${qSel.mkt === 'US' ? '미국' : '한국'}) · 사이트 데이터 아직 없음`}\n데이터 기준: ${M ? M.generated_at : '—'}`;
-  return t;
-}
-async function askCreate(title, body) {
-  const r = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: title.slice(0, 120), body, labels: ['ask']}});
-  askNum = r.number; store.set('sd.askn', askNum);
-  askWatch(askNum, true);
-  renderAskList();
-  return r.number;
-}
-$('#askSend').addEventListener('click', async () => {
-  const q = $('#askText').value.trim();
-  if (!q) { $('#askMsg').textContent = '질문을 먼저 적으세요.'; return; }
-  if (!GH.ok()) { renderGh(); return; }
-  $('#askSend').disabled = true; $('#askMsg').textContent = '보내는 중…';
-  try {
-    const n = await askCreate(q.split('\n')[0], askBody(q));
-    $('#askText').value = '';
-    $('#askMsg').textContent = `#${n}로 보냈습니다. 보통 1~5분, 조사는 10분 넘게 걸릴 수 있습니다. 답이 오면 아래에 표시됩니다.`;
-  } catch (e) { $('#askMsg').textContent = ghErr(e); }
-  $('#askSend').disabled = !GH.ok();
-});
-$('#askCopy').addEventListener('click', async () => {
-  const q = $('#askText').value.trim();
-  if (!q) { $('#askMsg').textContent = '질문을 먼저 적으세요.'; return; }
-  const ok = await copyText(`[slowdivest 질문]\n${askBody(q)}\n사이트: ${SITE}`);
-  $('#askMsg').textContent = ok ? '복사했습니다. Claude 앱에 붙여넣으세요.' : '복사하지 못했습니다. 브라우저 권한을 확인하세요.';
-});
 // 아주 작은 Markdown 표시기: 먼저 전부 이스케이프하고 제목·굵게·목록·링크(https)만 살린다
 function md(src) {
   const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
   const out = []; let list = null;
-  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  let tblHead = false;
+  const close = () => { if (list) { out.push(list === 'table' ? '</table></div>' : `</${list}>`); list = null; } };
   for (const raw of String(src || '').split('\n')) {
     const l = raw.trimEnd(); let m;
     if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); out.push(`<h4>${inline(m[2])}</h4>`); }
     else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); }
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); }
-    else if (/^\s*\|/.test(l)) { close(); if (!/^\s*\|[\s:|-]+\|\s*$/.test(l)) out.push(`<p class="mdrow">${l.split('|').slice(1, -1).map(c => inline(c.trim())).join(' · ')}</p>`); }
+    else if (/^\s*\|/.test(l)) {
+      if (list !== 'table') { close(); out.push('<div class="mdt"><table>'); list = 'table'; tblHead = true; }
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(l)) { tblHead = false; continue; }
+      const cells = l.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+      out.push('<tr>' + cells.map(c => tblHead ? `<th>${c}</th>` : `<td>${c}</td>`).join('') + '</tr>');
+    }
     else if (/^-{3,}$/.test(l.trim())) { close(); out.push('<hr>'); }
     else if (!l.trim()) close();
     else { close(); out.push(`<p>${inline(l)}</p>`); }
@@ -1067,128 +1014,393 @@ function md(src) {
   close();
   return out.join('');
 }
-async function askShow(n) {
-  const box = $('#askAnswer'); if (!box) return 'none';
-  try {
-    const auth = GH.ok() ? {} : {auth: false};
-    const [is, cs] = await Promise.all([GH.api(`repos/${REPO}/issues/${n}`, auth), GH.api(`repos/${REPO}/issues/${n}/comments?per_page=100`, auth)]);
-    const working = (is.labels || []).some(l => l.name === 'working');
-    const msgs = [{who: 'me', body: is.body, at: is.created_at}].concat(cs.map(c => ({who: c.user.login === ASK_BOT ? 'bot' : 'me', body: c.body, at: c.created_at})));
-    const last = msgs[msgs.length - 1];
-    const waiting = working || last.who === 'me';
-    box.innerHTML = `<div class="answer"><p class="sub">#${n} · ${esc(is.title)} · <a href="${esc(is.html_url)}" target="_blank" rel="noopener">GitHub에서 보기</a></p>` +
-      msgs.map(m => `<div class="msg ${m.who}"><span class="sub">${m.who === 'bot' ? 'Claude' : '질문'} · ${esc(new Date(m.at).toLocaleString('ko-KR'))}</span>${m.who === 'bot' ? md(m.body) : `<p>${esc(m.body).replace(/\n/g, '<br>')}</p>`}</div>`).join('') +
-      (waiting ? '<p class="sub">Claude가 답을 쓰는 중입니다… (20초마다 확인)</p>' : '') +
-      (GH.ok() ? `<div class="askrow"><textarea id="askMore" rows="2" maxlength="2000" placeholder="이 대화에 이어서 묻기"></textarea><button id="askMoreSend" type="button" data-n="${n}">이어서 묻기</button></div>` : '') + '</div>';
-    return waiting ? 'wait' : 'done';
-  } catch (e) { box.innerHTML = `<p class="sub">#${n}을 불러오지 못했습니다. ${esc(ghErr(e))}</p>`; return 'err'; }
-}
-function askWatch(n, fresh) {
-  clearTimeout(askTimer);
-  const t0 = Date.now();
-  const tick = async () => {
-    const st = await askShow(n);
-    if (st === 'wait' && Date.now() - t0 < 30 * 60 * 1000) askTimer = setTimeout(tick, 20000);
-    else if (st === 'done') { renderAskList(); if (fresh) load(); }
-  };
-  tick();
-}
-$('#askAnswer').addEventListener('click', async e => {
-  const b = e.target.closest('#askMoreSend'); if (!b) return;
-  const q = $('#askMore').value.trim(); if (!q) return;
-  b.disabled = true;
-  try { await GH.api(`repos/${REPO}/issues/${b.dataset.n}/comments`, {method: 'POST', body: {body: q}}); askWatch(+b.dataset.n, true); }
-  catch (err) { b.disabled = false; $('#askMsg').textContent = ghErr(err); }
-});
-async function renderAskList() {
-  const tb = $('#askTable'); if (!tb) return;
-  try {
-    const list = await GH.api(`repos/${REPO}/issues?labels=ask&state=all&per_page=10&sort=created&direction=desc`, GH.ok() ? {} : {auth: false});
-    tb.innerHTML = '<thead><tr><th>#</th><th>질문</th><th>언제</th><th>상태</th></tr></thead><tbody>' + (list.length ? list.map(i => {
-      const w = (i.labels || []).some(l => l.name === 'working');
-      return `<tr><td>${i.number}</td><td><a href="#home" data-ask="${i.number}">${esc(i.title)}</a></td><td>${esc(agoTxt(i.created_at.slice(0, 10)))}</td><td>${w ? '답 쓰는 중' : i.comments ? `답 ${i.comments}` : '대기'}</td></tr>`;
-    }).join('') : '<tr class="empty"><td colspan="4">아직 질문 없음</td></tr>') + '</tbody>';
-  } catch (e) { tb.innerHTML = `<tbody><tr class="empty"><td>질문 목록을 불러오지 못했습니다 (${esc(e.message)})</td></tr></tbody>`; }
-}
-$('#askTable').addEventListener('click', e => { const a = e.target.closest('[data-ask]'); if (!a) return; e.preventDefault(); askNum = +a.dataset.ask; store.set('sd.askn', askNum); askWatch(askNum, false); $('#askAnswer').scrollIntoView({block: 'nearest'}); });
-function renderHomeResult() {
-  const box = $('#qResult'); if (!box) return;
-  if (!qSel) { box.innerHTML = ''; return; }
-  const r = qSel, k = keyOf(r), qk = qualKey(r);
-  if (qk && !(qk in QL)) loadQual(qk);
-  const ql = qk ? QL[qk] : null, J = k ? judgeCore(k) : null;
-  const own = k ? (mineList().some(m => m.symbol === k) ? '내 종목' : trackList().some(m => m.symbol === k) ? '추적 종목' : '') : '';
-  const tf = trackList().find(m => m.symbol === k);
-  let h = `<div class="panel result"><div class="rhead"><h2>${esc(r.name)}</h2><span class="sub">${esc(k || r.code)} · ${r.mkt === 'US' ? '미국' : '한국'}${own ? ' · ' + own : ''}</span></div>`;
-  if (J && J.a) {
-    h += J.boxes + `<p class="sub">현재가 ${px(J.a.last, J.a.currency)} (${esc(J.a.asof)} 종가) · 오늘 ${pct(J.a.chg_pct, 2)}. 네 칸은 합치지 않습니다.${J.f ? '' : ' 재무는 다음 수집 때 붙습니다.'}</p>`;
-  } else {
-    h += `<p><b>아직 숫자를 수집하지 않은 종목입니다.</b></p>` + (GH.ok()
-      ? `<p class="sub"><b>수집 시작</b>: 시세·재무만 모읍니다(3~5분). <b>수집+조사</b>: Claude가 정성 조사·버핏 시각까지 써서 저장합니다(10분 이상). 이후 하루 2번 자동 갱신.</p>`
-      : `<ol class="steps sub"><li><b>숫자 수집 요청</b>을 누르면 GitHub 새 파일 화면이 열립니다(내용 미리 채워짐). <b>Commit changes</b>를 누릅니다.</li><li>3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다.</li><li>내 종목 탭에서 GitHub를 연결하면 이 과정이 버튼 한 번으로 줄고, 조사도 여기서 Claude에게 맡길 수 있습니다.</li></ol>`);
-  }
-  const bz = ql && ql.buffett;
-  h += `<div class="rows">
-    ${info('정성 조사', ql ? `${agoTxt(ql.asof)} (${ql.asof})${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}` : '없음', ql ? '경영진·경쟁우위·사업 위험 체크리스트, 사업 부문·경쟁사·SWOT' : GH.ok() ? '아래 조사 요청을 누르면 Claude가 조사해서 저장합니다' : '조사 요청 문구를 Claude 앱에 보내면 조사해서 저장합니다')}
-    ${info('버핏 시각', bz ? `${agoTxt(bz.asof)} (${bz.asof})` : '없음', bz ? '주주서한 원칙으로 본 정리' : '조사 요청에 함께 포함됩니다')}
-  </div><div class="actions">`;
-  if (k) h += `<button class="primary" data-go="judge" data-k="${esc(k)}">매수 판단 자세히</button><button data-go="ours" data-k="${esc(k)}">우리 규칙으로 점검</button><button data-go="buffett" data-k="${esc(k)}">버핏 시각으로 보기</button>`;
-  else if (GH.ok()) h += `<button class="primary" data-act="track">수집 시작</button><button class="primary" data-act="research">수집+조사 (Claude)</button>`;
-  else h += `<a class="btn primary" href="${trackLink(r)}" target="_blank" rel="noopener">숫자 수집 요청 (GitHub)</a>`;
-  if (k && GH.ok()) h += `<button data-act="research">${ql ? '다시 조사 (Claude)' : '조사 요청 (Claude)'}</button>`;
-  if (!GH.ok()) h += `<button data-copy="research">조사 요청 문구 복사</button>`;
-  if (tf && tf.file) h += GH.ok() ? `<button data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>` : `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${REPO}/delete/main/track/${encodeURIComponent(tf.file)}">추적 해제 (GitHub)</a>`;
-  h += `</div><p class="sub" id="qMsg" role="status"></p></div>`;
-  box.innerHTML = h;
-}
-$('#qResult').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.act) { qAct(b); return; }
-  if (b.dataset.copy === 'research') { const ok = await copyText(researchPrompt(qSel)); $('#qMsg').textContent = ok ? '조사 요청 문구를 복사했습니다. Claude 대화창에 붙여넣으세요.' : '복사하지 못했습니다.'; return; }
-  const k = b.dataset.k, go = b.dataset.go; if (!k) return;
-  if (go === 'judge') { gpSel = k; store.set('sd.gp', k); location.hash = '#judge'; renderGpt(); }
-  if (go === 'buffett') { bzSel = k; store.set('sd.bz', k); location.hash = '#buffett'; renderBuffettStock(); setTimeout(() => $('#bzPick').scrollIntoView({block: 'start'}), 50); }
-  if (go === 'ours') {
-    draft.pick = 'm:' + k; applyPick(); store.set('sd.draft', draft); renderBuyForms(); renderBuy(); location.hash = '#ours';
-    setTimeout(() => $('.buyform[data-lens=us]').scrollIntoView({block: 'start'}), 50);
-  }
-});
 function trackObj(r) { return {symbol: r.code, label: r.name.slice(0, 40), market: r.mkt, kind: 'stock'}; }
 function trackFile(r) { return r.code.replace(/[^A-Z0-9.\-]/gi, '') + '.json'; }
-async function qAct(b) {
-  const r = qSel, msg = t => { const m = $('#qMsg'); if (m) m.textContent = t; };
-  b.disabled = true;
+// =====================================================================
+// 화면: 오늘 · 종목 · 내 자산 · 원칙  /  Claude 작업 진행 상태
+// =====================================================================
+const BOT_LOGIN = 'github-actions[bot]';
+const clock = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const rel = iso => { const m = (Date.now() - Date.parse(iso)) / 60000; return m < 1 ? '방금' : m < 60 ? Math.floor(m) + '분 전' : m < 1440 ? Math.floor(m / 60) + '시간 전' : Math.floor(m / 1440) + '일 전'; };
+const cleanR = r => { const o = {mkt: r.mkt, code: r.code, name: String(r.name).includes(' · ') ? r.name.split(' · ').pop() : r.name}; const k = keyOf(o); if (k && mk(k) && mk(k).label) o.name = mk(k).label; return o; };
+const SPIN = '<i class="spin" aria-hidden="true"></i>';
+
+function toast(msg, act) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>` + (act ? `<button type="button">${esc(act.label)}</button>` : '');
+  t.hidden = false;
+  if (act) t.querySelector('button').onclick = () => { t.hidden = true; act.fn(); };
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, act ? 10000 : 4500);
+}
+
+// ---------- 설정 (GitHub 연결) ----------
+let pendingAsk = '';
+function openSettings(note) {
+  $('#setNote').textContent = note || ''; $('#setNote').hidden = !note;
+  $('#setCopy').hidden = !pendingAsk;
+  renderGh(); if (!$('#setDlg').open) $('#setDlg').showModal();
+}
+$('#setBtn').addEventListener('click', () => { pendingAsk = ''; openSettings(); });
+$('#setCopy').addEventListener('click', async () => { const ok = await copyText(`[slowdivest 질문]\n${pendingAsk}\n사이트: ${SITE}`); $('#setCopy').textContent = ok ? '복사했습니다 · Claude 앱에 붙여넣기' : '복사하지 못했습니다'; });
+
+// ---------- 작업 (질문·조사 = 이슈, 숫자 수집 = track 파일) ----------
+let JOBS = (store.get('sd.jobs', []) || []).filter(j => j && j.n);
+let PEND = (store.get('sd.pend', []) || []).filter(p => p && p.code && Date.now() - p.at < 20 * 60 * 1000);
+const jobSave = () => store.set('sd.jobs', JOBS.slice(0, 30));
+const jobOf = n => JOBS.find(j => j.n === n);
+const runJobs = () => JOBS.filter(j => j.state === 'run');
+const symMatch = (a, b) => !!a && !!b && (a === b || a.startsWith(b + '.') || b.startsWith(a + '.'));
+const researchJob = sym => JOBS.find(j => j.kind === 'research' && j.state === 'run' && symMatch(j.sym, sym));
+const PHASE = {queued: '접수됨 · 차례를 기다리는 중', working: 'Claude가 조사하고 쓰는 중', done: '답변 완료', fail: '실패'};
+
+function jobAdd(n, title, kind, sym) {
+  JOBS = JOBS.filter(j => j.n !== n);
+  JOBS.unshift({n, title, kind, sym: sym || '', at: Date.now(), since: Date.now(), state: 'run', phase: 'queued'});
+  jobSave(); renderJobs(); jobTick();
+}
+async function issueThread(n) {
+  const auth = GH.ok() ? {} : {auth: false};
+  const [is, cs] = await Promise.all([GH.api(`repos/${REPO}/issues/${n}`, auth), GH.api(`repos/${REPO}/issues/${n}/comments?per_page=100`, auth)]);
+  const msgs = [{who: 'me', body: is.body || is.title, at: is.created_at}]
+    .concat(cs.map(c => ({who: c.user.login === BOT_LOGIN ? 'bot' : 'me', body: c.body || '', at: c.created_at})));
+  const last = msgs[msgs.length - 1], working = (is.labels || []).some(l => l.name === 'working');
+  const state = last.who === 'bot' ? (/^(실행 실패|실행 중 오류|구독 토큰)/.test(last.body.trim()) ? 'fail' : 'done') : 'run';
+  const lastMe = msgs.filter(m => m.who === 'me').pop();
+  return {is, msgs, state, phase: state !== 'run' ? state : working ? 'working' : 'queued', since: Date.parse(lastMe.at)};
+}
+let pollH = null;
+async function jobTick() {
+  clearTimeout(pollH);
+  for (const j of runJobs()) {
+    try {
+      const t = await issueThread(j.n);
+      j.phase = t.phase; j.since = t.since;
+      if (t.state !== 'run') {
+        j.state = t.state; j.done_at = Date.now();
+        toast(t.state === 'done' ? `답변 도착 · ${j.title}` : `실패 · ${j.title}`, {label: '보기', fn: () => openChat(j.n)});
+        if (j.kind === 'research' && j.sym) { Object.keys(QL).forEach(k => { if (symMatch(k, j.sym)) delete QL[k]; }); load(); setTimeout(load, 4 * 60 * 1000); }
+        renderFeed();
+      }
+      if (chatN === j.n) renderChat(t);
+    } catch (e) { /* 다음 확인 때 다시 */ }
+  }
+  jobSave(); renderJobs();
+  if (runJobs().length) pollH = setTimeout(jobTick, 15000);
+}
+async function pendTick() {
+  clearTimeout(pendTick.h);
+  if (!PEND.length) return;
+  await load();
+  PEND = PEND.filter(p => {
+    if (keyOf(p)) { toast(`${p.name} 숫자가 들어왔습니다`, {label: '보기', fn: () => openStock(p)}); return false; }
+    return Date.now() - p.at < 20 * 60 * 1000;
+  });
+  store.set('sd.pend', PEND); renderJobs(); renderStock(); renderWatch();
+  if (PEND.length) pendTick.h = setTimeout(pendTick, 45000);
+}
+// 진행 중 시간 표시를 1초마다 갱신
+setInterval(() => { const now = Date.now(); $$('[data-since]').forEach(el => { el.textContent = clock(now - +el.dataset.since); }); }, 1000);
+
+function renderJobs() {
+  const run = runJobs(), recent = JOBS.filter(j => j.state !== 'run' && Date.now() - (j.done_at || 0) < 30 * 60 * 1000);
+  const busy = run.length + PEND.length;
+  const pill = $('#jobPill');
+  pill.hidden = !busy;
+  if (busy) pill.innerHTML = `${SPIN}<span>${run.length ? `Claude 작업 ${run.length}` : ''}${run.length && PEND.length ? ' · ' : ''}${PEND.length ? `수집 ${PEND.length}` : ''}</span>`;
+  const box = $('#jobs'); if (!box) return;
+  const items = run.map(j => `<button class="job run" data-chat="${j.n}">${SPIN}<span class="jt"><b>${esc(j.title)}</b><span>${PHASE[j.phase] || PHASE.queued}</span></span><span class="jclock" data-since="${j.since || j.at}">${clock(Date.now() - (j.since || j.at))}</span></button>`)
+    .concat(PEND.map(p => `<button class="job run" data-open-code="${esc(p.code)}" data-mkt="${esc(p.mkt)}" data-name="${esc(p.name)}">${SPIN}<span class="jt"><b>${esc(p.name)} 숫자 수집</b><span>시세·재무를 모으는 중 · 보통 3~5분</span></span><span class="jclock" data-since="${p.at}">${clock(Date.now() - p.at)}</span></button>`))
+    .concat(recent.map(j => `<button class="job ${j.state}" data-chat="${j.n}"><i class="dot" aria-hidden="true"></i><span class="jt"><b>${esc(j.title)}</b><span>${PHASE[j.state]} · ${rel(new Date(j.done_at).toISOString())}</span></span><span class="jgo">보기</span></button>`));
+  box.innerHTML = items.length ? `<div class="sechead"><h2>진행 중인 작업</h2></div><div class="joblist">${items.join('')}</div>` : '';
+  if (curView() === 'stock') renderStockStatus();
+}
+$('#jobPill').addEventListener('click', () => { const j = runJobs()[0]; if (j) openChat(j.n); else location.hash = '#home'; });
+
+// ---------- 질문 · 조사 보내기 ----------
+async function askSubmit(text, sym) {
+  text = (text || '').trim(); if (!text) return false;
+  if (!GH.ok()) { pendingAsk = text; openSettings('Claude에게 보내려면 이 기기에서 GitHub 연결이 한 번 필요합니다. 지금은 문구를 복사해 Claude 앱에 물어볼 수도 있습니다.'); return false; }
+  const body = text + (sym && mk(sym) ? `\n\n관련 종목 데이터: ${stockBrief(sym)}\n데이터 기준: ${M ? M.generated_at : '—'}` : '');
   try {
-    if (b.dataset.act === 'track') {
-      await GH.put('track/' + trackFile(r), trackObj(r), `추적 추가: ${r.name}`);
-      msg('추적에 넣었습니다. 3~5분 뒤 새로고침하면 시세·재무·매수 판단이 붙습니다.');
-    } else if (b.dataset.act === 'untrack') {
-      await GH.del('track/' + b.dataset.f, `추적 해제: ${r.name}`);
-      msg('추적을 해제했습니다. 다음 수집부터 빠집니다.');
-    } else if (b.dataset.act === 'research') {
-      const n = await askCreate(`[조사] ${r.name} (${keyOf(r) || r.code})`, researchPrompt(r));
-      msg(`#${n}로 조사를 맡겼습니다. 10분 이상 걸릴 수 있습니다. 진행은 아래 질문하기에 표시됩니다.`);
-      $('#askAnswer').scrollIntoView({block: 'nearest'});
-    }
-  } catch (e) { msg(ghErr(e)); b.disabled = false; }
+    const r = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: text.split('\n')[0].slice(0, 120), body, labels: ['ask']}});
+    jobAdd(r.number, text.split('\n')[0].slice(0, 60), 'ask', sym);
+    openChat(r.number); renderFeed();
+    return true;
+  } catch (e) { toast(ghErr(e)); return false; }
 }
-function goStock(sym) { qSel = fromKey(sym); store.set('sd.q', qSel); renderHomeResult(); $('#qResult').scrollIntoView({block: 'start'}); }
-function renderHome() {
-  $('#homeMeta').textContent = M ? `데이터 기준 ${M.generated_at}. 숫자는 공시(SEC·DART)와 시세(Yahoo), 정성 조사는 출처 붙은 웹 조사입니다.` : '데이터를 불러오는 중…';
-  const rq = (M && M.qual) || [];
-  $('#recentTable').innerHTML = '<thead><tr><th>종목</th><th>정성 조사</th><th>버핏 시각</th><th>상태</th></tr></thead><tbody>' + (rq.length ? rq.map(x => {
-    const stale = daysAgo(x.asof) > QUAL_STALE_DAYS;
-    return `<tr><td><a href="#home" data-sym="${esc(x.symbol)}">${esc(x.label || x.symbol)}</a> <span class="sub">${esc(x.symbol)}</span></td><td>${x.asof ? `${agoTxt(x.asof)} <span class="sub">${esc(x.asof)}</span>` : '—'}</td><td>${x.buffett_asof ? `${agoTxt(x.buffett_asof)} <span class="sub">${esc(x.buffett_asof)}</span>` : '없음'}</td><td>${stale ? '<span class="tag warn">재조사 필요</span>' : '<span class="tag ok">유효</span>'}</td></tr>`;
-  }).join('') : '<tr class="empty"><td colspan="4">아직 없음</td></tr>') + '</tbody>';
+async function researchStart(r) {
+  if (!GH.ok()) { pendingAsk = researchPrompt(r); openSettings('조사를 맡기려면 이 기기에서 GitHub 연결이 한 번 필요합니다.'); return; }
+  const k = keyOf(r) || r.code;
+  try {
+    const iss = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: `[조사] ${r.name} (${k})`, body: researchPrompt(r), labels: ['ask']}});
+    jobAdd(iss.number, `${r.name} 조사`, 'research', qualKey(r) || r.code);
+    toast(`${r.name} 조사를 맡겼습니다 · 보통 5~15분`, {label: '진행 보기', fn: () => openChat(iss.number)});
+    renderStock(); renderWatch(); renderFeed();
+  } catch (e) { toast(ghErr(e)); }
+}
+async function collectStart(r) {
+  if (!GH.ok()) { window.open(trackLink(r), '_blank', 'noopener'); return false; }
+  try {
+    await GH.put('track/' + trackFile(r), trackObj(r), `추적 추가: ${r.name}`);
+    PEND = PEND.filter(p => p.code !== r.code); PEND.unshift({mkt: r.mkt, code: r.code, name: r.name, at: Date.now()}); store.set('sd.pend', PEND);
+    toast(`${r.name} 숫자 수집을 시작했습니다 · 3~5분`);
+    renderJobs(); renderStock(); renderWatch();
+    pendTick.h = setTimeout(pendTick, 60000);
+    return true;
+  } catch (e) { toast(ghErr(e)); return false; }
+}
+
+// ---------- 답변 패널 ----------
+let chatN = null;
+async function openChat(n) {
+  chatN = n;
+  $('#chatTitle').textContent = '#' + n; $('#chatSteps').innerHTML = ''; $('#chatBody').innerHTML = `<p class="sub">${SPIN} 불러오는 중…</p>`;
+  if (!$('#chat').open) $('#chat').showModal();
+  try { renderChat(await issueThread(n)); } catch (e) { $('#chatBody').innerHTML = `<p class="sub">${esc(ghErr(e))}</p>`; }
+}
+$('#chat').addEventListener('close', () => { chatN = null; });
+$('#chatClose').addEventListener('click', () => $('#chat').close());
+$('#chat').addEventListener('click', e => { if (e.target === $('#chat')) $('#chat').close(); });
+function renderChat(t) {
+  $('#chatTitle').textContent = t.is.title;
+  $('#chatLink').href = t.is.html_url;
+  const ix = {queued: 0, working: 1, done: 2, fail: 2}[t.phase];
+  $('#chatSteps').innerHTML = [['접수', 0], ['Claude 작업', 1], [t.phase === 'fail' ? '실패' : '답변', 2]].map(([l, i]) => {
+    const cls = i < ix ? 'ok' : i > ix ? '' : t.phase === 'fail' ? 'fail' : t.state === 'run' ? 'now' : 'ok';
+    return `<li class="${cls}">${cls === 'now' ? SPIN : '<i class="dot" aria-hidden="true"></i>'}${l}${cls === 'now' ? ` <span data-since="${t.since}">${clock(Date.now() - t.since)}</span>` : ''}</li>`;
+  }).join('');
+  const body = $('#chatBody'), atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  body.innerHTML = t.msgs.map(m => m.who === 'bot'
+    ? `<article class="bmsg bot"><span class="who">Claude · ${esc(rel(m.at))}</span>${md(m.body)}</article>`
+    : `<article class="bmsg me"><span class="who">나 · ${esc(rel(m.at))}</span><p>${esc(m.body.split('\n\n관련 종목 데이터:')[0]).replace(/\n/g, '<br>')}</p></article>`).join('')
+    + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 1~5분, 조사는 5~15분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p></article>` : '');
+  if (atEnd || t.state === 'run') body.scrollTop = body.scrollHeight;
+  $('#chatMore').disabled = $('#chatSend').disabled = !GH.ok() || t.state === 'run';
+  $('#chatMore').placeholder = !GH.ok() ? 'GitHub 연결 후 이어서 물을 수 있습니다' : t.state === 'run' ? '답이 끝나면 이어서 물을 수 있습니다' : '이어서 묻기';
+}
+async function chatSend() {
+  const q = $('#chatMore').value.trim(); if (!q || !chatN) return;
+  $('#chatSend').disabled = true;
+  try {
+    await GH.api(`repos/${REPO}/issues/${chatN}/comments`, {method: 'POST', body: {body: q}});
+    $('#chatMore').value = '';
+    const j = jobOf(chatN);
+    if (j) Object.assign(j, {state: 'run', phase: 'queued', since: Date.now()}); else jobAdd(chatN, q.slice(0, 60), 'ask', '');
+    jobSave(); renderJobs(); jobTick(); openChat(chatN);
+  } catch (e) { toast(ghErr(e)); $('#chatSend').disabled = false; }
+}
+$('#chatSend').addEventListener('click', chatSend);
+$('#chatMore').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) chatSend(); });
+
+// ---------- 검색 + 질문 입력칸 ----------
+function bindSearch(inp, ul, withAsk) {
+  let items = [], idx = -1;
+  const isQ = v => { v = v.trim(); return v.length > 14 || (/[?？]|\s/.test(v) && v.length > 4); };
+  const draw = () => {
+    if (!items.length) { ul.hidden = true; ul.innerHTML = ''; return; }
+    ul.hidden = false;
+    ul.innerHTML = items.map((r, i) => r.ask
+      ? `<li role="option" data-i="${i}" class="askopt"${i === idx ? ' aria-selected="true"' : ''}><span class="ai" aria-hidden="true">✦</span><span>Claude에게 묻기 · <b>${esc(r.q)}</b></span></li>`
+      : `<li role="option" data-i="${i}"${i === idx ? ' aria-selected="true"' : ''}><b>${esc(r.name.includes(' · ') ? r.name.split(' · ')[0] : r.name)}</b><span class="code">${esc(r.code)}</span><span class="mk">${r.mkt === 'US' ? '미국' : '한국'}${keyOf(r) ? ' · 데이터 있음' : ''}</span></li>`).join('');
+  };
+  const fire = r => {
+    items = []; draw();
+    if (r.ask) askSubmit(r.q).then(ok => { if (ok) inp.value = ''; });
+    else { inp.value = ''; inp.blur(); openStock(cleanR(r)); }
+  };
+  inp.addEventListener('input', async () => {
+    const v = inp.value;
+    if (!SYMS) await loadSymbols();
+    if (inp.value !== v) return;
+    const st = v.trim() ? searchSymbols(v).slice(0, 7) : [];
+    items = withAsk && v.trim() ? (isQ(v) ? [{ask: 1, q: v.trim()}, ...st] : [...st, {ask: 1, q: v.trim()}]) : st;
+    idx = items.length ? 0 : -1; draw();
+  });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!items.length) return; e.preventDefault(); idx = (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; draw(); }
+    else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (items[idx]) fire(items[idx]); else if (withAsk && inp.value.trim()) fire({ask: 1, q: inp.value.trim()}); }
+    else if (e.key === 'Escape') { items = []; draw(); }
+  });
+  ul.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); fire(items[+li.dataset.i]); } });
+  inp.addEventListener('blur', () => setTimeout(() => { items = []; draw(); }, 150));
+}
+bindSearch($('#q'), $('#qList'), true);
+bindSearch($('#sq'), $('#sqList'), false);
+$('#qSend').addEventListener('click', () => { const v = $('#q').value.trim(); if (!v) { $('#q').focus(); return; } askSubmit(v).then(ok => { if (ok) $('#q').value = ''; }); });
+$('#sugs').addEventListener('click', e => { const b = e.target.closest('[data-sug]'); if (!b) return; $('#q').value = b.dataset.sug; $('#q').focus(); });
+
+// ---------- 오늘 ----------
+function todoItems() {
+  const items = [];
+  for (const key of ['sp500', 'ndx', 'kospi']) {
+    const {a, out} = idxSignal(key); if (!a) continue;
+    const L = IDX[key].label, [p1, p2, p3] = out;
+    if (p1.s === 'bad') { items.push({s: 'bad', t: `${L} · 오늘은 새로 사지 않음`, d: p1.t}); continue; }
+    if (tr[key] && tr[key].price) {
+      const hits = out.slice(3).filter(o => o.s === 'ok');
+      if (hits.length) hits.forEach(o => items.push({s: 'ok', t: `${L} · ${o.t.split(':')[0]} 조건 도달`, d: o.t}));
+      else items.push({s: 'na', t: `${L} · 1차 집행됨, 2차 조건 대기`, d: out[3] ? out[3].d : ''});
+    } else if (p3.s === 'ok') items.push({s: 'ok', t: `${L} · 하락장 1차 매수 조건 도달`, d: p3.t});
+    if (p2.s === 'ok') items.push({s: 'ok', t: `${L} · 적립 매수 가능`, d: p2.d});
+    else if (p2.s === 'warn') items.push({s: 'warn', t: `${L} · 적립 경계값, 직접 확인`, d: p2.t});
+    else items.push({s: 'na', t: `${L} · 적립금은 현금으로 모으기`, d: p2.t});
+  }
+  return items;
+}
+const TODO_TAG = {ok: ['할 일', 'go'], bad: ['금지', 'stop'], warn: ['확인', 'chk'], na: ['대기', 'wait']};
+function renderToday() {
+  const d = TODAY();
+  $('#hello').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
+  $('#homeMeta').textContent = M ? `데이터 ${M.generated_at} · 하루 두 번 자동 갱신` : '데이터를 불러오는 중…';
+  const it = M ? todoItems() : [];
+  const go = it.filter(x => x.s === 'ok').length;
+  $('#todo').innerHTML = `<div class="todohead"><span class="eyebrow">오늘 할 일 · 우리 규칙</span><b>${!M ? '불러오는 중' : go ? `할 일 ${go}개` : '오늘은 할 일이 없습니다'}</b></div>`
+    + (it.length ? `<ul class="todolist">${it.sort((a, b) => ['ok', 'warn', 'bad', 'na'].indexOf(a.s) - ['ok', 'warn', 'bad', 'na'].indexOf(b.s)).map(x => `<li><span class="tt ${TODO_TAG[x.s][1]}">${TODO_TAG[x.s][0]}</span><div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div></li>`).join('')}</ul>` : '')
+    + `<a class="more" href="#rules">지수 신호 자세히 →</a>`;
+  const T = [['^GSPC', 'S&P500'], ['^NDX', '나스닥100'], ['^KS11', '코스피'], ['KRW-BTC', '비트코인'], ['KRW=X', '원/달러'], ['^TNX', '미국 10년물']];
+  $('#tiles').innerHTML = M ? T.map(([s, l]) => {
+    const a = mk(s); if (!a) return '';
+    const v = s === '^TNX' ? num(a.last, 2) + '%' : s === 'KRW-BTC' ? num(a.last / 1e6, 1) + '백만' : s === 'KRW=X' ? num(a.last, 1) + '원' : num(a.last, 0);
+    return `<a class="tile" href="#rules"><span class="tl">${esc(l)}</span><b>${v}</b><span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span><span class="tdd">고점 대비 ${pct(a.dd_pct)}</span>${spark(a, [])}</a>`;
+  }).join('') : '';
+}
+function watchCard(m) {
+  const J = judgeCore(m.symbol), a = J.a, rj = researchJob(m.symbol), ready = QL[m.symbol] !== undefined;
+  const q = !ready ? '…' : J.Q && J.Q.grade ? `${J.Q.grade} ${Math.round(J.Q.score)}` : '—';
+  const per = J.pos != null ? `하위 ${Math.round(J.pos * 100)}%` : J.pn && J.pn.per ? num(J.pn.per, 1) + '배' : '—';
+  const status = rj ? `<span class="live">${SPIN}조사 중 <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></span>`
+    : J.ql ? `<span>조사 ${agoTxt(J.ql.asof)}</span>` : '<span class="faint">조사 없음</span>';
+  return `<button class="wcard" data-open="${esc(m.symbol)}">
+    <span class="wtop"><b>${esc(m.label || m.symbol)}</b><span class="own ${m.own}">${m.own === 'mine' ? '보유' : '추적'}</span></span>
+    <span class="wsym">${esc(m.symbol)}</span>
+    <span class="wpx">${a ? px(a.last, a.currency) : '—'} ${a ? `<span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span>` : ''}</span>
+    ${a ? spark(a, []) : ''}
+    <span class="wmet"><span><i>품질</i>${q}</span><span><i>PER 위치</i>${per}</span><span><i>200일선</i>${a ? (a.above_ma200 ? '위' : '아래') : '—'}</span></span>
+    <span class="wst">${status}</span></button>`;
+}
+function renderWatch() {
+  const box = $('#watch'); if (!box) return;
   const sl = stockList();
-  $('#watchTable').innerHTML = '<thead><tr><th>종목</th><th>구분</th><th class="n">현재가</th><th class="n">오늘</th><th>품질</th><th class="n">PER</th><th>200일선</th></tr></thead><tbody>' + (sl.length ? sl.map(m => {
-    const J = judgeCore(m.symbol), a = J.a, ready = QL[m.symbol] !== undefined;
-    const qtxt = !ready ? '…' : J.Q && J.Q.grade ? `${J.Q.grade} ${Math.round(J.Q.score)}${J.Q.wUsed < 100 ? ` <span class="sub">반영 ${J.Q.wUsed}</span>` : ''}` : '—';
-    return `<tr><td><a href="#home" data-sym="${esc(m.symbol)}">${esc(m.label || m.symbol)}</a> <span class="sub">${esc(m.symbol)}</span></td><td>${m.own === 'mine' ? '내 종목' : '추적'}</td><td class="n">${a ? px(a.last, a.currency) : '—'}</td><td class="n ${a && a.chg_pct >= 0 ? 'up' : 'dn'}">${a ? pct(a.chg_pct, 2) : '—'}</td><td>${qtxt}</td><td class="n">${J.pn && J.pn.per ? num(J.pn.per, 1) : '—'}</td><td>${a ? (a.above_ma200 ? '위' : '아래') : '—'}</td></tr>`;
-  }).join('') : '<tr class="empty"><td colspan="7">없음</td></tr>') + '</tbody>';
-  renderHomeResult();
+  box.innerHTML = sl.map(watchCard).join('')
+    + PEND.filter(p => !keyOf(p)).map(p => `<div class="wcard ghost"><span class="wtop"><b>${esc(p.name)}</b></span><span class="wsym">${esc(p.code)}</span><span class="live">${SPIN}숫자 수집 중 <span data-since="${p.at}">${clock(Date.now() - p.at)}</span></span><i class="sk"></i><i class="sk short"></i></div>`).join('')
+    + `<button class="wcard add" data-focus-q>＋<span>종목 찾기</span></button>`;
 }
-$('#home').addEventListener('click', e => { const x = e.target.closest('a[data-sym]'); if (x) { e.preventDefault(); goStock(x.dataset.sym); } });
+async function renderFeed() {
+  const box = $('#feed'); if (!box) return;
+  try {
+    const list = await GH.api(`repos/${REPO}/issues?labels=ask&state=all&per_page=8&sort=updated&direction=desc`, GH.ok() ? {} : {auth: false});
+    box.innerHTML = list.length ? list.map(i => {
+      const j = jobOf(i.number), run = (i.labels || []).some(l => l.name === 'working') || (j && j.state === 'run');
+      const st = run ? `<span class="fst live">${SPIN}작업 중</span>` : i.comments ? '<span class="fst ok">답변</span>' : '<span class="fst">대기</span>';
+      return `<button class="fitem" data-chat="${i.number}"><span class="ft">${esc(i.title.replace(/^\[조사\]\s*/, '조사 · '))}</span><span class="fm">${esc(rel(i.updated_at))}</span>${st}</button>`;
+    }).join('') : '<p class="sub">아직 질문이 없습니다. 위 입력칸에 물어보세요.</p>';
+  } catch (e) { box.innerHTML = `<p class="sub">질문 목록을 불러오지 못했습니다.</p>`; }
+}
+function renderHome() { if (!$('#home')) return; renderToday(); renderWatch(); renderJobs(); }
+
+// ---------- 종목 ----------
+let lens = store.get('sd.lens', 'judge');
+function openStock(r) {
+  qSel = {mkt: r.mkt, code: r.code, name: r.name}; store.set('sd.q', qSel);
+  if (location.hash !== '#stock') location.hash = '#stock'; else route();
+  renderStock(); window.scrollTo(0, 0);
+}
+function stockHeadStatus(r, k, ql) {
+  const qk = qualKey(r) || r.code, rj = researchJob(qk), pend = PEND.find(p => p.code === r.code);
+  const st = [];
+  if (pend) st.push(`<span class="pill live">${SPIN}숫자 수집 중 <span data-since="${pend.at}">${clock(Date.now() - pend.at)}</span></span>`);
+  if (rj) st.push(`<button class="pill live" data-chat="${rj.n}">${SPIN}Claude 조사 중 · ${PHASE[rj.phase] ? PHASE[rj.phase].split(' · ')[0] : '접수됨'} <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></button>`);
+  else if (ql) st.push(`<span class="pill">정성 조사 ${esc(agoTxt(ql.asof))}${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}</span>${ql.buffett ? '<span class="pill">버핏 시각 있음</span>' : ''}`);
+  else if (k) st.push('<span class="pill faint">정성 조사 없음 · 품질 점수 일부만 반영</span>');
+  return {html: st.join(''), rj, pend};
+}
+function renderStockStatus() {
+  const el = $('#sstat'); if (!el || !qSel) return;
+  const k = keyOf(qSel), qk = qualKey(qSel) || qSel.code;
+  el.innerHTML = stockHeadStatus(qSel, k, QL[qk] || null).html;
+}
+function renderStock() {
+  if (!$('#stock')) return;
+  const sl = stockList(), r = qSel, k = r ? keyOf(r) : null;
+  $('#stockChips').innerHTML = sl.map(m => `<button class="chip${m.symbol === k ? ' on' : ''}" data-open="${esc(m.symbol)}">${esc(m.label || m.symbol)}</button>`).join('');
+  const head = $('#stockHead'), wrap = $('#lensWrap');
+  if (!r) { head.innerHTML = '<div class="panel emptyc"><b>종목을 고르세요</b><p class="sub">위 검색칸이나 관심 종목에서 고릅니다. 보유하지 않은 종목도 됩니다.</p></div>'; wrap.hidden = true; return; }
+  const a = k ? mk(k) : null, qk = qualKey(r) || r.code;
+  if (qualKey(r) && !(qk in QL)) loadQual(qk);
+  const ql = QL[qk] || null, S = stockHeadStatus(r, k, ql);
+  const own = k ? (mineList().some(m => m.symbol === k) ? 'mine' : trackList().some(m => m.symbol === k) ? 'track' : '') : '';
+  const tf = trackList().find(m => m.symbol === k);
+  let h = `<div class="panel shead"><div class="stop"><div><span class="eyebrow">${esc(k || r.code)} · ${r.mkt === 'US' ? '미국' : '한국'}${own ? ` · ${own === 'mine' ? '보유' : '추적'}` : ''}</span><h1>${esc(r.name)}</h1></div>`;
+  if (a) h += `<div class="sprice"><b>${px(a.last, a.currency)}</b><span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span><span class="sub">${esc(a.asof)} 종가 · 고점 대비 ${pct(a.dd_pct)}</span></div>`;
+  h += '</div>';
+  if (a) h += spark(a, [{v: a.ath, c: 'var(--line)'}]);
+  h += `<div class="sstat" id="sstat">${S.html}</div><div class="actions">`;
+  if (!a) {
+    if (!S.pend) h += `<button class="primary" data-act="collect">숫자 수집 시작</button>`;
+    if (!S.rj) h += `<button class="${S.pend ? 'primary' : ''}" data-act="${S.pend ? 'research' : 'both'}">${S.pend ? 'Claude 조사도 맡기기' : '수집 + Claude 조사'}</button>`;
+  } else if (!S.rj) h += `<button class="primary" data-act="research">${ql ? 'Claude 다시 조사' : 'Claude 조사 맡기기'}</button>`;
+  h += `<button data-act="ask">이 종목 묻기</button>`;
+  if (tf && tf.file) h += `<button class="ghost" data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>`;
+  h += `</div><div class="sask" id="sAskBox" hidden><textarea id="sAsk" rows="2" maxlength="2000" placeholder="${esc(r.name)}에 대해 물어볼 것 · 예: 지금 사도 돼? 경쟁사 대비 어때?"></textarea><button class="primary" data-act="asksend">보내기</button></div></div>`;
+  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 3~5분 뒤 시세·재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 조사를 함께 맡기면 Claude가 정성 조사와 버핏 시각까지 저장합니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+  head.innerHTML = h;
+  wrap.hidden = !a;
+  if (a) {
+    gpSel = k; bzSel = k; store.set('sd.gp', k); store.set('sd.bz', k);
+    renderGpt(); renderBuffettStock();
+    if (draft.pick !== 'm:' + k) { draft.pick = 'm:' + k; applyPick(); store.set('sd.draft', draft); renderBuyForms(); renderBuy(); }
+    setLens(lens);
+  }
+}
+$('#stockHead').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b || !qSel) return;
+  const r = qSel, act = b.dataset.act;
+  if (act === 'ask') { $('#sAskBox').hidden = !$('#sAskBox').hidden; if (!$('#sAskBox').hidden) $('#sAsk').focus(); return; }
+  if (act === 'asksend') { const v = $('#sAsk').value.trim(); if (!v) return; b.disabled = true; if (await askSubmit(`${r.name}: ${v}`, keyOf(r))) $('#sAsk').value = ''; b.disabled = false; return; }
+  b.disabled = true;
+  if (act === 'collect') await collectStart(r);
+  else if (act === 'research') await researchStart(r);
+  else if (act === 'both') { if (await collectStart(r)) await researchStart(r); }
+  else if (act === 'untrack') {
+    if (!GH.ok()) { window.open(`https://github.com/${REPO}/delete/main/track/${encodeURIComponent(b.dataset.f)}`, '_blank', 'noopener'); }
+    else if (confirm(`${r.name} 추적을 해제할까요? 다음 수집부터 빠집니다.`)) { try { await GH.del('track/' + b.dataset.f, `추적 해제: ${r.name}`); toast('추적을 해제했습니다. 다음 수집부터 빠집니다.'); } catch (err) { toast(ghErr(err)); } }
+  }
+  b.disabled = false;
+});
+function setLens(l) {
+  lens = ['judge', 'us', 'bz'].includes(l) ? l : 'judge'; store.set('sd.lens', lens);
+  $$('#lensTabs [data-lens]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.lens === lens)));
+  $('#lensJudge').hidden = lens !== 'judge'; $('#lensUs').hidden = lens !== 'us'; $('#lensBz').hidden = lens !== 'bz';
+  mountBuy();
+}
+$('#lensTabs').addEventListener('click', e => { const b = e.target.closest('[data-lens]'); if (b) setLens(b.dataset.lens); });
+
+// 매수 전 점검 칸은 하나뿐: 보는 화면으로 옮겨 붙인다 (id 중복 방지)
+function mountBuy() {
+  const us = $('#usBuyBox'), bz = $('#bzBuyBox');
+  if (curView() === 'stock') { $('#lensUsBuy').appendChild(us); $('#lensBzBuy').appendChild(bz); }
+  else { $('#rulesBuy').appendChild(us); $('#rulesBuy').appendChild(bz); }
+}
+
+// ---------- 화면 안의 탭 (원칙, 내 자산) ----------
+function bindSeg(id, key, def) {
+  const seg = $(id), show = v => {
+    $$(`${id} [data-tab]`).forEach(b => { const on = b.dataset.tab === v; b.setAttribute('aria-selected', String(on)); const p = document.getElementById(b.dataset.tab); if (p) p.hidden = !on; });
+    store.set(key, v); if (curView() === 'rules') mountBuy();
+  };
+  seg.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+  show(store.get(key, def));
+}
+bindSeg('#rulesTabs', 'sd.rtab', 'rSig');
+bindSeg('#mineTabs', 'sd.mtab', 'mUs');
+
+// ---------- 공통 클릭 ----------
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openStock(fromKey(o.dataset.open)); return; }
+  const oc = e.target.closest('[data-open-code]'); if (oc) { openStock({mkt: oc.dataset.mkt, code: oc.dataset.openCode, name: oc.dataset.name}); return; }
+  const c = e.target.closest('[data-chat]'); if (c) { e.preventDefault(); openChat(+c.dataset.chat); return; }
+  const f = e.target.closest('[data-focus-q]'); if (f) { if (location.hash !== '#home') location.hash = '#home'; setTimeout(() => $('#q').focus(), 50); }
+});
 
 // =====================================================================
 // 버핏: 종목을 서한 원칙으로
@@ -1203,7 +1415,7 @@ function renderBuffettStock() {
   if (!list.find(m => m.symbol === bzSel)) bzSel = list.length ? list[0].symbol : '';
   $('#bzPick').innerHTML = stockOptions(list, bzSel);
   const box = $('#bzStock');
-  if (!bzSel) { box.innerHTML = '<p class="sub">대시보드에서 종목을 검색하거나 내 종목을 추가하세요.</p>'; $('#bzPickMeta').textContent = ''; return; }
+  if (!bzSel) { box.innerHTML = '<p class="sub">위 검색칸에서 종목을 고르세요.</p>'; $('#bzPickMeta').textContent = ''; return; }
   const J = judgeCore(bzSel), a = J.a, fi = J.fi, ql = J.ql, cur = a ? a.currency : null;
   $('#bzPickMeta').textContent = F ? `재무 ${F.generated_at}` : '';
   let h = '<h3 class="mt3">숫자로 본 서한 기준</h3>';
@@ -1224,7 +1436,7 @@ function renderBuffettStock() {
   h += '<h3 class="mt3">서한 원칙으로 본 이 종목</h3>';
   const bz = ql && ql.buffett;
   if (!bz) {
-    h += `<p class="sub">아직 정리하지 않았습니다. 대시보드에서 이 종목을 고른 뒤 '조사 요청 문구 복사'로 Claude에게 요청하세요.</p>`;
+    h += `<p class="sub">아직 정리하지 않았습니다. 위의 'Claude 조사 맡기기'를 누르면 Claude가 정리해 저장합니다.</p>`;
   } else {
     h += `<p class="sub">정리 ${esc(bz.asof)} · ${esc(bz.by || '')}. 버핏이 이 종목을 두고 한 말이 아니라, 서한의 원칙을 이 종목의 사실에 대입한 것입니다. 괄호 안은 서한 연도.</p>`;
     if (bz.summary) h += `<div class="panel bzsum"><b>${esc(bz.summary)}</b>${bz.needs && bz.needs.length ? `<ul>${bz.needs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
@@ -1256,7 +1468,8 @@ function renderCompare() {
 route();
 renderAll();
 renderGh();
-renderAskList();
-if (askNum) askWatch(askNum, false);
+renderFeed();
+if (runJobs().length) jobTick();
+if (PEND.length) pendTick.h = setTimeout(pendTick, 20000);
 load();
 }
