@@ -13,6 +13,8 @@
 """
 import io
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import os
 import time
 import urllib.parse
@@ -381,6 +383,9 @@ def dart_key():
 
 def dart_corp(stock_code):
     global _dart_map
+    cc = _cache().setdefault("_corp", {})
+    if stock_code in cc:
+        return tuple(cc[stock_code])
     if _dart_map is None:
         b = _get("https://opendart.fss.or.kr/api/corpCode.xml?crtfc_key=" + dart_key(), raw=True)
         z = zipfile.ZipFile(io.BytesIO(b))
@@ -392,6 +397,7 @@ def dart_corp(stock_code):
                 _dart_map[sc] = ((e.findtext("corp_code") or "").strip(), (e.findtext("corp_name") or "").strip())
     if stock_code not in _dart_map:
         raise RuntimeError(f"DART 회사 목록에 {stock_code} 없음")
+    cc[stock_code] = list(_dart_map[stock_code])
     return _dart_map[stock_code]
 
 
@@ -413,6 +419,60 @@ def _pick(lst, ids, sj):
     return None
 
 
+# DART 응답 캐시: 지난 보고서는 바뀌지 않으므로 한 번 받은 것은 다시 받지 않는다.
+# 필요한 계정만 남겨 data/dart_cache.json에 저장 (공개 공시 숫자만, 개인정보 없음)
+DART_CACHE_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "dart_cache.json")
+_dart_cache = None
+_dart_lock = threading.Lock()
+_KEEP_IDS = {i for ids in list(DART_IDS.values()) + list(DART_INSTANT.values()) for i in ids}
+RECENT_DAYS = 130  # 기간 끝난 지 이 일수 안이면 정정·지연 제출 가능성이 있어 매번 다시 받음
+
+
+def _cache():
+    global _dart_cache
+    if _dart_cache is None:
+        try:
+            _dart_cache = json.load(open(DART_CACHE_PATH, encoding="utf-8"))
+        except Exception:
+            _dart_cache = {}
+    return _dart_cache
+
+
+def save_dart_cache():
+    if _dart_cache is None:
+        return
+    with open(DART_CACHE_PATH, "w", encoding="utf-8") as f:
+        json.dump(_dart_cache, f, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def _dart_report(key, corp, y, code, end):
+    ck = f"{corp}|{y}|{code}"
+    old = (date.today() - d_(end)).days > RECENT_DAYS
+    c = _cache()
+    with _dart_lock:
+        hit = c.get(ck)
+    if hit is not None and old:
+        return hit or None  # {} = 그 보고서 없음(확정)
+    res = {}
+    for fs in ("CFS", "OFS"):
+        try:
+            d = _get("https://opendart.fss.or.kr/api/fnlttSinglAcntAll.json?" + urllib.parse.urlencode(
+                {"crtfc_key": key, "corp_code": corp, "bsns_year": y, "reprt_code": code, "fs_div": fs}))
+        except Exception:
+            if hit:
+                return hit  # 받지 못하면 지난번 값
+            raise
+        if d.get("status") == "000" and d.get("list"):
+            lst = [{k: x.get(k) for k in ("account_id", "sj_div", "thstrm_amount", "thstrm_add_amount")}
+                   for x in d["list"] if x.get("account_id") in _KEEP_IDS]
+            res = {"fs": fs, "rcept_no": d["list"][0].get("rcept_no", ""), "list": lst}
+            break
+    with _dart_lock:
+        if res or (date.today() - d_(end)).days > 200:  # 오래된 기간인데 없으면 '없음'으로 확정
+            c[ck] = res
+    return res or None
+
+
 def fetch_dart(stock_code, rows, splits, years=6):
     key = dart_key()
     corp, name = dart_corp(stock_code)
@@ -420,24 +480,21 @@ def fetch_dart(stock_code, rows, splits, years=6):
     facts = {m: [] for m in DART_IDS}
     inst = {m: [] for m in DART_INSTANT}
     fs_used = set()
+    jobs = []
     for y in range(this_year - years, this_year + 1):
         for code, mmdd, qn in REPRT:
             end = f"{y}-{mmdd}"
-            if end > date.today().isoformat():
-                continue
-            d = None
-            for fs in ("CFS", "OFS"):
-                d = _get("https://opendart.fss.or.kr/api/fnlttSinglAcntAll.json?" + urllib.parse.urlencode(
-                    {"crtfc_key": key, "corp_code": corp, "bsns_year": y, "reprt_code": code, "fs_div": fs}))
-                time.sleep(0.12)
-                if d.get("status") == "000" and d.get("list"):
-                    fs_used.add(fs)
-                    break
-                d = None
+            if end <= date.today().isoformat():
+                jobs.append((y, code, mmdd, qn, end))
+    # 지난 보고서는 캐시에서, 없는 것과 최근 것만 병렬로 받음
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        got = list(ex.map(lambda j: _dart_report(key, corp, j[0], j[1], j[4]), jobs))
+    for (y, code, mmdd, qn, end), d in zip(jobs, got):
             if not d:
                 continue
+            fs_used.add(d["fs"])
             lst = d["list"]
-            filed = lst[0].get("rcept_no", "")[:8]
+            filed = (d.get("rcept_no") or "")[:8]
             filed = f"{filed[:4]}-{filed[4:6]}-{filed[6:8]}" if len(filed) == 8 else end
             ystart = f"{y}-01-01"
             qstart = (d_(end) - timedelta(days=89)).replace(day=1).isoformat()

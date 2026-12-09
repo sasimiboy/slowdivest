@@ -426,6 +426,10 @@ def main():
             m["symbol"] = resolved.get(m["symbol"], m["symbol"])
             if m["symbol"].endswith((".KS", ".KQ")):
                 m["market"] = m["symbol"][-2:]
+    try:
+        fund.save_dart_cache()
+    except Exception as e:
+        print(f"DART 캐시 저장 실패: {e}", file=sys.stderr)
     out["qual"] = qual_index()
     path = os.path.join(ROOT, "data", "market.json")
     with open(path, "w", encoding="utf-8") as f:
