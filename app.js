@@ -92,7 +92,7 @@ const px = (v, cur) => !fin(v) ? '—' : cur === 'KRW' ? won(v) : cur === 'USD' 
 function monthsBetween(a, b) { const d1 = new Date(a), d2 = new Date(b); return Math.round((d2 - d1) / (1000 * 3600 * 24 * 30.44)); }
 
 // ---------- 상태 ----------
-let M = null, F = null;
+let M = null, F = null, FL = null;
 let holds = store.get('sd.holds', []);
 let tr = store.get('sd.tr', {});
 const DRAFT0 = {pick: '', type: 'idx_sp', amt: 500000, why: 'monthly', theme: '', sidecar: false, event: true, cyclical: false, reason: false, hold10: true, forecast: false, sellwin: false};
@@ -144,6 +144,7 @@ async function getJSON(path) {
 async function load() {
   try { M = await getJSON('data/market.json'); } catch (e) { M = null; }
   try { F = await getJSON('data/fund.json'); } catch (e) { F = null; }
+  try { FL = await getJSON('data/flows.json'); } catch (e) { FL = null; }
   syncHoldValues();
   renderAll();
 }
@@ -529,6 +530,81 @@ const US_RULES = [
   ['규칙 밖 매매', '규칙 밖 매매는 하지 않음. 규칙 변경은 12/31에만'],
 ];
 
+// ---------- 오늘 결론 (우리 규칙: 사는지 안 사는지) ----------
+function sigVerdict(key) {
+  const R = IDX[key], a = mk(R.sym), T = tr[key], acts = [];
+  if (!a) return {label: R.label, acts: [{t: '시세 없음', tone: 'mute'}]};
+  if (a.chg_pct > 3) return {label: R.label, acts: [{t: '오늘은 사지 않음', tone: 'warn', why: `오늘 ${pct(a.chg_pct, 2)} 급등일`}]};
+  if (T && T.price) {
+    const p2 = T.price * (1 + R.t2 / 100), p3 = T.price * (1 + R.t3 / 100);
+    const ftd = a.ftd && a.ftd.ftd_date && T.date && a.ftd.ftd_date >= T.date;
+    const cross = a.above_ma200 && a.ma200_last_cross_up && T.date && a.ma200_last_cross_up >= T.date;
+    if (a.last <= p3 || cross) acts.push({t: '하락장 3차 매수', tone: 'good', why: a.last <= p3 ? `1차 대비 ${R.t3}% 도달` : '200일선 회복', once: true});
+    else if (a.last <= p2 || ftd) acts.push({t: '하락장 2차 매수', tone: 'good', why: a.last <= p2 ? `1차 대비 ${R.t2}% 도달` : `FTD ${a.ftd.ftd_date}`, once: true});
+  } else if (a.dd_pct <= R.t1) acts.push({t: '하락장 1차 매수', tone: 'good', why: `고점 대비 ${pct(a.dd_pct)}`});
+  if (R.p2 === 'm10') {
+    const m = a.m10_closed;
+    if (m && Math.abs(m.gap_pct) < 0.1) acts.push({t: '적립: 직접 확인', tone: 'info', why: `10개월선과 ${pct(m.gap_pct, 3)} 차이`});
+    else if (m) acts.push(m.above ? {t: '적립 매수', tone: 'good', why: '10개월선 위'} : {t: '적립금은 현금으로', tone: 'warn', why: '10개월선 아래'});
+  } else acts.push(a.dd_pct <= -30 ? {t: '적립 매수', tone: 'good', why: `고점 대비 ${pct(a.dd_pct)}`} : {t: '적립금은 현금으로', tone: 'warn', why: `고점 대비 ${pct(a.dd_pct)}, 기준 −30%`});
+  return {label: R.label, acts};
+}
+function verdictBar() {
+  if (!M) return '';
+  const V = ['sp500', 'ndx', 'kospi'].map(sigVerdict);
+  const buys = V.flatMap(v => v.acts.filter(x => x.tone === 'good').map(x => `${v.label} ${x.t}`));
+  const head = buys.length ? `오늘 살 것: ${buys.join(', ')}` : '오늘 새로 살 것은 없습니다';
+  return `<div class="vbar"><div class="vbh"><span class="eyebrow">오늘 결론 · 우리 규칙</span><b>${esc(head)}</b><span class="sub">규칙에 적힌 조건만 봅니다. 아래 "오늘 장 분위기"는 판단에 넣지 않는 참고입니다.</span></div>`
+    + `<div class="vbl">${V.map(v => `<div class="vbi"><span class="vbn">${esc(v.label)}</span><div class="vba">${v.acts.map(x => `<span class="vact ${x.tone}" title="${esc(x.why || '')}">${esc(x.t)}${x.once ? ' · 1회' : ''}</span><small>${esc(x.why || '')}</small>`).join('')}</div></div>`).join('')}</div>`
+    + (V.some(v => v.acts.some(x => x.once)) ? '<p class="vnote">2·3차는 조건이 처음 온 날 한 번만 삽니다. 이미 샀다면 무시하세요(사이트는 2·3차 집행 여부를 모릅니다).</p>' : '') + '</div>';
+}
+
+// ---------- 오늘 장 분위기 (참고: 거래량·투자자별 순매수) ----------
+const KST = () => { const s = M && M.generated_at || ''; const m = s.match(/(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/); return m ? {d: m[1], h: +m[2] + +m[3] / 60} : null; };
+function volInfo(sym, us) {
+  const a = mk(sym), v = a && a.tech && a.tech.vol; if (!v || !fin(v.ratio)) return null;
+  const k = KST();
+  // 장중이면 마지막 날 거래량이 덜 쌓였으므로 직전 거래일 값을 씀
+  const live = k && (us ? (k.h >= 22.5 || k.h < 6) : (a.asof === k.d && k.h >= 9 && k.h < 15.6));
+  const r = live && fin(v.prev_ratio) ? v.prev_ratio : v.ratio, d = live && v.prev_date ? v.prev_date : a.asof;
+  return {r, d, word: r >= 1.5 ? '평소보다 많음' : r >= 1.15 ? '조금 많음' : r <= 0.7 ? '평소보다 적음' : '보통', tone: r >= 1.5 ? 'warn' : r <= 0.7 ? 'mute' : 'info'};
+}
+function flowInfo(mkt) {
+  const rows = FL && FL.markets && FL.markets[mkt]; if (!rows || rows.length < 6) return null;
+  const last = rows[rows.length - 1], base = rows.slice(-21, -1);
+  const avgAbs = k => base.reduce((s, r) => s + Math.abs(r[k]), 0) / base.length;
+  const streak = k => { const sg = Math.sign(last[k]); let n = 0; for (let i = rows.length - 1; i >= 0 && Math.sign(rows[i][k]) === sg && sg; i--) n++; return n; };
+  const sum5 = k => rows.slice(-5).reduce((s, r) => s + r[k], 0);
+  const W = {frg: '외국인', inst: '기관', ind: '개인'};
+  const who = ['frg', 'inst', 'ind'].map(k => ({k, n: W[k], v: last[k], x: avgAbs(k) ? Math.abs(last[k]) / avgAbs(k) : null, st: streak(k), s5: sum5(k)}));
+  return {date: last.date, who};
+}
+const eok = v => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), 0) + '억';
+function flowSentence(f) {
+  const F0 = f.who[0], big = f.who.filter(w => w.x != null && w.x >= 1.5);
+  const s = [];
+  s.push(`외국인 ${F0.v >= 0 ? '순매수' : '순매도'} ${eok(F0.v)}${F0.st >= 3 ? `, ${F0.st}일 연속 ${F0.v >= 0 ? '매수' : '매도'}` : ''}.`);
+  if (big.length) s.push(big.map(w => `${w.n} 규모가 평소(20일 평균)의 ${w.x.toFixed(1)}배`).join(', ') + '.');
+  const buyer = f.who.filter(w => w.v > 0).sort((a, b) => b.v - a.v)[0];
+  if (buyer && F0.v < 0) s.push(`판 물량은 주로 ${buyer.n}이 받았습니다.`);
+  return s.join(' ');
+}
+function moodHTML() {
+  if (!M) return '';
+  const k = KST();
+  const cards = [['^KS11', '코스피', 'KOSPI', false], [null, '코스닥', 'KOSDAQ', false], ['^GSPC', 'S&P500', null, true], ['^NDX', '나스닥100', null, true]].map(([sym, label, mkt, us]) => {
+    const a = sym ? mk(sym) : null, v = sym ? volInfo(sym, us) : null, f = mkt ? flowInfo(mkt) : null;
+    if (!a && !f) return '';
+    const flive = f && k && f.date === k.d && k.h >= 9 && k.h < 15.6;
+    const rows = f ? `<table class="ftab"><thead><tr><th></th><th>오늘</th><th>평소 대비</th><th>5일 합</th></tr></thead><tbody>${f.who.map(w => `<tr><td>${w.n}</td><td class="${w.v > 0 ? 'up' : w.v < 0 ? 'dn' : ''}">${eok(w.v)}</td><td>${w.x == null ? '—' : w.x >= 1.5 ? `<b class="hi">${w.x.toFixed(1)}배</b>` : w.x.toFixed(1) + '배'}</td><td class="${w.s5 > 0 ? 'up' : w.s5 < 0 ? 'dn' : ''}">${eok(w.s5)}</td></tr>`).join('')}</tbody></table>` : '';
+    return `<article class="mcard"><header><b>${esc(label)}</b>${a ? `<span class="${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)} <small>${esc(a.asof.slice(5).replace('-', '/'))}</small></span>` : ''}</header>`
+      + (v ? `<div class="mvol"><span>거래량</span><span class="vact ${v.tone}">${esc(v.word)}</span><small>20일 평균의 ${v.r.toFixed(2)}배 · ${esc(v.d)}</small></div>` : '')
+      + (f ? `<p class="msent">${esc(flowSentence(f))}</p>${rows}<small class="msrc">투자자별 순매수(억원) · 평소 대비 = 오늘 규모 ÷ 최근 20거래일 평균 규모 · ${esc(f.date)}${flive ? ' 장중 잠정' : ''} · 네이버 증권</small>` : (us ? '<p class="msent sub">미국은 투자자별 일일 매매가 공개되지 않아 거래량만 봅니다.</p>' : ''))
+      + '</article>';
+  }).join('');
+  return `<section class="mood"><div class="sechead"><h2>오늘 장 분위기</h2><span class="sub">참고용. 매수 규칙에는 넣지 않습니다(넣을지는 12/31 검토 안건).</span></div><div class="mgrid">${cards}</div></section>`;
+}
+
 // ---------- 지수 신호 (가로형) ----------
 // 상태는 "통과/위반"이 아니라 지금 할 행동으로 표시한다.
 // go = 지금 해당 행동을 함, hold = 오늘은 하지 않음, wait = 조건 대기, info = 참고
@@ -602,7 +678,7 @@ function renderOurs() {
   const rows = ['sp500', 'ndx', 'kospi'].map(key => { const {a, c} = sigCells(key), R = IDX[key]; return sigRow(R.label, a, c, undefined, a ? [{v: a.ath, c: 'var(--mute)'}, {v: a.ath * (1 + R.t1 / 100), c: 'var(--rose)'}] : []); });
   { const {a, c} = btcCells(); rows.push(sigRow('비트코인 (원화)', a, c, 'KRW', a ? [{v: a.ath, c: 'var(--mute)'}, {v: a.ath * (1 + BTC.t2 / 100), c: 'var(--rose)'}] : [])); }
   const legend = `<div class="siglegend"><span class="good">지금 할 행동</span><span class="warn">오늘·이번 달은 하지 않음</span><span class="mute">조건 대기</span><span class="info">참고</span></div>`;
-  $('#usCards').innerHTML = legend + rows.join('');
+  $('#usCards').innerHTML = verdictBar() + moodHTML() + `<div class="sechead"><h2>규칙별 자세히</h2><span class="sub">위 결론이 어떤 조건에서 나왔는지</span></div>` + legend + rows.join('');
   const P = usPortfolio(holds), tu = tally(P.us);
   $('#usPfScore').innerHTML = holds.length ? scoreBox('us', '우리 규칙 통과', tallyTxt(tu), '레버리지·테마·산 이유·사이클·비중·비트코인') : '';
   $('#usPf').innerHTML = holds.length ? `<div class="col us">${P.us.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(usHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
@@ -1424,7 +1500,7 @@ async function renderFeed() {
     }).join('') : '<p class="sub">아직 질문이 없습니다. 위 입력칸에 물어보세요.</p>';
   } catch (e) { box.innerHTML = `<p class="sub">질문 목록을 불러오지 못했습니다.</p>`; }
 }
-function renderHome() { if (!$('#home')) return; renderToday(); renderWatch(); renderJobs(); }
+function renderHome() { if (!$('#home')) return; renderToday(); renderWatch(); renderJobs(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
 
 // ---------- 종목 ----------
 let lens = store.get('sd.lens2', 'rep');
