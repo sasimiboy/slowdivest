@@ -2,7 +2,9 @@
 """시세를 받아 규칙 판정에 필요한 지표를 계산해 data/market.json에 저장한다.
 
 데이터 출처: Yahoo Finance(주식·지수·ETF·환율), Upbit(BTC 원화).
-표준 라이브러리만 사용. 개인정보를 요청에 넣지 않는다(User-Agent "Mozilla/5.0").
+내 종목(stocks/*.json)은 재무도 받는다: 미국 SEC EDGAR, 한국 DART (scripts/fund.py).
+표준 라이브러리만 사용. 시세 요청의 User-Agent는 "Mozilla/5.0", 개인정보 없음.
+SEC는 접속자 연락처를 요구하므로 Secret SEC_USER_AGENT를 그쪽 요청에만 쓴다.
 """
 import json
 import os
@@ -10,7 +12,9 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+
+import fund
 
 UA = {"User-Agent": "Mozilla/5.0"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,7 +37,7 @@ def yahoo_daily(symbol):
     now = int(time.time())
     url = ("https://query1.finance.yahoo.com/v8/finance/chart/"
            + urllib.parse.quote(symbol)
-           + f"?period1=0&period2={now}&interval=1d&includePrePost=false")
+           + f"?period1=0&period2={now}&interval=1d&includePrePost=false&events=split")
     res = get_json(url)["chart"]["result"][0]
     meta = res["meta"]
     off = meta.get("gmtoffset", 0)
@@ -56,8 +60,17 @@ def yahoo_daily(symbol):
     for r in rows:
         dedup[r["d"]] = r
     rows = [dedup[k] for k in sorted(dedup)]
+    splits = []
+    for sp in (res.get("events", {}).get("splits") or {}).values():
+        try:
+            ratio = float(sp["numerator"]) / float(sp["denominator"])
+            sd = datetime.fromtimestamp(sp["date"] + off, timezone.utc).date().isoformat()
+            if ratio > 0 and ratio != 1:
+                splits.append((sd, ratio))
+        except (KeyError, ValueError, ZeroDivisionError):
+            pass
     return rows, {"currency": meta.get("currency"), "name": meta.get("shortName") or meta.get("longName") or symbol,
-                  "source": "Yahoo Finance"}
+                  "source": "Yahoo Finance", "splits": sorted(splits)}
 
 
 def upbit_daily(market="KRW-BTC"):
@@ -79,7 +92,7 @@ def upbit_daily(market="KRW-BTC"):
         time.sleep(0.15)
     dedup = {r["d"]: r for r in rows}
     rows = [dedup[k] for k in sorted(dedup)]
-    return rows, {"currency": "KRW", "name": "비트코인 (업비트 원화)", "source": "Upbit"}
+    return rows, {"currency": "KRW", "name": "비트코인 (업비트 원화)", "source": "Upbit", "splits": []}
 
 
 def sma(vals, n):
@@ -141,6 +154,31 @@ def find_ftd(rows, lookback=120, min_dd=0.10):
     return res
 
 
+def period_returns(rows):
+    """기간 수익률. 기준일은 해당 날짜 이전 마지막 거래일. 라벨과 기준일을 함께 저장한다."""
+    last = rows[-1]
+    ld = date.fromisoformat(last["d"])
+    def base(target):
+        cand = [r for r in rows if r["d"] <= target.isoformat()]
+        return cand[-1] if cand else None
+    def months_back(n):
+        y, m = ld.year, ld.month - n
+        while m <= 0:
+            m += 12
+            y -= 1
+        day = min(ld.day, [31, 29 if y % 4 == 0 and (y % 100 or y % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1])
+        return date(y, m, day)
+    out = []
+    for key, label, tgt in (("1w", "1주", ld - timedelta(days=7)), ("1m", "1개월", months_back(1)),
+                            ("6m", "6개월", months_back(6)), ("ytd", "연초 대비", date(ld.year - 1, 12, 31)),
+                            ("1y", "1년", months_back(12))):
+        b = base(tgt)
+        if b and b["d"] < last["d"]:
+            out.append({"k": key, "label": label, "base_date": b["d"], "base": round(b["c"], 4),
+                        "pct": round((last["c"] / b["c"] - 1) * 100, 2)})
+    return out
+
+
 def analyze(rows):
     closes = [r["c"] for r in rows]
     last, prev = rows[-1], rows[-2]
@@ -180,16 +218,44 @@ def analyze(rows):
         "m10_closed": m10(done),
         "m10_provisional": m10(me),
         "ftd": find_ftd(rows),
+        "returns": period_returns(rows),
         "history_from": rows[0]["d"],
         "spark": [[r["d"], round(r["c"], 4)] for r in rows[-260:]],
     }
 
 
-def main():
+def load_list():
+    """규칙용 목록(watchlist.json) + 내 종목(stocks/*.json). 같은 티커는 내 종목 표시를 덧붙인다."""
     wl = json.load(open(os.path.join(ROOT, "watchlist.json"), encoding="utf-8"))
-    out = {"generated_at": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
-           "symbols": {}, "errors": []}
-    for item in wl["symbols"]:
+    items = {it["symbol"]: dict(it) for it in wl["symbols"]}
+    sdir = os.path.join(ROOT, "stocks")
+    mine = []
+    if os.path.isdir(sdir):
+        for fn in sorted(os.listdir(sdir)):
+            if not fn.endswith(".json"):
+                continue
+            try:
+                it = json.load(open(os.path.join(sdir, fn), encoding="utf-8"))
+                sym = str(it["symbol"]).strip().upper()
+                if not sym or len(sym) > 20:
+                    raise ValueError("티커 형식")
+            except Exception as e:
+                print(f"ERR stocks/{fn} {e}", file=sys.stderr)
+                continue
+            base = items.get(sym, {})
+            base.update({"symbol": sym, "label": it.get("label") or base.get("label"), "kind": it.get("kind") or base.get("kind") or "stock",
+                         "market": it.get("market") or ("KR" if sym.endswith((".KS", ".KQ")) else "US"), "mine": True})
+            items[sym] = base
+            mine.append({"symbol": sym, "file": fn, "label": base.get("label"), "market": base["market"], "kind": base["kind"]})
+    return list(items.values()), mine
+
+
+def main():
+    items, mine = load_list()
+    kst = datetime.now(timezone(timedelta(hours=9)))
+    out = {"generated_at": kst.strftime("%Y-%m-%d %H:%M KST"), "symbols": {}, "mine": mine, "errors": []}
+    fnd = {"generated_at": out["generated_at"], "stocks": {}, "errors": []}
+    for item in items:
         sym = item["symbol"]
         try:
             if item.get("source") == "upbit":
@@ -200,18 +266,45 @@ def main():
                 raise RuntimeError("데이터가 30일 미만")
             a = analyze(rows)
             a.update({"symbol": sym, "label": item.get("label") or meta["name"], "kind": item.get("kind"),
-                      "currency": meta["currency"], "source": meta["source"]})
+                      "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
+                      "market": item.get("market"), "splits": meta.get("splits", [])})
             out["symbols"][sym] = a
             print(f"ok {sym} {a['asof']} {a['last']}", file=sys.stderr)
         except Exception as e:
             out["errors"].append({"symbol": sym, "error": str(e)[:300]})
             print(f"ERR {sym} {e}", file=sys.stderr)
+            continue
+        if item.get("mine") and item.get("kind") == "stock":
+            fnd["stocks"][sym] = fund_one(item, rows, meta)
         time.sleep(0.3)
     path = os.path.join(ROOT, "data", "market.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(ROOT, "data", "fund.json"), "w", encoding="utf-8") as f:
+        json.dump(fnd, f, ensure_ascii=False, separators=(",", ":"))
     if not out["symbols"]:
         sys.exit(1)
+
+
+def fund_one(item, rows, meta):
+    """한 종목의 재무 + 추정치. 실패한 부분은 errors에 남기고 나머지는 채운다."""
+    sym = item["symbol"]
+    res = {"symbol": sym, "errors": []}
+    try:
+        if item.get("market") == "KR" or sym.endswith((".KS", ".KQ")):
+            res["fin"] = fund.fetch_dart(sym.split(".")[0], rows, meta.get("splits", []))
+        else:
+            res["fin"] = fund.fetch_sec(sym, rows, meta.get("splits", []))
+        print(f"fund ok {sym} {res['fin'].get('ttm', {}).get('eps')}", file=sys.stderr)
+    except Exception as e:
+        res["errors"].append({"part": "재무", "error": str(e)[:300]})
+        print(f"fund ERR {sym} {e}", file=sys.stderr)
+    try:
+        res["est"] = fund.yahoo_estimates(sym)
+    except Exception as e:
+        res["errors"].append({"part": "추정치", "error": str(e)[:300]})
+        print(f"est ERR {sym} {e}", file=sys.stderr)
+    return res
 
 
 if __name__ == "__main__":

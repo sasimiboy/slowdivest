@@ -1,5 +1,5 @@
-/* 우리 규칙 = rose, 버핏 관점 = dusk. 두 색은 끝까지 섞지 않는다. */
-:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--panel2:#2d1d36;--ink:#f6f1f7;--mute:#b9a9c2;--line:#3a2843;--rose:#ff8fa3;--dusk:#a893c4;--ok:#7fd6a5;--bad:#ff6b6b;--warn:#ffd166}
+/* 관점별 색: 우리 규칙 = rose, 버핏 = dusk, GPT 방식 = teal. 색을 섞지 않는다. */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--panel2:#2d1d36;--ink:#f6f1f7;--mute:#b9a9c2;--line:#3a2843;--rose:#ff8fa3;--dusk:#a893c4;--teal:#6fd0c8;--ok:#7fd6a5;--bad:#ff6b6b;--warn:#ffd166}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -44,11 +44,12 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel2)}
 .score{border-radius:12px;padding:14px 16px;border:1px solid var(--line)}
 .score.us{border-top:3px solid var(--rose)}
 .score.bz{border-top:3px solid var(--dusk)}
-.score.mix{border-top:3px solid var(--warn)}
+.score.gp{border-top:3px solid var(--teal)}
 .score b{display:block;font:300 34px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
 .score span{color:var(--mute);font-size:14px}
 .col h3{font:600 15px Inter,"Noto Sans KR",sans-serif;margin:16px 0 4px}
 .col.us h3{color:var(--rose)}.col.bz h3{color:var(--dusk)}
+.col.us{border-left:3px solid var(--rose);padding-left:12px}.col.bz{border-left:3px solid var(--dusk);padding-left:12px}
 .mixbar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:10px 0}
 .mixbar i{display:block;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
@@ -78,12 +79,43 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 #buyForm{grid-template-columns:minmax(0,1fr)}
 dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(720px,94vw);max-height:90vh}
 dialog::backdrop{background:rgba(0,0,0,.6)}
-.rt{display:grid;grid-template-columns:9em minmax(0,1fr) minmax(0,1fr);gap:0 20px;font-size:14px}
+.rt{display:grid;grid-template-columns:8em repeat(3,minmax(0,1fr));gap:0 20px;font-size:14px}
 .rt>div{padding:10px 0;border-top:1px solid var(--line)}
 .rt .h{color:var(--mute);border-top:0}
-.rt .h.us{color:var(--rose)}.rt .h.bz{color:var(--dusk)}
+.rt .h.us{color:var(--rose)}.rt .h.bz{color:var(--dusk)}.rt .h.gp{color:var(--teal)}
 .rt .k{font-weight:600}
-.rt .df{grid-column:2/-1;color:var(--warn);font-size:13px;border-top:0;padding-top:0}
 .tr{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.tr fieldset{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:10px;margin:0}
+.tr legend{color:var(--mute);font-size:14px;padding:0 4px}
+.form .wide{grid-column:1/-1}
+.tag.un{background:var(--panel2);color:var(--warn)}
+h1 small{font:400 15px Inter,"Noto Sans KR",sans-serif;color:var(--mute);margin-left:10px;letter-spacing:0}
+.lens-us h1{border-left:4px solid var(--rose);padding-left:12px}
+.lens-bz h1{border-left:4px solid var(--dusk);padding-left:12px}
+.lens-gp h1{border-left:4px solid var(--teal);padding-left:12px}
+.lens-gp h2{color:var(--teal)}
+nav a.l-us[aria-current=page]{box-shadow:inset 0 -2px 0 var(--rose)}
+nav a.l-bz[aria-current=page]{box-shadow:inset 0 -2px 0 var(--dusk)}
+nav a.l-gp[aria-current=page]{box-shadow:inset 0 -2px 0 var(--teal)}
+.mt3{margin:20px 0 6px;font:600 15px Inter,"Noto Sans KR",sans-serif}
+table.tbl{border-collapse:collapse;width:100%;font-size:14px}
+.tbl th,.tbl td{padding:8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{color:var(--mute);font-weight:400;white-space:nowrap}
+.tbl td.n,.tbl th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl tr.empty td{color:var(--mute);text-align:center;padding:24px}
+.tbl button{padding:6px 10px;font-size:13px;min-height:34px}
+.r.info .k{color:var(--mute);font-size:13px;min-width:5.5em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.chip{font-size:13px;background:var(--panel2);border-radius:8px;padding:4px 8px;white-space:nowrap}
+.chip i{font-style:normal;color:var(--mute);margin-left:6px;font-size:12px}
+.steps{margin:10px 0 0;padding-left:20px;font-size:14px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+a.btn.primary{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+a.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+a.btn.sm{padding:5px 9px;font-size:13px;min-height:32px;white-space:nowrap}
+.pickrow{grid-template-columns:minmax(0,320px) minmax(0,1fr);align-items:end}
+details.crit{margin-top:10px;font-size:14px}
+details.crit summary{cursor:pointer;color:var(--mute)}
+code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:5px}
 .foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
-@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt .df{grid-column:auto}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}}
+@media(max-width:760px){.pickrow{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}.rt>div.gp::before{content:"GPT 방식 · ";color:var(--teal)}}

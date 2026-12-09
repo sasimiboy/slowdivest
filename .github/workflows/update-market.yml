@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: "10 22 * * *"   # 07:10 KST, 미국장 마감 뒤
     - cron: "10 7 * * 1-5"  # 16:10 KST, 국내장 마감 뒤
+  push:
+    branches: [main]
+    paths:
+      - "stocks/**"          # 사이트에서 종목을 추가·삭제하면 바로 수집
+      - "watchlist.json"
+      - "scripts/**"
   workflow_dispatch:
 
 permissions:
@@ -16,21 +22,31 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 시세 수집
-        run: python3 scripts/fetch_market.py
+      - name: 시세·재무 수집
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: |
+          echo "DART 키 등록: $([ -n "$DART_API_KEY" ] && echo 예 || echo 아니오)"
+          echo "SEC 연락처 등록: $([ -n "$SEC_USER_AGENT" ] && echo 예 || echo 아니오)"
+          python3 scripts/fetch_market.py
       - name: 변경 시 커밋
         run: |
-          if git diff --quiet -- data/market.json; then
+          if git diff --quiet -- data/; then
             echo "변경 없음"; exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/market.json
+          git add data/market.json data/fund.json
           git commit -m "시세 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"
-          git push
+          for i in 1 2 3; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          exit 1

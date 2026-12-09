@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>slowdivest · 규칙 점검판</title>
-<meta name="description" content="규칙 기반 투자 점검판. 우리 규칙(P1–P9)과 버핏 관점을 따로 체크합니다. 보유 내역은 브라우저에만 저장됩니다.">
+<title>slowdivest · 관점별 점검판</title>
+<meta name="description" content="관점별 투자 점검판. 우리 규칙, 버핏, GPT 방식을 서로 섞지 않고 따로 판정합니다. 보유 내역은 브라우저에만 저장됩니다.">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@300;400;600&display=swap" rel="stylesheet">
@@ -13,45 +13,64 @@
 <body>
 <header class="top">
   <div class="wrap bar">
-    <div class="brand">slowdivest<span>규칙 점검판</span></div>
+    <div class="brand">slowdivest<span>관점별 점검판</span></div>
     <nav id="tabs">
-      <a href="#signals">오늘의 신호</a>
-      <a href="#portfolio">내 포트폴리오</a>
-      <a href="#check">매수 전 점검</a>
-      <a href="#rules">원칙</a>
+      <a href="#market">시세</a>
+      <a href="#mine">내 종목</a>
+      <a href="#ours" class="l-us">우리 규칙</a>
+      <a href="#buffett" class="l-bz">버핏</a>
+      <a href="#gpt" class="l-gp">GPT 방식</a>
+      <a href="#compare">비교</a>
     </nav>
   </div>
 </header>
 
 <main>
-<section id="signals" class="band view">
+<!-- 시세: 판정 없음 -->
+<section id="market" class="band view">
   <div class="wrap">
-    <h1 id="sigHead">오늘의 신호</h1>
-    <p class="sub" id="sigMeta">시세를 불러오는 중…</p>
-    <div class="cards" id="sigCards"></div>
-    <p class="note">점수와 신호는 규칙을 지키는지 보여줄 뿐 수익을 예측하지 않습니다. 매수 사이드카 발동 여부는 자동으로 확인하지 못합니다. 국내 지수는 장중에 갱신되면 그날 값이 잠정치입니다.</p>
+    <h1>시세</h1>
+    <p class="sub" id="mkMeta">시세를 불러오는 중…</p>
+    <p class="sub">이 탭은 숫자만 보여주고 판정하지 않습니다. 판정은 관점별 탭에서 따로 합니다.</p>
+    <h2 class="mt">지수·코인·환율</h2>
+    <div class="cards" id="mkIdx"></div>
+    <h2 class="mt">내 종목</h2>
+    <div class="cards" id="mkMine"></div>
   </div>
 </section>
 
-<section id="portfolio" class="band view" hidden>
+<!-- 내 종목: 목록 관리 + 보유 내역 (판정 없음) -->
+<section id="mine" class="band view" hidden>
   <div class="wrap">
-    <h1>내 포트폴리오</h1>
-    <p class="sub">보유 내역은 이 브라우저에만 저장되고 서버로 보내지 않습니다. 다른 기기로 옮길 때는 파일로 내보내고 불러오세요.</p>
-    <div class="scorebar" id="pfScore"></div>
-    <div class="grid2">
-      <div>
-        <h2>포트폴리오 규칙 점검</h2>
-        <div id="pfChecks"></div>
+    <h1>내 종목</h1>
+    <p class="sub">종목 목록은 공개 저장소의 <code>stocks</code> 폴더에 티커만 저장됩니다(금액·수량 없음). 보유 금액은 이 브라우저에만 저장됩니다.</p>
+
+    <h2 class="mt">종목 목록</h2>
+    <div class="scroll"><table class="tbl" id="stockTable"></table></div>
+
+    <h2 class="mt">종목 추가</h2>
+    <form id="addStock" class="form panel" onsubmit="return false">
+      <label>티커<input id="s_tic" maxlength="12" placeholder="미국: META · 한국: 005930" autocomplete="off" autocapitalize="characters"></label>
+      <label>시장<select id="s_mkt"><option value="US">미국</option><option value="KS">코스피</option><option value="KQ">코스닥</option></select></label>
+      <label>이름<input id="s_name" maxlength="40" placeholder="예: 메타, 삼성전자"></label>
+      <label>종류<select id="s_kind"><option value="stock">개별주 (재무 수집)</option><option value="etf">ETF (시세만)</option></select></label>
+      <div class="wide">
+        <p class="sub" id="s_preview"></p>
+        <a class="btn primary" id="s_go" href="#" target="_blank" rel="noopener" aria-disabled="true">GitHub에서 추가하기</a>
       </div>
-      <div>
-        <h2>비중</h2>
-        <div id="pfMix"></div>
-      </div>
-    </div>
-    <h2 class="mt">보유 종목</h2>
-    <div class="scroll"><table class="hold" id="holdTable"></table></div>
+    </form>
+    <ol class="steps sub">
+      <li>버튼을 누르면 GitHub 새 파일 화면이 열립니다. 내용은 미리 채워져 있습니다.</li>
+      <li>아래쪽 <b>Commit changes</b>를 누릅니다.</li>
+      <li>자동 수집이 돌아갑니다. 2~5분 뒤 이 화면을 새로고침하면 시세와 재무가 붙습니다.</li>
+    </ol>
+
+    <h2 class="mt">보유 내역</h2>
+    <p class="sub">관점별 탭이 이 내역으로 각자 점검합니다. 이 화면에서는 점수를 매기지 않습니다.</p>
+    <div id="pfMix"></div>
+    <div class="scroll"><table class="tbl hold" id="holdTable"></table></div>
     <div class="actions">
-      <button id="addHold" class="primary">종목 추가</button>
+      <button id="addHold" class="primary">보유 추가</button>
       <button id="exportBtn">파일로 내보내기</button>
       <label class="btn">파일 불러오기<input type="file" id="importFile" accept="application/json" hidden></label>
       <button id="clearBtn" class="danger">전체 삭제</button>
@@ -60,25 +79,23 @@
 
     <dialog id="holdDlg">
       <form method="dialog" id="holdForm">
-        <h2 id="dlgTitle">종목</h2>
+        <h2 id="dlgTitle">보유</h2>
         <div class="form">
           <label>이름<input id="f_name" required maxlength="60"></label>
-          <label>유형
-            <select id="f_type"></select>
-          </label>
+          <label>유형<select id="f_type"></select></label>
           <label>평가금액(원)<input id="f_value" type="number" min="0" step="1" inputmode="numeric" required></label>
-          <label>티커 (선택, 시세 연결용)<input id="f_symbol" maxlength="20" placeholder="예: 069500.KS"></label>
+          <label>티커 (선택)<input id="f_symbol" maxlength="20" placeholder="예: 069500.KS, META"></label>
           <label>테마 (개별·테마·레버리지)<input id="f_theme" maxlength="30" placeholder="예: 반도체, 금"></label>
           <label>계좌<select id="f_account"><option>일반</option><option>ISA</option><option>연금저축</option><option>IRP</option><option>해외직투</option><option>코인</option></select></label>
           <label>운용보수 TER %(선택)<input id="f_ter" type="number" min="0" step="0.01"></label>
-          <label class="wide">산 이유 (P5)<textarea id="f_reason" rows="2" maxlength="300"></textarea></label>
-          <label class="wide">정리 조건, 숫자로 (P4)<textarea id="f_exit" rows="2" maxlength="300" placeholder="예: 평가액 −30% 또는 2027-03-31에 전량 매도"></textarea></label>
+          <label class="wide">산 이유<textarea id="f_reason" rows="2" maxlength="300"></textarea></label>
+          <label class="wide">정리 조건, 숫자로<textarea id="f_exit" rows="2" maxlength="300" placeholder="예: 평가액 −30% 또는 2027-03-31에 전량 매도"></textarea></label>
           <label class="chk"><input type="checkbox" id="f_cyclical">사이클 자산 (금·원자재·경기민감주)</label>
           <label class="chk"><input type="checkbox" id="f_hold10">10년 보유할 생각이 있다</label>
-          <label class="chk"><input type="checkbox" id="f_understand">이 사업을 설명할 수 있다 (능력 범위)</label>
+          <label class="chk"><input type="checkbox" id="f_understand">이 사업을 설명할 수 있다</label>
         </div>
         <div class="actions">
-          <button value="save" class="primary" id="dlgSave">저장</button>
+          <button value="save" class="primary">저장</button>
           <button value="cancel" formnovalidate>취소</button>
           <button value="delete" class="danger" id="dlgDel" formnovalidate>삭제</button>
         </div>
@@ -87,58 +104,74 @@
   </div>
 </section>
 
-<section id="check" class="band view" hidden>
+<!-- 우리 규칙 -->
+<section id="ours" class="band view lens-us" hidden>
   <div class="wrap">
-    <h1>매수 전 점검</h1>
-    <p class="sub">사기 전에 넣어 보세요. 우리 규칙과 버핏 관점을 따로 채점하고, 둘이 엇갈리는 항목을 표시합니다.</p>
+    <h1>우리 규칙 <small>투자 원칙 P1–P9</small></h1>
+    <p class="sub" id="usMeta"></p>
+    <h2 class="mt">지수 신호</h2>
+    <div class="cards" id="usCards"></div>
+    <h2 class="mt">포트폴리오 점검</h2>
+    <div class="scorebar" id="usPfScore"></div>
+    <div id="usPf"></div>
+    <h2 class="mt">매수 전 점검</h2>
     <div class="grid2">
-      <form id="buyForm" class="form panel" onsubmit="return false">
-        <label>상품
-          <select id="b_pick"></select>
-        </label>
-        <label>유형<select id="b_type"></select></label>
-        <label>매수 금액(원)<input id="b_amt" type="number" min="0" step="1" inputmode="numeric" value="500000"></label>
-        <label>매수 이유
-          <select id="b_why">
-            <option value="monthly">월급 적립 (P2)</option>
-            <option value="tranche">하락장 추가 매수 (P3)</option>
-            <option value="btc">비트코인 단계 매수 (원칙 5)</option>
-            <option value="other">규칙에 없는 이유</option>
-          </select>
-        </label>
-        <label>테마 (개별·테마·레버리지)<input id="b_theme" maxlength="30"></label>
-        <label class="chk"><input type="checkbox" id="b_sidecar">오늘 해당 시장에 매수 사이드카가 발동했다</label>
-        <label class="chk"><input type="checkbox" id="b_event" checked>앞둔 큰 이벤트(실적·FOMC)가 없거나, 결과별 행동을 정해 두었다</label>
-        <label class="chk"><input type="checkbox" id="b_cyclical">사이클 자산이다</label>
-        <label class="chk"><input type="checkbox" id="b_reason">산 이유를 기록했다</label>
-        <label class="chk"><input type="checkbox" id="b_hold10" checked>10년 보유할 생각이 있다</label>
-        <label class="chk"><input type="checkbox" id="b_forecast">근거가 금리·환율·지수 전망 같은 예측이다</label>
-        <label class="chk"><input type="checkbox" id="b_sellwin">잘 되는 종목을 팔아 마련한 돈이다</label>
-      </form>
-      <div>
-        <div class="scorebar" id="buyScore"></div>
-        <div id="buyResult"></div>
-      </div>
+      <form class="form panel buyform" data-lens="us" onsubmit="return false"></form>
+      <div><div class="scorebar" id="usBuyScore"></div><div id="usBuy"></div></div>
     </div>
+    <h2 class="mt">하락장 1차 매수 기록</h2>
+    <p class="sub">P3 1차를 집행했다면 가격을 적어 두세요. 2·3차 가격을 계산합니다. 이 브라우저에만 저장됩니다.</p>
+    <div class="form panel tr" id="trForm"></div>
+    <h2 class="mt">규칙 원문 요약</h2>
+    <div id="usRules"></div>
   </div>
 </section>
 
-<section id="rules" class="band view" hidden>
+<!-- 버핏 -->
+<section id="buffett" class="band view lens-bz" hidden>
   <div class="wrap">
-    <h1>원칙: 우리 판단과 버핏 판단</h1>
-    <p class="sub">두 판단을 합치지 않고 나란히 둡니다. 우리 규칙의 변경은 12/31 검토에서만 합니다.</p>
+    <h1>버핏 <small>주주서한 1977–2025</small></h1>
+    <p class="sub">서한 원문의 원칙으로만 판정합니다. 우리 규칙의 결과는 읽지 않습니다.</p>
+    <h2 class="mt">포트폴리오 점검</h2>
+    <div class="scorebar" id="bzPfScore"></div>
+    <div id="bzPf"></div>
+    <h2 class="mt">매수 전 점검</h2>
+    <div class="grid2">
+      <form class="form panel buyform" data-lens="bz" onsubmit="return false"></form>
+      <div><div class="scorebar" id="bzBuyScore"></div><div id="bzBuy"></div></div>
+    </div>
+    <h2 class="mt">원칙 요약</h2>
+    <div id="bzRules"></div>
+  </div>
+</section>
+
+<!-- GPT 방식 -->
+<section id="gpt" class="band view lens-gp" hidden>
+  <div class="wrap">
+    <h1>GPT 방식 <small>16단계 분석 틀, 우리 식으로 고정</small></h1>
+    <p class="sub">기업 품질 · 가격 · 시점 · 위험을 따로 판정하고 합치지 않습니다. 같은 데이터면 같은 결과가 나오도록 계산식과 기준을 모두 고정했습니다. 적정가 한 점은 내지 않습니다.</p>
+    <div class="form panel pickrow">
+      <label>종목<select id="gpPick"></select></label>
+      <p class="sub" id="gpMeta"></p>
+    </div>
+    <div id="gpBody"></div>
+  </div>
+</section>
+
+<!-- 비교: 판정 없음 -->
+<section id="compare" class="band view" hidden>
+  <div class="wrap">
+    <h1>비교</h1>
+    <p class="sub">관점별 원칙을 나란히 놓기만 합니다. 이 화면의 내용은 어떤 판정에도 쓰이지 않습니다.</p>
     <div id="ruleTable"></div>
-    <h2 class="mt">1차 매수 기록</h2>
-    <p class="sub">P3 하락장 1차를 집행했다면 가격을 적어 두세요. 2·3차 가격을 계산합니다. 이 브라우저에만 저장됩니다.</p>
-    <div class="form panel tr" id="trForm"></div>
   </div>
 </section>
 </main>
 
 <footer class="band foot">
   <div class="wrap">
-    <p>시세: Yahoo Finance(주식·지수·ETF·환율), Upbit(비트코인 원화). 하루 2번 자동 갱신(07:10, 16:10 KST). 버핏 인용: 버크셔 해서웨이 주주서한 원문(괄호 안 연도).</p>
-    <p>이 사이트는 개인 규칙 점검 도구이며 투자 권유가 아닙니다.</p>
+    <p>시세: Yahoo Finance(주식·지수·ETF·환율), Upbit(비트코인 원화). 재무: SEC EDGAR(미국 공시), DART(한국 공시). 예상 EPS: Yahoo Finance 애널리스트 평균. 하루 2번 자동 갱신(07:10, 16:10 KST). 버핏 인용: 버크셔 해서웨이 주주서한 원문(괄호 안 연도).</p>
+    <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
 <script src="app.js"></script>
