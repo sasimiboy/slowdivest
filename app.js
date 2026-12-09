@@ -319,7 +319,7 @@ $('#clearBtn').addEventListener('click', () => {
 // =====================================================================
 const BF = {
   pick: {l: '상품'}, type: {l: '유형'}, amt: {l: '매수 금액(원)'},
-  why: {l: '매수 이유', opts: [['monthly', '월급 적립 (P2)'], ['tranche', '하락장 추가 매수 (P3)'], ['btc', '비트코인 단계 매수 (원칙 5)'], ['other', '규칙에 없는 이유']]},
+  why: {l: '매수 이유', opts: [['monthly', '월급 적립'], ['tranche', '하락장 추가 매수'], ['btc', '비트코인 단계 매수'], ['other', '규칙에 없는 이유']]},
   theme: {l: '테마 (개별·테마·레버리지)'},
   sidecar: {c: '오늘 해당 시장에 매수 사이드카가 발동했다'},
   event: {c: '앞둔 큰 이벤트(실적·FOMC)가 없거나, 결과별 행동을 정해 두었다'},
@@ -383,17 +383,17 @@ function renderBuy() { renderOursBuy(); renderBuffettBuy(); }
 function idxSignal(key) {
   const R = IDX[key], a = mk(R.sym), out = [];
   if (!a) return {a: null, out: [{s: 'warn', t: '시세 없음', d: ''}]};
-  out.push({s: a.chg_pct > 3 ? 'bad' : 'ok', t: `P1 급등일: 오늘 ${pct(a.chg_pct, 2)}`, d: a.chg_pct > 3 ? '+3% 초과, 오늘은 새로 사지 않음' : '+3% 이하. 사이드카는 직접 확인'});
+  out.push({s: a.chg_pct > 3 ? 'bad' : 'ok', t: `급등일: 오늘 ${pct(a.chg_pct, 2)}`, d: a.chg_pct > 3 ? '+3% 초과, 오늘은 새로 사지 않음' : '+3% 이하. 사이드카는 직접 확인'});
   if (R.p2 === 'm10') {
     const c = a.m10_closed, p = a.m10_provisional;
     const edge = c && Math.abs(c.gap_pct) < 0.1;
-    if (c) out.push({s: edge ? 'warn' : (c.above ? 'ok' : 'bad'), t: `P2 적립: ${c.month} 월말 종가 ${num(c.close)}, 10개월선 ${num(c.sma10)}보다 ${c.above ? '위' : '아래'} (${pct(c.gap_pct, 3)})`,
+    if (c) out.push({s: edge ? 'warn' : (c.above ? 'ok' : 'bad'), t: `월 적립: ${c.month} 월말 종가 ${num(c.close)}, 10개월선 ${num(c.sma10)}보다 ${c.above ? '위' : '아래'} (${pct(c.gap_pct, 3)})`,
       d: (edge ? '경계값(차이 0.1% 미만). 규칙 문구대로면 ' + (c.above ? '매수' : '현금 보유') + '이지만 지수와 ETF 계산이 갈릴 수 있음. ' : '') + (c.above ? '그달 적립금과 모아둔 현금을 함께 매수' : '현금으로 모아두고, 10개월선 위로 올라온 달에 한 번에 매수') + (p && p.month !== c.month ? ` · 이번 달(${p.month}) 잠정 ${p.above ? '위' : '아래'} ${pct(p.gap_pct, 2)}` : '')});
   } else {
-    out.push({s: a.dd_pct <= -30 ? 'ok' : 'bad', t: `P2 적립: 고점 대비 ${pct(a.dd_pct)} (기준 −30%)`, d: a.dd_pct <= -30 ? '적립금과 모아둔 현금으로 매수 가능' : '−30%가 될 때까지 현금으로 모아둠'});
+    out.push({s: a.dd_pct <= -30 ? 'ok' : 'bad', t: `월 적립: 고점 대비 ${pct(a.dd_pct)} (기준 −30%)`, d: a.dd_pct <= -30 ? '적립금과 모아둔 현금으로 매수 가능' : '−30%가 될 때까지 현금으로 모아둠'});
   }
   const hit1 = a.dd_pct <= R.t1;
-  out.push({s: hit1 ? 'ok' : 'na', t: `P3 1차: 고점 ${num(a.ath)} (${a.ath_date}) 대비 ${pct(a.dd_pct)}, 기준 ${R.t1}%`, d: (hit1 ? '1차 조건 도달' : `1차 가격 ${num(a.ath * (1 + R.t1 / 100), 0)}까지 ${pct((a.ath * (1 + R.t1 / 100) / a.last - 1) * 100)}`) + (R.t1note ? ' · ' + R.t1note : '')});
+  out.push({s: hit1 ? 'ok' : 'na', t: `하락장 1차: 고점 ${num(a.ath)} (${a.ath_date}) 대비 ${pct(a.dd_pct)}, 기준 ${R.t1}%`, d: (hit1 ? '1차 조건 도달' : `1차 가격 ${num(a.ath * (1 + R.t1 / 100), 0)}까지 ${pct((a.ath * (1 + R.t1 / 100) / a.last - 1) * 100)}`) + (R.t1note ? ' · ' + R.t1note : '')});
   const T = tr[key];
   if (T && T.price) {
     const p2 = T.price * (1 + R.t2 / 100), p3 = T.price * (1 + R.t3 / 100);
@@ -417,26 +417,26 @@ function usPortfolio(H) {
   const us = [];
   if (!total) return {us, total};
   const lev = share(h => h.type === 'lev');
-  us.push({s: lev <= 5 ? 'ok' : 'bad', t: `P4 레버리지 합계 ${lev.toFixed(1)}% (기준 5% 이하)`});
+  us.push({s: lev <= 5 ? 'ok' : 'bad', t: `레버리지 합계 ${lev.toFixed(1)}% (기준 5% 이하)`});
   const noExit = H.filter(h => h.type === 'lev' && !(h.exit || '').trim());
-  us.push({s: H.some(h => h.type === 'lev') ? (noExit.length ? 'bad' : 'ok') : 'na', t: 'P4 레버리지 정리 조건을 숫자로 기록', d: noExit.length ? '미기록: ' + noExit.map(h => h.name).join(', ') : ''});
+  us.push({s: H.some(h => h.type === 'lev') ? (noExit.length ? 'bad' : 'ok') : 'na', t: '레버리지 정리 조건을 숫자로 기록', d: noExit.length ? '미기록: ' + noExit.map(h => h.name).join(', ') : ''});
   const themes = {};
   H.filter(h => TYPES[h.type] && TYPES[h.type].sat).forEach(h => { const k = (h.theme || '').trim() || '(테마 미지정: ' + h.name + ')'; themes[k] = (themes[k] || 0) + (+h.value || 0); });
   const over = Object.entries(themes).filter(([, v]) => v / total * 100 > 10);
-  us.push({s: Object.keys(themes).length ? (over.length ? 'bad' : 'ok') : 'na', t: 'P5 테마당 10% 이하', d: Object.entries(themes).map(([k, v]) => `${k} ${(v / total * 100).toFixed(1)}%`).join(' · ')});
+  us.push({s: Object.keys(themes).length ? (over.length ? 'bad' : 'ok') : 'na', t: '테마당 10% 이하', d: Object.entries(themes).map(([k, v]) => `${k} ${(v / total * 100).toFixed(1)}%`).join(' · ')});
   const noReason = H.filter(h => (h.type === 'stock' || h.type === 'theme') && !(h.reason || '').trim());
-  us.push({s: H.some(h => h.type === 'stock' || h.type === 'theme') ? (noReason.length ? 'bad' : 'ok') : 'na', t: 'P5 개별·테마는 산 이유를 기록', d: noReason.length ? '미기록: ' + noReason.map(h => h.name).join(', ') : ''});
+  us.push({s: H.some(h => h.type === 'stock' || h.type === 'theme') ? (noReason.length ? 'bad' : 'ok') : 'na', t: '개별·테마는 산 이유를 기록', d: noReason.length ? '미기록: ' + noReason.map(h => h.name).join(', ') : ''});
   const cycLev = H.filter(h => h.type === 'lev' && h.cyclical);
-  us.push({s: H.some(h => h.type === 'lev') ? (cycLev.length ? 'bad' : 'ok') : 'na', t: 'P7 사이클 자산에 레버리지 없음', d: cycLev.map(h => h.name).join(', ')});
+  us.push({s: H.some(h => h.type === 'lev') ? (cycLev.length ? 'bad' : 'ok') : 'na', t: '사이클 자산에 레버리지 없음', d: cycLev.map(h => h.name).join(', ')});
   const eq = H.reduce((s, h) => s + (+h.value || 0) * (TYPES[h.type] ? TYPES[h.type].eq : 0), 0) / total * 100;
-  us.push({s: eq >= 85 && eq <= 90 ? 'ok' : 'warn', t: `P8 주식 비중 ${eq.toFixed(1)}% (기준 85–90%)`, d: '주식 = 지수형·개별·테마·레버리지 + 혼합50의 절반. 비트코인·금은 제외. 벗어나면 연 1회 되돌림'});
+  us.push({s: eq >= 85 && eq <= 90 ? 'ok' : 'warn', t: `주식 비중 ${eq.toFixed(1)}% (기준 85–90%)`, d: '주식 = 지수형·개별·테마·레버리지 + 혼합50의 절반. 비트코인·금은 제외. 벗어나면 연 1회 되돌림'});
   const btc = share(h => h.type === 'btc');
-  us.push({s: H.some(h => h.type === 'btc') ? (btc <= BTC.cap ? 'ok' : 'bad') : 'na', t: `원칙 5 비트코인 ${btc.toFixed(1)}% (상한 ${BTC.cap}%)`, d: btc > BTC.cap ? `초과분 약 ${won((btc - BTC.cap) / 100 * total)} 매도 대상` : ''});
+  us.push({s: H.some(h => h.type === 'btc') ? (btc <= BTC.cap ? 'ok' : 'bad') : 'na', t: `비트코인 비중 ${btc.toFixed(1)}% (상한 ${BTC.cap}%)`, d: btc > BTC.cap ? `초과분 약 ${won((btc - BTC.cap) / 100 * total)} 매도 대상` : ''});
   return {us, total, eq, lev, btc};
 }
 function usHold(h, H) {
   const P = usPortfolio(H), t = TYPES[h.type] || {}, us = [];
-  if (isIdx(h.type)) us.push({s: 'ok', t: 'P2 핵심 지수'});
+  if (isIdx(h.type)) us.push({s: 'ok', t: '핵심 지수'});
   if (t.lev) { us.push({s: (h.exit || '').trim() ? 'ok' : 'bad'}); us.push({s: P.lev <= 5 ? 'ok' : 'bad'}); us.push({s: h.cyclical ? 'bad' : 'ok'}); }
   if (h.type === 'stock' || h.type === 'theme') us.push({s: (h.reason || '').trim() ? 'ok' : 'bad'});
   if (t.sat) {
@@ -453,15 +453,15 @@ function holdScoreTable(fn) {
 }
 const US_RULES = [
   ['목표', '연 15%. 나스닥100 비중을 높이는 방향, 레버리지는 쓰지 않음'],
-  ['P1', '해당 지수가 당일 +3% 초과 상승하거나 매수 사이드카가 뜬 날은 사지 않음'],
-  ['P2', '월급은 핵심 지수에만. S&P 45%, 나스닥 25~30%는 월말 10개월선 위일 때. 코스피200 20~25%는 고점 대비 −30% 이하일 때. 아니면 현금으로 모았다가 한 번에'],
-  ['P3', '1차 코스피 −40%, S&P −20%. 하락 경로 2·3차 코스피 −20/−35%, S&P·나스닥 −10/−20%(1차 가격 대비). 반등 경로 2차 FTD, 3차 200일선 회복. 먼저 오는 쪽에서 한 번만'],
-  ['P4', '레버리지 합계 5% 이하, 정리 조건은 숫자로'],
-  ['P5', '산 이유를 적고 깨지면 판다. 테마당 10%. 비트코인 7% 이하 3단계(지금 / 고점 −70% / 200일선), 2027-12-01 재평가'],
-  ['P6', '실적·FOMC 전에 결과별 행동을 정함'],
-  ['P7', '사이클 자산에는 레버리지 금지'],
-  ['P8', '주식 85~90%, 연 1회 비중 되돌리기'],
-  ['P9', '규칙 밖 매매는 하지 않음. 규칙 변경은 12/31에만'],
+  ['급등일', '해당 지수가 당일 +3% 초과 상승하거나 매수 사이드카가 뜬 날은 사지 않음'],
+  ['월급 적립', '월급은 핵심 지수에만. S&P 45%, 나스닥 25~30%는 월말 10개월선 위일 때. 코스피200 20~25%는 고점 대비 −30% 이하일 때. 아니면 현금으로 모았다가 한 번에'],
+  ['하락장 매수', '1차 코스피 −40%, S&P −20%. 하락 경로 2·3차 코스피 −20/−35%, S&P·나스닥 −10/−20%(1차 가격 대비). 반등 경로 2차 FTD, 3차 200일선 회복. 먼저 오는 쪽에서 한 번만'],
+  ['레버리지', '레버리지 합계 5% 이하, 정리 조건은 숫자로'],
+  ['개별·테마·비트코인', '산 이유를 적고 깨지면 판다. 테마당 10%. 비트코인 7% 이하 3단계(지금 / 고점 −70% / 200일선), 2027-12-01 재평가'],
+  ['이벤트 대비', '실적·FOMC 전에 결과별 행동을 정함'],
+  ['사이클 자산', '사이클 자산에는 레버리지 금지'],
+  ['비중', '주식 85~90%, 연 1회 비중 되돌리기'],
+  ['규칙 밖 매매', '규칙 밖 매매는 하지 않음. 규칙 변경은 12/31에만'],
 ];
 function renderOurs() {
   $('#usMeta').textContent = M ? `시세 기준 ${M.generated_at}. 이 화면은 투자 원칙(노션) 문구대로만 판정합니다.` : '시세 없음';
@@ -470,16 +470,16 @@ function renderOurs() {
   if (b) {
     const p2 = b.ath * (1 + BTC.t2 / 100);
     const out = [
-      {s: 'na', t: `원칙 5 상한: 전체 자산의 ${BTC.cap}%`, d: '아래 포트폴리오 점검에서 비중 확인'},
+      {s: 'na', t: `비트코인 상한: 전체 자산의 ${BTC.cap}%`, d: '아래 포트폴리오 점검에서 비중 확인'},
       {s: b.dd_pct <= BTC.t2 ? 'ok' : 'na', t: `2차: 고점 대비 ${BTC.t2}% = ${won(p2)}`, d: `고점 ${won(b.ath)} (${b.ath_date}) 대비 현재 ${pct(b.dd_pct)}`},
       {s: b.above_ma200 ? 'ok' : 'na', t: `3차: 200일선 회복 ${b.above_ma200 ? '상태' : '전'}`, d: `200일선 ${won(b.ma200)}, 현재 ${pct(b.ma200_gap_pct)}`},
-      {s: 'na', t: '재평가일 2027-12-01', d: '원칙 5'},
+      {s: 'na', t: '재평가일 2027-12-01', d: '비트코인 원칙'},
     ];
     cards.push(card('비트코인 (원화)', b, out.map(o => row(o.s, o.t, o.d)).join(''), [{v: b.ath, c: 'var(--mute)'}, {v: p2, c: 'var(--rose)'}], 'KRW'));
   }
   $('#usCards').innerHTML = cards.join('');
   const P = usPortfolio(holds), tu = tally(P.us);
-  $('#usPfScore').innerHTML = holds.length ? scoreBox('us', '우리 규칙 통과', tallyTxt(tu), 'P4·P5·P7·P8·원칙 5') : '';
+  $('#usPfScore').innerHTML = holds.length ? scoreBox('us', '우리 규칙 통과', tallyTxt(tu), '레버리지·테마·산 이유·사이클·비중·비트코인') : '';
   $('#usPf').innerHTML = holds.length ? `<div class="col us">${P.us.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(usHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
   $('#usRules').innerHTML = `<div class="col us">${US_RULES.map(([k, v]) => info(k, v)).join('')}</div>`;
   renderTr();
@@ -489,40 +489,40 @@ function renderOursBuy() {
   const key = t.idx, R = key ? IDX[key] : null, a = R ? mk(R.sym) : (type === 'btc' ? mk(BTC.sym) : null);
   const us = [];
   if (R) {
-    if (!a) us.push({s: 'warn', t: 'P1 급등일', d: '시세 없음'});
-    else us.push({s: a.chg_pct > 3 ? 'bad' : 'ok', t: `P1 급등일: ${R.label} 오늘 ${pct(a.chg_pct, 2)}`, d: '+3% 초과면 오늘은 사지 않음'});
-  } else us.push({s: 'na', t: 'P1 급등일', d: '지수형이 아니어서 자동 판정 대상 아님'});
-  us.push({s: draft.sidecar ? 'bad' : 'ok', t: 'P1 매수 사이드카 없음', d: '직접 확인한 값'});
+    if (!a) us.push({s: 'warn', t: '급등일', d: '시세 없음'});
+    else us.push({s: a.chg_pct > 3 ? 'bad' : 'ok', t: `급등일: ${R.label} 오늘 ${pct(a.chg_pct, 2)}`, d: '+3% 초과면 오늘은 사지 않음'});
+  } else us.push({s: 'na', t: '급등일', d: '지수형이 아니어서 자동 판정 대상 아님'});
+  us.push({s: draft.sidecar ? 'bad' : 'ok', t: '매수 사이드카 없음', d: '직접 확인한 값'});
   if (why === 'monthly') {
-    us.push({s: isIdx(type) ? 'ok' : 'bad', t: 'P2 새 돈은 핵심 지수에만', d: isIdx(type) ? '' : '위성 종목(개별·테마·레버리지)에는 새 돈을 넣지 않음'});
+    us.push({s: isIdx(type) ? 'ok' : 'bad', t: '새 돈은 핵심 지수에만', d: isIdx(type) ? '' : '위성 종목(개별·테마·레버리지)에는 새 돈을 넣지 않음'});
     if (R && a) {
-      if (R.p2 === 'm10') { const c = a.m10_closed; const edge = c && Math.abs(c.gap_pct) < 0.1; us.push({s: c && c.above ? 'ok' : 'bad', t: `P2 10개월선: ${c ? c.month + ' 월말 ' + (c.above ? '위' : '아래') + ' ' + pct(c.gap_pct, 3) : '데이터 없음'}`, d: (edge ? '경계값(차이 0.1% 미만), 규칙 문구대로 판정. ' : '') + (c && !c.above ? '현금으로 모아두고, 10개월선 위로 올라온 달에 한 번에 매수' : '')}); }
-      else us.push({s: a.dd_pct <= -30 ? 'ok' : 'bad', t: `P2 코스피 고점 대비 ${pct(a.dd_pct)} (기준 −30%)`, d: a.dd_pct <= -30 ? '' : '−30%가 될 때까지 현금으로 모아둠'});
+      if (R.p2 === 'm10') { const c = a.m10_closed; const edge = c && Math.abs(c.gap_pct) < 0.1; us.push({s: c && c.above ? 'ok' : 'bad', t: `월 적립 10개월선: ${c ? c.month + ' 월말 ' + (c.above ? '위' : '아래') + ' ' + pct(c.gap_pct, 3) : '데이터 없음'}`, d: (edge ? '경계값(차이 0.1% 미만), 규칙 문구대로 판정. ' : '') + (c && !c.above ? '현금으로 모아두고, 10개월선 위로 올라온 달에 한 번에 매수' : '')}); }
+      else us.push({s: a.dd_pct <= -30 ? 'ok' : 'bad', t: `월 적립 · 코스피 고점 대비 ${pct(a.dd_pct)} (기준 −30%)`, d: a.dd_pct <= -30 ? '' : '−30%가 될 때까지 현금으로 모아둠'});
     }
   } else if (why === 'tranche') {
-    us.push({s: isIdx(type) ? 'ok' : 'bad', t: 'P3 추가 매수는 지수에만', d: isIdx(type) ? '' : '레버리지·개별 종목은 추가 매수하지 않음'});
+    us.push({s: isIdx(type) ? 'ok' : 'bad', t: '추가 매수는 지수에만', d: isIdx(type) ? '' : '레버리지·개별 종목은 추가 매수하지 않음'});
     if (R && a) {
       const T = tr[key];
-      if (!T || !T.price) us.push({s: a.dd_pct <= R.t1 ? 'ok' : 'bad', t: `P3 1차: 고점 대비 ${pct(a.dd_pct)} (기준 ${R.t1}%)`, d: R.t1note || ''});
+      if (!T || !T.price) us.push({s: a.dd_pct <= R.t1 ? 'ok' : 'bad', t: `하락장 1차: 고점 대비 ${pct(a.dd_pct)} (기준 ${R.t1}%)`, d: R.t1note || ''});
       else {
         const p2 = T.price * (1 + R.t2 / 100);
         const ftd = a.ftd && a.ftd.ftd_date && T.date && a.ftd.ftd_date >= T.date;
-        us.push({s: a.last <= p2 || ftd ? 'ok' : 'bad', t: `P3 2차: 하락 경로 ${num(p2, 0)} ${a.last <= p2 ? '도달' : '미도달'} · 반등 경로 FTD ${ftd ? '발생' : '미발생'}`, d: '먼저 오는 쪽에서 한 번만. 3차는 위 지수 신호 참고'});
+        us.push({s: a.last <= p2 || ftd ? 'ok' : 'bad', t: `하락장 2차: 하락 경로 ${num(p2, 0)} ${a.last <= p2 ? '도달' : '미도달'} · 반등 경로 FTD ${ftd ? '발생' : '미발생'}`, d: '먼저 오는 쪽에서 한 번만. 3차는 위 지수 신호 참고'});
       }
     }
   } else if (why === 'btc') {
-    us.push({s: type === 'btc' ? 'ok' : 'bad', t: '원칙 5 비트코인 단계 매수', d: type === 'btc' ? (a ? `2차 조건 고점 대비 ${BTC.t2}% (현재 ${pct(a.dd_pct)}) · 3차 200일선 회복 (${a.above_ma200 ? '회복' : '전'})` : '') : '비트코인이 아닌 상품'});
+    us.push({s: type === 'btc' ? 'ok' : 'bad', t: '비트코인 단계 매수', d: type === 'btc' ? (a ? `2차 조건 고점 대비 ${BTC.t2}% (현재 ${pct(a.dd_pct)}) · 3차 200일선 회복 (${a.above_ma200 ? '회복' : '전'})` : '') : '비트코인이 아닌 상품'});
   } else {
-    us.push({s: 'bad', t: 'P9 규칙 밖 매매', d: '규칙에 없는 이유로는 사지 않음'});
+    us.push({s: 'bad', t: '규칙 밖 매매', d: '규칙에 없는 이유로는 사지 않음'});
   }
-  us.push({s: draft.event ? 'ok' : 'bad', t: 'P6 이벤트 대비', d: draft.event ? '' : '결과별 행동을 먼저 정함'});
-  if (t.sat) us.push({s: draft.reason ? 'ok' : 'bad', t: 'P5 산 이유 기록'});
-  if (t.lev && draft.cyclical) us.push({s: 'bad', t: 'P7 사이클 자산에 레버리지'});
+  us.push({s: draft.event ? 'ok' : 'bad', t: '이벤트 대비', d: draft.event ? '' : '결과별 행동을 먼저 정함'});
+  if (t.sat) us.push({s: draft.reason ? 'ok' : 'bad', t: '산 이유 기록'});
+  if (t.lev && draft.cyclical) us.push({s: 'bad', t: '사이클 자산에 레버리지'});
   const after = holds.concat([{name: '이번 매수', type, value: amt, theme: (draft.theme || '').trim(), cyclical: draft.cyclical, reason: draft.reason ? 'y' : '', exit: ''}]);
   const P = usPortfolio(after);
   if (holds.length && P.total) {
     if (t.lev) us.push({s: P.lev <= 5 ? 'ok' : 'bad', t: `매수 후 레버리지 ${P.lev.toFixed(1)}% (5% 이하)`});
-    if (t.sat) { const th = P.us.find(x => x.t.startsWith('P5 테마')); if (th) us.push({s: th.s, t: '매수 후 ' + th.t, d: th.d}); }
+    if (t.sat) { const th = P.us.find(x => x.t.startsWith('테마당')); if (th) us.push({s: th.s, t: '매수 후 ' + th.t, d: th.d}); }
     if (type === 'btc') us.push({s: P.btc <= BTC.cap ? 'ok' : 'bad', t: `매수 후 비트코인 ${P.btc.toFixed(1)}% (7% 이하)`});
     us.push({s: P.eq >= 85 && P.eq <= 90 ? 'ok' : 'warn', t: `매수 후 주식 비중 ${P.eq.toFixed(1)}% (85–90%)`});
   } else us.push({s: 'na', t: '매수 후 비중 점검', d: '내 자산에 보유 내역을 넣으면 계산'});
@@ -1490,11 +1490,11 @@ function renderBuffettStock() {
 // =====================================================================
 const RULES = [
   ['목표 수익률', '연 15%. 나스닥100 비중을 높이는 방향, 레버리지는 쓰지 않음', '15%는 "가능한 결과의 최상단"(1998). 기대수익 ≈ GDP 성장 + 인플레이션 + 배당(1999)', '기준 없음 (종목 단위 분석)'],
-  ['매수 시점', '지수: P1 급등일 금지, P2 10개월선·코스피 −30%, P3 하락장 단계', '타이밍 없이 오래 나눠 산다(1993, 2013). 들락날락은 실수(2012)', '200일선·고점 대비로 추세만 표시. 판정은 하지 않음'],
+  ['매수 시점', '지수: 급등일 금지, 월 적립은 10개월선·코스피 −30%, 하락장 단계 매수', '타이밍 없이 오래 나눠 산다(1993, 2013). 들락날락은 실수(2012)', '200일선·고점 대비로 추세만 표시. 판정은 하지 않음'],
   ['가격 판단', '지수 규칙에는 가격(밸류에이션) 기준 없음', '적정 가격의 훌륭한 기업. 지수는 가격 무관 적립', '현재 PER과 과거 PER 분포, 민감도 표. 적정가 한 점 없음'],
-  ['기업 품질', '개별주는 산 이유를 적고 깨지면 판다(P5)', '능력 범위, 정직한 경영진, 오래가는 경쟁우위', '숫자 3개(재무 안정성·성장성·수익성) + 정성 3개(경영진·거버넌스, 경쟁우위·제품, 사업 위험) 체크리스트. 정성은 출처 있는 사실로만 판정'],
-  ['레버리지', '합계 5% 이하, 사이클 자산 금지(P4, P7)', '0%. "no aid from leverage"(1987)', '부채/자본 비율로 기업 단위만 봄'],
-  ['비중·배분', '주식 85~90%, 테마 10%, BTC 7%(P5, P8)', '순자산 80% 이상 주식(2021). 90/10 권고(2013)', '다루지 않음'],
+  ['기업 품질', '개별주는 산 이유를 적고 깨지면 판다', '능력 범위, 정직한 경영진, 오래가는 경쟁우위', '숫자 3개(재무 안정성·성장성·수익성) + 정성 3개(경영진·거버넌스, 경쟁우위·제품, 사업 위험) 체크리스트. 정성은 출처 있는 사실로만 판정'],
+  ['레버리지', '합계 5% 이하, 사이클 자산 금지', '0%. "no aid from leverage"(1987)', '부채/자본 비율로 기업 단위만 봄'],
+  ['비중·배분', '주식 85~90%, 테마 10%, 비트코인 7%', '순자산 80% 이상 주식(2021). 90/10 권고(2013)', '다루지 않음'],
   ['차트·신호', '10개월선, 200일선, FTD', '가격 신호로는 성공 못 함(1987)', '200일선·기간 수익률만. RSI·MACD 안 씀'],
   ['데이터', '시세 Yahoo·Upbit', '서한 원문', '공시 원본(SEC·DART) + 추정치는 표시해서 구분'],
   ['성과 평가', '연 15% 달성 여부', '최소 5년, 비교 대상은 S&P(1983)', '다루지 않음'],
