@@ -287,9 +287,17 @@ function renderHolds() {
   const sum = k => accts[k].reduce((s, i) => s + (+holds[i].value || 0), 0);
   const P = plSum(holds);
   const plLine = s => s.pct == null ? '<span class="pl eq">원금 미입력</span>' : `<span class="pl ${plCls(s.pl)}">${esc(plWon(s.pl))} (${esc(plPct(s.pct))})</span>`;
-  $('#pfMix').innerHTML = holds.length ? `<div class="pftop"><div><span class="eyebrow">총 평가액</span><b class="pftotal">${esc(won(total))}</b>`
-    + `<div class="pfpl">${P.c ? `<span>원금 <b>${esc(won(P.c))}</b></span><span>손익 ${plLine(P)}</span>` : '<span class="sub">수량과 평균단가를 넣으면 원금과 수익률이 보입니다.</span>'}</div>`
-    + `<span class="sub">${keys.length}개 계좌 · ${holds.length}개 항목${P.miss ? ` · 원금 미입력 ${P.miss}개는 손익에서 빠짐` : ''} · 현금은 손익 계산 제외 · 달러 종목 수익률은 달러 기준</span></div></div>`
+  // 오늘 손익: 시세가 붙은 종목의 전일 대비 (달러 종목은 환율 변동 제외)
+  let td = 0, tdBase = 0;
+  holds.forEach(h => { const a = M && h.symbol && M.symbols[h.symbol], c = holdCalc(h); if (c.live && a && fin(a.chg_pct)) { const p = c.v / (1 + a.chg_pct / 100); td += c.v - p; tdBase += p; } });
+  const arr = x => x > 0 ? '↑' : x < 0 ? '↓' : '';
+  const kc = (l, v, sub, cls) => `<div class="kcard"><span class="kl">${l}</span><b class="kv ${cls || ''}">${v}</b><span class="ks">${sub}</span></div>`;
+  $('#pfMix').innerHTML = holds.length ? `<div class="kgrid">`
+    + kc('총 평가액', esc(won(total)), `${keys.length}개 계좌 · ${holds.length}개 항목`)
+    + kc('원금', P.c ? esc(won(P.c)) : '—', P.c ? `현금 제외${P.miss ? ` · 미입력 ${P.miss}개 제외` : ''}` : '수량·평균단가를 넣으면 계산')
+    + kc('총 손익', P.c ? esc(plWon(P.pl)) : '—', P.c ? `<em class="pl ${plCls(P.pl)}">${arr(P.pl)} ${esc(plPct(P.pct))}</em> 원금 대비` : '', P.c ? 'pl ' + plCls(P.pl) : '')
+    + kc('오늘 손익', tdBase ? esc(plWon(td)) : '—', tdBase ? `<em class="pl ${plCls(td)}">${arr(td)} ${esc(plPct(td / tdBase * 100))}</em> 전일 대비` : '시세 대기', tdBase ? 'pl ' + plCls(td) : '')
+    + `</div><p class="knote">달러 종목 수익률은 달러 기준(환율 효과 제외) · 시세 ${esc(M ? M.generated_at : '')} 수집</p>`
     + `<div class="mixbar">${g.map(([n, v, c]) => `<i style="width:${v}%;background:${c}" title="${esc(n)} ${v.toFixed(1)}%"></i>`).join('')}</div><div class="legend">${g.filter(x => x[1] > 0).map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} <b>${v.toFixed(1)}%</b></span>`).join('')}</div>`
     + `<div class="acctchips">${keys.map(k => `<a class="acctchip" href="#acct-${esc(k)}" data-acct="${esc(k)}"><span>${esc(k)}</span><b>${esc(won(sum(k)))}</b><i>${(sum(k) / total * 100).toFixed(1)}%</i></a>`).join('')}</div>` : '';
   if (!holds.length) { $('#holdTable').innerHTML = '<div class="emptyc"><b>보유 내역이 없습니다</b><p class="sub">보유 추가 또는 파일 불러오기로 넣습니다.</p></div>'; return; }
@@ -1373,26 +1381,39 @@ async function loadReport(k) {
 const TONE_WORDS = [
   ['good', /^(매우 우수|우수|매우 강함|강함|긍정|매수 우세|양호|우호)/],
   ['bad', /^(위험|매우 약함|약함|부정|회피|매우 부정|비우호|높은 위험)/],
-  ['warn', /^(보통|주의|혼합|관망|분할 접근|중립|불안정|미확인)/],
+  ['info', /^(중립|분할 접근)/],
+  ['warn', /^(보통|주의|혼합|관망|불안정|미확인)/],
   ['mute', /^(매우 높음|높음|중간|낮음|낮음~중간|중간~높음)/],
 ];
 const toneOf = t => { t = String(t || '').trim(); for (const [k, re] of TONE_WORDS) if (re.test(t)) return k; return ''; };
 const gradeTone = g => /^A/.test(g) ? 'good' : /^B/.test(g) ? 'info' : /^C/.test(g) ? 'warn' : 'bad';
 const buyTone = t => /매수 우세/.test(t) ? 'good' : /분할/.test(t) ? 'info' : /관망/.test(t) ? 'warn' : /회피/.test(t) ? 'bad' : 'info';
+const BUY_STEPS = ['회피', '관망', '관망 우세', '분할 접근', '매수 우세'];
+const GRADE_WORD = {A: '우수', B: '양호', C: '보통', D: '취약'};
+function gaugeHTML(n, cur, lo, hi) {
+  return `<div class="gauge"><div class="gs">${Array.from({length: n}, (_, i) => `<i class="${i <= cur ? 'on' : ''}${i === cur ? ' cur' : ''}"></i>`).join('')}</div><div class="gl"><span>${esc(lo)}</span><span>${esc(hi)}</span></div></div>`;
+}
+function verdictHTML(g, b, why, head) {
+  const gl = g ? g[0] : '';
+  const gk = g ? `<div class="vk ${gradeTone(g)}"><div class="kl"><span>기업 품질</span><span class="vbadge">${esc(GRADE_WORD[gl] || '')}</span></div><b class="kv">${esc(g)}</b>${gaugeHTML(4, 'DCBA'.indexOf(gl), 'D 취약', 'A 우수')}</div>` : '';
+  const bi = b ? BUY_STEPS.indexOf(b) : -1;
+  const bk = b ? `<div class="vk ${buyTone(b)}"><div class="kl"><span>주식 매수 매력</span><span class="vbadge">${bi + 1} / 5단계</span></div><b class="kv">${esc(b)}</b>${gaugeHTML(5, bi, '회피', '매수 우세')}</div>` : '';
+  return `<div class="verdict"><div class="vh"><b>${esc(head)}</b><span>기업이 좋은지와 지금 살 만한지는 따로 판단합니다</span></div><div class="vg">${gk}${bk}</div>${why ? `<p class="vwhy">${esc(why)}</p>` : ''}</div>`;
+}
 function decorateReport(root) {
   // PART 제목: 번호 배지
   root.querySelectorAll('h3.m2').forEach(h => {
     const m = h.textContent.match(/^PART\s+([IVXLC]+(?:\s*~\s*[IVXLC]+)?)\.?\s*(.*)$/);
     if (m) h.innerHTML = `<span class="pno">PART ${esc(m[1].replace(/\s+/g, ''))}</span><span>${esc(m[2])}</span>`;
   });
-  // 한 줄 판결
+  // 한 줄 판결 → 최종 판단 패널
   root.querySelectorAll('blockquote').forEach(bq => {
     const t = bq.textContent;
     if (!/판결/.test(t)) return;
     const g = (t.match(/기업 품질\s*:?\s*([A-D][+-]?)/) || [])[1], b = (t.match(/매수 매력\s*:?\s*(매수 우세|분할 접근|관망 우세|관망|회피)/) || [])[1];
     const why = t.split(/—|–/).slice(1).join('—').trim();
     if (!g && !b) return;
-    bq.outerHTML = `<div class="vhero">${g ? `<div class="vt ${gradeTone(g)}"><span>기업 품질</span><b>${esc(g)}</b></div>` : ''}${b ? `<div class="vt ${buyTone(b)}"><span>주식 매수 매력</span><b>${esc(b)}</b></div>` : ''}${why ? `<p class="vwhy">${esc(why)}</p>` : ''}</div>`;
+    bq.outerHTML = verdictHTML(g, b, why, '요약 판결');
   });
   root.querySelectorAll('p').forEach(p => {
     const b = p.querySelector('b:first-child'); if (!b || p.firstChild !== b) return;
@@ -1402,14 +1423,15 @@ function decorateReport(root) {
     if (pm) {
       const rest = p.innerHTML.slice(b.outerHTML.length).trim();
       const tone = {긍정: 'good', 중립: 'info', 주의: 'warn', 부정: 'bad'}[pm[1]] || 'info';
-      p.outerHTML = `<div class="pverdict ${tone}"><span class="vlab">PART 판정${pm[1] ? ' · ' + pm[1] : ''}</span><p>${rest}</p></div>`;
+      const ic = {good: '▲', info: '●', warn: '!', bad: '▼'}[tone];
+      p.outerHTML = `<div class="pverdict ${tone}"><div class="ph"><span class="vbadge">${ic} ${esc(pm[1] || '판정')}</span><span>이 PART의 판정</span></div><p>${rest}</p></div>`;
       return;
     }
     // 최종 판결 두 줄
     let m = label.match(/^기업 품질\s*:\s*([A-D][+-]?)$/);
-    if (m) { p.outerHTML = `<div class="vbig ${gradeTone(m[1])}"><span>기업 품질</span><b>${esc(m[1])}</b></div>`; return; }
+    if (m) { p.outerHTML = `<div class="vbig" data-g="${esc(m[1])}"></div>`; return; }
     m = label.match(/^주식 매수 매력\s*:\s*(.+)$/);
-    if (m) { p.outerHTML = `<div class="vbig ${buyTone(m[1])}"><span>주식 매수 매력</span><b>${esc(m[1])}</b></div>`; return; }
+    if (m) { p.outerHTML = `<div class="vbig" data-b="${esc(m[1])}"></div>`; return; }
     if (/^(결론|종합 판단|한 줄 결론)\s*:?$/.test(label)) {
       p.outerHTML = `<div class="vconc"><span class="vlab">결론</span><p>${p.innerHTML.slice(b.outerHTML.length).trim()}</p></div>`;
     }
@@ -1421,8 +1443,14 @@ function decorateReport(root) {
     const tone = toneOf(t.replace(/\s*\(.*$/, ''));
     if (tone) td.innerHTML = `<span class="rt-pill ${tone}">${td.innerHTML}</span>`;
   });
-  // 연속된 큰 판결 두 개는 나란히
-  root.querySelectorAll('.vbig + .vbig').forEach(v => { const a = v.previousElementSibling; if (a && !a.parentElement.classList.contains('vpair')) { const w = document.createElement('div'); w.className = 'vpair'; a.before(w); w.append(a, v); } });
+  // 최종 판결 두 줄 → 패널 하나 (붙어 있으면 합침)
+  root.querySelectorAll('.vbig').forEach(v => {
+    if (!v.parentNode) return;
+    const n = v.nextElementSibling, pair = n && n.classList.contains('vbig') ? n : null;
+    const g = v.dataset.g || (pair && pair.dataset.g), b = v.dataset.b || (pair && pair.dataset.b);
+    if (pair) pair.remove();
+    v.outerHTML = verdictHTML(g, b, '', '최종 판결');
+  });
   return root;
 }
 function renderReport(r, k, qk, S) {

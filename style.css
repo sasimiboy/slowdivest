@@ -547,29 +547,43 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 
 /* 보고서 판결·판정 블록 */
 .rep h3.m2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pno{display:inline-flex;align-items:center;font:600 12px Inter,sans-serif;letter-spacing:.03em;padding:4px 10px;border-radius:999px;background:var(--ink);color:#fff;white-space:nowrap}
-.vhero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 8px}
-.vhero .vwhy{grid-column:1/-1;margin:2px 0 0;color:#3d434c;font-size:14.5px}
-.vt,.vbig{border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:2px;border:1px solid transparent}
-.vt span,.vbig span{font-size:12.5px;font-weight:500;opacity:.8}
-.vt b{font:600 clamp(24px,3vw,30px)/1.15 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.01em}
-.vbig b{font:600 clamp(28px,3.6vw,38px)/1.1 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.01em}
-.vpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.good{--tb:#effbd6;--tl:#d6ee93;--tf:#2f5d00}
-.info{--tb:#e9f2fd;--tl:#c5dcf6;--tf:#1d4f91}
-.warn{--tb:#fff4dc;--tl:#f5dca0;--tf:#8a5700}
-.bad{--tb:#fdeaea;--tl:#f4c3c4;--tf:#b02a30}
-.mute{--tb:#f1f2f4;--tl:#e2e4e8;--tf:#4b5260}
-.vt,.vbig{background:var(--tb,#f4f5f7);border-color:var(--tl,#e7e9ed);color:var(--tf,var(--ink))}
-.pverdict,.vconc{position:relative;margin:18px 0 6px;padding:14px 18px 14px 18px;border-radius:16px;background:var(--tb,#eef4fd);border:1px solid var(--tl,#c5dcf6);border-left:5px solid var(--tf,#1d4f91)}
-.pverdict p,.vconc p{margin:4px 0 0;color:var(--ink);font-weight:500;line-height:1.65}
-.vlab{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.02em;padding:3px 9px;border-radius:999px;background:var(--tf,#1d4f91);color:#fff}
-.vconc{--tb:#16181b;--tl:#16181b;--tf:var(--lime);background:#16181b;border-color:#16181b}
-.vconc p{color:#f1f3f5}
-.vconc .vlab{color:var(--lime-ink)}
-.rt-pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;background:var(--tb);color:var(--tf)}
+.pno{display:inline-flex;align-items:center;font:600 11.5px Inter,sans-serif;letter-spacing:.04em;padding:3px 9px;border-radius:7px;background:#f1f2f4;color:#4b5260;border:1px solid #e4e6ea;white-space:nowrap}
+/* 판단 색: 진하게(글자·막대) / 옅게(배지 바탕) */
+.good{--tc:#14833b;--tt:#e7f6ec}
+.info{--tc:#2457d6;--tt:#e9effd}
+.warn{--tc:#c26a00;--tt:#fff1dc}
+.bad{--tc:#d4282f;--tt:#fde9e9}
+.mute{--tc:#5b6270;--tt:#f1f2f4}
+/* 최종 판단 패널 */
+.verdict{margin:18px 0 10px;border:1px solid #e3e5e9;border-radius:18px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05),0 12px 30px -16px rgba(16,24,40,.18);overflow:hidden}
+.verdict .vh{display:flex;align-items:center;gap:8px;padding:11px 18px;border-bottom:1px solid #eef0f2;background:#fafbfc;font-size:12.5px;color:#5b6270}
+.verdict .vh b{font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:7px;background:var(--ink);color:#fff}
+.verdict .vg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.vk{padding:16px 20px 18px;display:flex;flex-direction:column;gap:6px}
+.vk+.vk{border-left:1px solid #eef0f2}
+.vk .kl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:#6b7280}
+.vk .kv{font:600 clamp(28px,3.6vw,38px)/1.1 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.015em;color:var(--tc)}
+.vbadge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--tc);color:#fff;white-space:nowrap}
+.gauge{display:grid;gap:4px;margin-top:4px}
+.gauge .gs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
+.gauge .gs i{height:7px;border-radius:999px;background:#eceef1}
+.gauge .gs i.on{background:var(--tc)}
+.gauge .gs{align-items:center}.gauge .gs i.cur{height:11px}
+.gauge .gl{display:flex;justify-content:space-between;font-size:11px;color:#8a909b}
+.verdict .vwhy{margin:0;padding:13px 20px 15px;border-top:1px solid #eef0f2;background:#fafbfc;color:#2f343b;font-size:14.5px;line-height:1.65}
+/* PART 판정 */
+.pverdict{margin:20px 0 8px;padding:14px 18px 15px 20px;border-radius:14px;background:#fff;border:1px solid #e3e5e9;box-shadow:inset 4px 0 0 var(--tc),0 1px 2px rgba(16,24,40,.04)}
+.pverdict .ph{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#6b7280;margin-bottom:6px}
+.pverdict p{margin:0;color:var(--ink);font-weight:500;font-size:15.5px;line-height:1.65}
+/* 결론 */
+.vconc{margin:18px 0 8px;padding:16px 20px 18px;border-radius:16px;background:#16181b;color:#f1f3f5}
+.vconc .vlab{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:3px 9px;border-radius:7px;background:var(--lime);color:var(--lime-ink);margin-bottom:8px}
+.vconc p{margin:0;color:#f1f3f5;font-size:15.5px;line-height:1.7;font-weight:500}
+.vconc a{color:#cfe0ff}
+/* 표 안 평가어 */
+.rt-pill{display:inline-block;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600;white-space:nowrap;background:var(--tt);color:var(--tc)}
 .rep .mdt td .rt-pill{margin:-2px 0}
-@media(max-width:760px){.vhero,.vpair{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vt,.vbig{padding:12px 14px}}
+@media(max-width:760px){.verdict .vg{grid-template-columns:minmax(0,1fr)}.vk+.vk{border-left:0;border-top:1px solid #eef0f2}.vk{padding:14px 16px 16px}.verdict .vwhy{padding:12px 16px 14px}}
 .rep hr{display:none}
 @media(max-width:760px){.rep .mdt td,.rep .mdt th{min-width:6.5em}.rep .mdt td:first-child,.rep .mdt th:first-child{min-width:5em}}
 
@@ -585,3 +599,16 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .acctsum b,.hval b{white-space:nowrap}
 @media(max-width:760px){.hname b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14.5px;line-height:1.35}.hval b{font-size:15px}.acct header{align-items:flex-start}}
 .acct header>div:first-child{min-width:0}.acctsum{flex:none}
+
+/* 내 자산 KPI 카드 */
+.kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:6px}
+.kcard{border:1px solid #e6e8ec;border-radius:14px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:4px}
+.kcard .kl{font-size:12.5px;color:#6b7280}
+.kcard .kv{font:500 clamp(20px,2.2vw,26px)/1.15 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.kcard .kv.pl{font-weight:600}
+.kcard .ks{font-size:12px;color:#8a909b}
+.kcard .ks em{font-style:normal;font-size:12px;margin-right:4px}
+.knote{font-size:12px;color:#8a909b;margin:4px 0 14px}
+@media(max-width:760px){.kgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kcard{padding:12px 13px}.kcard .kv{font-size:19px}}
+.kcard .kv.pl.up{color:#e0313f}.kcard .kv.pl.dn{color:#2f6fe4}
+.verdict .vh b{white-space:nowrap}
