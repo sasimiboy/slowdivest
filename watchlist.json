@@ -1,0 +1,15 @@
+{
+  "_note": "이 파일은 공개됩니다. 보유 수량이나 금액은 적지 마세요. kind: index=규칙 판정용 지수, etf=상품, stock=개별주, crypto=코인, fx=환율",
+  "symbols": [
+    {"symbol": "^GSPC", "label": "S&P500", "kind": "index", "rule": "sp500"},
+    {"symbol": "^NDX", "label": "나스닥100", "kind": "index", "rule": "ndx"},
+    {"symbol": "^KS11", "label": "코스피", "kind": "index", "rule": "kospi"},
+    {"symbol": "KRW-BTC", "label": "비트코인", "kind": "crypto", "source": "upbit", "rule": "btc"},
+    {"symbol": "KRW=X", "label": "원/달러 환율", "kind": "fx"},
+    {"symbol": "069500.KS", "label": "KODEX 200", "kind": "etf", "track": "kospi"},
+    {"symbol": "360750.KS", "label": "TIGER 미국S&P500", "kind": "etf", "track": "sp500"},
+    {"symbol": "133690.KS", "label": "TIGER 미국나스닥100", "kind": "etf", "track": "ndx"},
+    {"symbol": "SPY", "label": "SPDR S&P500 ETF", "kind": "etf", "track": "sp500"},
+    {"symbol": "QQQ", "label": "Invesco QQQ", "kind": "etf", "track": "ndx"}
+  ]
+}

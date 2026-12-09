@@ -1,0 +1,89 @@
+/* 우리 규칙 = rose, 버핏 관점 = dusk. 두 색은 끝까지 섞지 않는다. */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--panel2:#2d1d36;--ink:#f6f1f7;--mute:#b9a9c2;--line:#3a2843;--rose:#ff8fa3;--dusk:#a893c4;--ok:#7fd6a5;--bad:#ff6b6b;--warn:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.band{padding-block:clamp(24px,4vw,48px);scroll-margin-top:120px}
+h1,h2{font-family:"Inter Tight","Noto Sans KR",sans-serif;font-weight:300;letter-spacing:-.02em;line-height:1.15;margin:0 0 8px}
+h1{font-size:clamp(28px,4vw,44px)}
+h2{font-size:clamp(20px,2.2vw,26px)}
+.mt{margin-top:32px}
+p{margin:0 0 10px}
+.sub{color:var(--mute);max-width:70ch}
+.note{color:var(--mute);font-size:14px;margin-top:18px;max-width:80ch}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding-block:10px}
+.brand{font:500 20px "Inter Tight",sans-serif}
+.brand span{color:var(--mute);font:400 14px Inter,"Noto Sans KR",sans-serif;margin-left:10px}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover{color:var(--ink);background:var(--panel)}
+nav a[aria-current=page]{color:var(--ink);background:var(--panel2)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{margin:0;font:600 17px Inter,"Noto Sans KR",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.card h3 small{color:var(--mute);font-weight:400;font-size:13px;white-space:nowrap}
+.px{font:300 32px/1.1 "Inter Tight",sans-serif;margin:8px 0 2px;white-space:nowrap}
+.chg{font-size:14px;white-space:nowrap}
+.up{color:var(--ok)}.dn{color:var(--bad)}
+.spark{height:70px;margin:8px 0}
+.spark svg{width:100%;height:100%;display:block}
+.spark text{font:12px Inter,sans-serif;fill:var(--mute)}
+.rows{margin-top:6px}
+.r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}
+.r b{font-weight:600}
+.r span.d{color:var(--mute);display:block;font-size:13px}
+.tag{display:inline-block;min-width:3.2em;text-align:center;font-size:12px;font-weight:600;padding:2px 6px;border-radius:999px;white-space:nowrap}
+.tag.ok{background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok)}
+.tag.bad{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad)}
+.tag.warn{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--warn)}
+.tag.na{background:var(--panel2);color:var(--mute)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start;margin-top:16px}
+.scorebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
+.score{border-radius:12px;padding:14px 16px;border:1px solid var(--line)}
+.score.us{border-top:3px solid var(--rose)}
+.score.bz{border-top:3px solid var(--dusk)}
+.score.mix{border-top:3px solid var(--warn)}
+.score b{display:block;font:300 34px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.score span{color:var(--mute);font-size:14px}
+.col h3{font:600 15px Inter,"Noto Sans KR",sans-serif;margin:16px 0 4px}
+.col.us h3{color:var(--rose)}.col.bz h3{color:var(--dusk)}
+.mixbar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:10px 0}
+.mixbar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+table.hold{border-collapse:collapse;width:100%;font-size:14px}
+.hold th,.hold td{padding:9px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.hold th{color:var(--mute);font-weight:400;white-space:nowrap}
+.hold td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hold td .sc{white-space:nowrap}
+.hold tr.empty td{color:var(--mute);text-align:center;padding:24px}
+.hold button{padding:6px 10px;font-size:13px}
+button,.btn{font:inherit;font-size:15px;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;min-height:40px}
+button:hover,.btn:hover{border-color:var(--mute)}
+button.primary{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+button.danger{color:var(--bad)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.msg{color:var(--mute);font-size:14px;min-height:1.6em;margin-top:8px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px 16px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.form label.wide{grid-column:1/-1}
+.form label.chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+.form input[type=checkbox]{width:20px;height:20px;accent-color:var(--rose);flex:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+#buyForm{grid-template-columns:minmax(0,1fr)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(720px,94vw);max-height:90vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.rt{display:grid;grid-template-columns:9em minmax(0,1fr) minmax(0,1fr);gap:0 20px;font-size:14px}
+.rt>div{padding:10px 0;border-top:1px solid var(--line)}
+.rt .h{color:var(--mute);border-top:0}
+.rt .h.us{color:var(--rose)}.rt .h.bz{color:var(--dusk)}
+.rt .k{font-weight:600}
+.rt .df{grid-column:2/-1;color:var(--warn);font-size:13px;border-top:0;padding-top:0}
+.tr{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt .df{grid-column:auto}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}}

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>slowdivest · 규칙 점검판</title>
+<meta name="description" content="규칙 기반 투자 점검판. 우리 규칙(P1–P9)과 버핏 관점을 따로 체크합니다. 보유 내역은 브라우저에만 저장됩니다.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&family=Noto+Sans+KR:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <div class="brand">slowdivest<span>규칙 점검판</span></div>
+    <nav id="tabs">
+      <a href="#signals">오늘의 신호</a>
+      <a href="#portfolio">내 포트폴리오</a>
+      <a href="#check">매수 전 점검</a>
+      <a href="#rules">원칙</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section id="signals" class="band view">
+  <div class="wrap">
+    <h1 id="sigHead">오늘의 신호</h1>
+    <p class="sub" id="sigMeta">시세를 불러오는 중…</p>
+    <div class="cards" id="sigCards"></div>
+    <p class="note">점수와 신호는 규칙을 지키는지 보여줄 뿐 수익을 예측하지 않습니다. 매수 사이드카 발동 여부는 자동으로 확인하지 못합니다. 국내 지수는 장중에 갱신되면 그날 값이 잠정치입니다.</p>
+  </div>
+</section>
+
+<section id="portfolio" class="band view" hidden>
+  <div class="wrap">
+    <h1>내 포트폴리오</h1>
+    <p class="sub">보유 내역은 이 브라우저에만 저장되고 서버로 보내지 않습니다. 다른 기기로 옮길 때는 파일로 내보내고 불러오세요.</p>
+    <div class="scorebar" id="pfScore"></div>
+    <div class="grid2">
+      <div>
+        <h2>포트폴리오 규칙 점검</h2>
+        <div id="pfChecks"></div>
+      </div>
+      <div>
+        <h2>비중</h2>
+        <div id="pfMix"></div>
+      </div>
+    </div>
+    <h2 class="mt">보유 종목</h2>
+    <div class="scroll"><table class="hold" id="holdTable"></table></div>
+    <div class="actions">
+      <button id="addHold" class="primary">종목 추가</button>
+      <button id="exportBtn">파일로 내보내기</button>
+      <label class="btn">파일 불러오기<input type="file" id="importFile" accept="application/json" hidden></label>
+      <button id="clearBtn" class="danger">전체 삭제</button>
+    </div>
+    <p class="msg" id="pfMsg" role="status"></p>
+
+    <dialog id="holdDlg">
+      <form method="dialog" id="holdForm">
+        <h2 id="dlgTitle">종목</h2>
+        <div class="form">
+          <label>이름<input id="f_name" required maxlength="60"></label>
+          <label>유형
+            <select id="f_type"></select>
+          </label>
+          <label>평가금액(원)<input id="f_value" type="number" min="0" step="1" inputmode="numeric" required></label>
+          <label>티커 (선택, 시세 연결용)<input id="f_symbol" maxlength="20" placeholder="예: 069500.KS"></label>
+          <label>테마 (개별·테마·레버리지)<input id="f_theme" maxlength="30" placeholder="예: 반도체, 금"></label>
+          <label>계좌<select id="f_account"><option>일반</option><option>ISA</option><option>연금저축</option><option>IRP</option><option>해외직투</option><option>코인</option></select></label>
+          <label>운용보수 TER %(선택)<input id="f_ter" type="number" min="0" step="0.01"></label>
+          <label class="wide">산 이유 (P5)<textarea id="f_reason" rows="2" maxlength="300"></textarea></label>
+          <label class="wide">정리 조건, 숫자로 (P4)<textarea id="f_exit" rows="2" maxlength="300" placeholder="예: 평가액 −30% 또는 2027-03-31에 전량 매도"></textarea></label>
+          <label class="chk"><input type="checkbox" id="f_cyclical">사이클 자산 (금·원자재·경기민감주)</label>
+          <label class="chk"><input type="checkbox" id="f_hold10">10년 보유할 생각이 있다</label>
+          <label class="chk"><input type="checkbox" id="f_understand">이 사업을 설명할 수 있다 (능력 범위)</label>
+        </div>
+        <div class="actions">
+          <button value="save" class="primary" id="dlgSave">저장</button>
+          <button value="cancel" formnovalidate>취소</button>
+          <button value="delete" class="danger" id="dlgDel" formnovalidate>삭제</button>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</section>
+
+<section id="check" class="band view" hidden>
+  <div class="wrap">
+    <h1>매수 전 점검</h1>
+    <p class="sub">사기 전에 넣어 보세요. 우리 규칙과 버핏 관점을 따로 채점하고, 둘이 엇갈리는 항목을 표시합니다.</p>
+    <div class="grid2">
+      <form id="buyForm" class="form panel" onsubmit="return false">
+        <label>상품
+          <select id="b_pick"></select>
+        </label>
+        <label>유형<select id="b_type"></select></label>
+        <label>매수 금액(원)<input id="b_amt" type="number" min="0" step="1" inputmode="numeric" value="500000"></label>
+        <label>매수 이유
+          <select id="b_why">
+            <option value="monthly">월급 적립 (P2)</option>
+            <option value="tranche">하락장 추가 매수 (P3)</option>
+            <option value="btc">비트코인 단계 매수 (원칙 5)</option>
+            <option value="other">규칙에 없는 이유</option>
+          </select>
+        </label>
+        <label>테마 (개별·테마·레버리지)<input id="b_theme" maxlength="30"></label>
+        <label class="chk"><input type="checkbox" id="b_sidecar">오늘 해당 시장에 매수 사이드카가 발동했다</label>
+        <label class="chk"><input type="checkbox" id="b_event" checked>앞둔 큰 이벤트(실적·FOMC)가 없거나, 결과별 행동을 정해 두었다</label>
+        <label class="chk"><input type="checkbox" id="b_cyclical">사이클 자산이다</label>
+        <label class="chk"><input type="checkbox" id="b_reason">산 이유를 기록했다</label>
+        <label class="chk"><input type="checkbox" id="b_hold10" checked>10년 보유할 생각이 있다</label>
+        <label class="chk"><input type="checkbox" id="b_forecast">근거가 금리·환율·지수 전망 같은 예측이다</label>
+        <label class="chk"><input type="checkbox" id="b_sellwin">잘 되는 종목을 팔아 마련한 돈이다</label>
+      </form>
+      <div>
+        <div class="scorebar" id="buyScore"></div>
+        <div id="buyResult"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="rules" class="band view" hidden>
+  <div class="wrap">
+    <h1>원칙: 우리 판단과 버핏 판단</h1>
+    <p class="sub">두 판단을 합치지 않고 나란히 둡니다. 우리 규칙의 변경은 12/31 검토에서만 합니다.</p>
+    <div id="ruleTable"></div>
+    <h2 class="mt">1차 매수 기록</h2>
+    <p class="sub">P3 하락장 1차를 집행했다면 가격을 적어 두세요. 2·3차 가격을 계산합니다. 이 브라우저에만 저장됩니다.</p>
+    <div class="form panel tr" id="trForm"></div>
+  </div>
+</section>
+</main>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p>시세: Yahoo Finance(주식·지수·ETF·환율), Upbit(비트코인 원화). 하루 2번 자동 갱신(07:10, 16:10 KST). 버핏 인용: 버크셔 해서웨이 주주서한 원문(괄호 안 연도).</p>
+    <p>이 사이트는 개인 규칙 점검 도구이며 투자 권유가 아닙니다.</p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
