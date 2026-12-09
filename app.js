@@ -528,21 +528,81 @@ const US_RULES = [
   ['비중', '주식 85~90%, 연 1회 비중 되돌리기'],
   ['규칙 밖 매매', '규칙 밖 매매는 하지 않음. 규칙 변경은 12/31에만'],
 ];
+
+// ---------- 지수 신호 (가로형) ----------
+// 상태는 "통과/위반"이 아니라 지금 할 행동으로 표시한다.
+// go = 지금 해당 행동을 함, hold = 오늘은 하지 않음, wait = 조건 대기, info = 참고
+const SIG_TONE = {go: 'good', hold: 'warn', wait: 'mute', info: 'info'};
+const scell = (q, st, word, big, why) => `<div class="sc ${SIG_TONE[st]}"><span class="sq">${esc(q)}</span><span class="sst">${esc(word)}</span><b class="sbig">${esc(big)}</b><p>${esc(why)}</p></div>`;
+function sigCells(key) {
+  const R = IDX[key], a = mk(R.sym), T = tr[key], c = [];
+  if (!a) return {a, c: [scell('시세', 'wait', '시세 없음', '—', '이번 수집에서 시세를 받지 못했습니다.')]};
+  // 1. 급등일
+  const surge = a.chg_pct > 3;
+  c.push(scell('오늘 사도 되나', surge ? 'hold' : 'go', surge ? '오늘은 매수 보류' : '오늘 매수 가능', `오늘 ${pct(a.chg_pct, 2)}`,
+    surge ? '하루에 +3%를 넘게 오른 급등일입니다. 규칙상 이런 날은 새로 사지 않습니다.' : '하루 +3%를 넘지 않아 급등일이 아닙니다. 매수 사이드카가 떴는지는 직접 확인하세요.'));
+  // 2. 월 적립
+  if (R.p2 === 'm10') {
+    const m = a.m10_closed, p = a.m10_provisional;
+    if (m) {
+      const edge = Math.abs(m.gap_pct) < 0.1;
+      c.push(scell('이번 달 적립금', edge ? 'info' : m.above ? 'go' : 'hold', edge ? '경계값, 직접 확인' : m.above ? '적립 매수' : '현금으로 모으기',
+        `10개월선 ${m.above ? '위' : '아래'} ${pct(m.gap_pct, Math.abs(m.gap_pct) < 0.01 ? 3 : 2)}`,
+        (edge ? `${m.month} 월말 종가(${num(m.close)})와 10개월 평균(${num(m.sma10)})이 거의 같습니다. 규칙 문구대로면 ${m.above ? '매수' : '현금 보유'}지만 ETF로 계산하면 갈릴 수 있어 직접 확인이 필요합니다.` : `${m.month} 월말 종가가 최근 10개월 평균보다 ${m.above ? '높습니다. 상승 추세로 보고 그달 적립금과 모아둔 현금을 삽니다.' : '낮습니다. 하락 추세로 보고 적립금을 현금으로 모았다가, 평균 위로 올라온 달에 한 번에 삽니다.'}`) + (p && p.month !== m.month ? ` 이번 달(${p.month})은 지금까지 ${p.above ? '위' : '아래'}(${pct(p.gap_pct, 1)}).` : '')));
+    }
+  } else {
+    const ok = a.dd_pct <= -30;
+    c.push(scell('이번 달 적립금', ok ? 'go' : 'hold', ok ? '적립 매수' : '현금으로 모으기', `고점 대비 ${pct(a.dd_pct)}`,
+      ok ? '고점에서 30% 넘게 내려왔습니다. 코스피는 이때만 적립금과 모아둔 현금으로 삽니다.' : `코스피 적립은 고점 대비 −30% 이하일 때만 삽니다. ${Math.abs(-30 - a.dd_pct).toFixed(1)}%p 더 내려가야 합니다. 그때까지 현금으로 모읍니다.`));
+  }
+  // 3. 하락장 1차
+  const p1 = a.ath * (1 + R.t1 / 100), hit1 = a.dd_pct <= R.t1;
+  if (T && T.price) {
+    c.push(scell('하락장 1차', 'info', '1차 집행함', num(T.price, 0), `${T.date || '날짜 미입력'}에 1차를 샀다고 기록돼 있습니다. 이제 2·3차 조건을 봅니다.`));
+  } else {
+    c.push(scell('하락장 1차', hit1 ? 'go' : 'wait', hit1 ? '1차 매수 구간' : '대기', `기준 ${num(p1, 0)}`,
+      hit1 ? `고점 ${num(a.ath, 0)}에서 ${R.t1}% 이상 내려왔습니다. 하락장 1차 매수 조건입니다.` : `고점 ${num(a.ath, 0)}(${a.ath_date})에서 ${R.t1}% 내려온 가격입니다. 지금은 고점 대비 ${pct(a.dd_pct)}라 ${Math.abs((p1 / a.last - 1) * 100).toFixed(1)}% 더 내려가야 합니다.` + (R.t1note ? ' (' + R.t1note + ')' : '')));
+  }
+  // 4. 2·3차
+  if (T && T.price) {
+    const p2 = T.price * (1 + R.t2 / 100), p3 = T.price * (1 + R.t3 / 100);
+    const ftd = a.ftd && a.ftd.ftd_date && T.date && a.ftd.ftd_date >= T.date;
+    const cross = a.above_ma200 && a.ma200_last_cross_up && T.date && a.ma200_last_cross_up >= T.date;
+    const hit2 = a.last <= p2 || ftd, hit3 = a.last <= p3 || cross;
+    c.push(scell('2차 매수', hit2 ? 'go' : 'wait', hit2 ? '2차 조건 도달' : '대기', `${num(p2, 0)} 또는 FTD`,
+      hit2 ? (a.last <= p2 ? `1차보다 ${R.t2}% 내려왔습니다(하락 경로).` : `1차 이후 FTD(반등 확인일)가 ${a.ftd.ftd_date}에 나왔습니다(반등 경로).`) + ' 먼저 온 쪽으로 한 번만 삽니다.'
+        : `더 빠지면 1차보다 ${R.t2}%인 ${num(p2, 0)}에서(지금보다 ${Math.abs((p2 / a.last - 1) * 100).toFixed(1)}% 아래), 반등하면 FTD가 나온 날에 삽니다. 먼저 오는 쪽 한 번만.`));
+    c.push(scell('3차 매수', hit3 ? 'go' : 'wait', hit3 ? '3차 조건 도달' : '대기', `${num(p3, 0)} 또는 200일선`,
+      hit3 ? (a.last <= p3 ? `1차보다 ${R.t3}% 내려왔습니다(하락 경로).` : `1차 이후 200일선을 다시 넘었습니다(${a.ma200_last_cross_up}, 반등 경로).`) + ' 먼저 온 쪽으로 한 번만 삽니다.'
+        : `더 빠지면 ${num(p3, 0)}에서(지금보다 ${Math.abs((p3 / a.last - 1) * 100).toFixed(1)}% 아래), 반등하면 200일선(${num(a.ma200, 0)}, 지금 ${pct(a.ma200_gap_pct)})을 다시 넘은 날에 삽니다.`));
+  } else {
+    c.push(scell('2·3차 매수', 'wait', '1차 이후 계산', '—', '2·3차 가격은 1차를 산 가격에서 정해집니다. 1차를 사면 아래 기록 칸에 날짜와 지수 가격을 적으세요.'));
+    c.push(scell('추세 참고', 'info', a.above_ma200 ? '200일선 위' : '200일선 아래', `200일선 ${pct(a.ma200_gap_pct)}`,
+      `200일 평균 ${num(a.ma200, 0)}. ` + (a.ftd && a.ftd.status ? `FTD 상태: ${a.ftd.status}${a.ftd.ftd_date ? ' (' + a.ftd.ftd_date + ')' : ''}.` : '') + ' 판정에는 쓰지 않는 참고값입니다.'));
+  }
+  return {a, c};
+}
+function btcCells() {
+  const b = mk(BTC.sym); if (!b) return {a: null, c: []};
+  const total = holds.reduce((s, h) => s + (+h.value || 0), 0), share = total ? holds.filter(h => h.type === 'btc').reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : null;
+  const p2 = b.ath * (1 + BTC.t2 / 100), hit2 = b.dd_pct <= BTC.t2;
+  return {a: b, c: [
+    scell('비중 상한', share == null ? 'info' : share <= BTC.cap ? 'go' : 'hold', share == null ? `상한 ${BTC.cap}%` : share <= BTC.cap ? '상한 안' : '상한 초과, 추가 매수 안 함', share == null ? '—' : `내 비중 ${share.toFixed(1)}%`, `비트코인은 전체 자산의 ${BTC.cap}%까지만. 세 번에 나눠 삽니다.`),
+    scell('2차 매수', hit2 ? 'go' : 'wait', hit2 ? '2차 조건 도달' : '대기', `기준 ${won(p2)}`, hit2 ? `고점에서 ${BTC.t2}% 넘게 내려왔습니다.` : `고점 ${won(b.ath)}(${b.ath_date})에서 ${BTC.t2}% 내려온 가격입니다. 지금 고점 대비 ${pct(b.dd_pct)}.`),
+    scell('3차 매수', b.above_ma200 ? 'go' : 'wait', b.above_ma200 ? '3차 조건 도달' : '대기', `200일선 ${pct(b.ma200_gap_pct)}`, b.above_ma200 ? `200일 평균(${won(b.ma200)}) 위에 있습니다.` : `200일 평균 ${won(b.ma200)}을 다시 넘으면 삽니다.`),
+    scell('재평가', 'info', '2027-12-01', '—', '이날 비트코인 원칙 자체를 다시 봅니다.'),
+  ]};
+}
+function sigRow(title, a, c, cur, lines) {
+  if (!a) return `<article class="sigrow"><div class="sh"><h3>${esc(title)}</h3><p class="sub">시세 없음</p></div></article>`;
+  return `<article class="sigrow"><div class="sh"><div class="sht"><h3>${esc(title)}</h3><small>${esc(a.asof)}</small></div><div class="px">${px(a.last, cur)}</div><div class="chg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)} 오늘 · 고점 대비 ${pct(a.dd_pct)}</div>${spark(a, lines || [])}</div><div class="scs">${c.join('')}</div></article>`;
+}
 function renderOurs() {
   $('#usMeta').textContent = M ? `시세 기준 ${M.generated_at}. 이 화면은 투자 원칙(노션) 문구대로만 판정합니다.` : '시세 없음';
-  const cards = ['sp500', 'ndx', 'kospi'].map(key => { const {a, out, lines} = idxSignal(key); return card(IDX[key].label, a, out.map(o => row(o.s, o.t, o.d)).join(''), lines); });
-  const b = mk(BTC.sym);
-  if (b) {
-    const p2 = b.ath * (1 + BTC.t2 / 100);
-    const out = [
-      {s: 'na', t: `비트코인 상한: 전체 자산의 ${BTC.cap}%`, d: '아래 포트폴리오 점검에서 비중 확인'},
-      {s: b.dd_pct <= BTC.t2 ? 'ok' : 'na', t: `2차: 고점 대비 ${BTC.t2}% = ${won(p2)}`, d: `고점 ${won(b.ath)} (${b.ath_date}) 대비 현재 ${pct(b.dd_pct)}`},
-      {s: b.above_ma200 ? 'ok' : 'na', t: `3차: 200일선 회복 ${b.above_ma200 ? '상태' : '전'}`, d: `200일선 ${won(b.ma200)}, 현재 ${pct(b.ma200_gap_pct)}`},
-      {s: 'na', t: '재평가일 2027-12-01', d: '비트코인 원칙'},
-    ];
-    cards.push(card('비트코인 (원화)', b, out.map(o => row(o.s, o.t, o.d)).join(''), [{v: b.ath, c: 'var(--mute)'}, {v: p2, c: 'var(--rose)'}], 'KRW'));
-  }
-  $('#usCards').innerHTML = cards.join('');
+  const rows = ['sp500', 'ndx', 'kospi'].map(key => { const {a, c} = sigCells(key), R = IDX[key]; return sigRow(R.label, a, c, undefined, a ? [{v: a.ath, c: 'var(--mute)'}, {v: a.ath * (1 + R.t1 / 100), c: 'var(--rose)'}] : []); });
+  { const {a, c} = btcCells(); rows.push(sigRow('비트코인 (원화)', a, c, 'KRW', a ? [{v: a.ath, c: 'var(--mute)'}, {v: a.ath * (1 + BTC.t2 / 100), c: 'var(--rose)'}] : [])); }
+  const legend = `<div class="siglegend"><span class="good">지금 할 행동</span><span class="warn">오늘·이번 달은 하지 않음</span><span class="mute">조건 대기</span><span class="info">참고</span></div>`;
+  $('#usCards').innerHTML = legend + rows.join('');
   const P = usPortfolio(holds), tu = tally(P.us);
   $('#usPfScore').innerHTML = holds.length ? scoreBox('us', '우리 규칙 통과', tallyTxt(tu), '레버리지·테마·산 이유·사이클·비중·비트코인') : '';
   $('#usPf').innerHTML = holds.length ? `<div class="col us">${P.us.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(usHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
