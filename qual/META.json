@@ -1,0 +1,48 @@
+{
+  "symbol": "META",
+  "asof": "2026-12-09",
+  "by": "Claude 웹 검색 (사람 검토 전)",
+  "src": {
+    "q2": {"t": "Meta 2026년 2분기 실적 보도자료", "u": "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Reports-Second-Quarter-2026-Results/", "d": "2026-07"},
+    "q3": {"t": "Meta 2026년 3분기 실적 보도자료", "u": "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Reports-Third-Quarter-2026-Results/", "d": "2026-10"},
+    "q3n": {"t": "News4JAX: 3분기 실적, Muse 계정 1,000만", "u": "https://www.news4jax.com/business/2026/10/21/meta-q3-revenue-tops-estimates-and-zuckerberg-says-muse-accounts-have-topped-10-million/", "d": "2026-10-21"},
+    "dsa": {"t": "EU 집행위원회: DSA 위반 예비 판단 (사기 광고)", "u": "https://digital-strategy.ec.europa.eu/en/news/commission-preliminarily-finds-meta-breach-digital-services-act-failure-protect-instagram-and", "d": "2026-12-03"},
+    "bbg": {"t": "Bloomberg: EU, 메타 AI 사기 광고 조사 확대", "u": "https://www.bloomberg.com/news/articles/2026-12-03/eu-escalates-meta-probe-over-ai-scams-on-facebook-instagram", "d": "2026-12-03"},
+    "muse": {"t": "Axios: 메타, 개인 AI 에이전트 Muse 출시", "u": "https://axios.com/2026/09/08/meta-debuts-muse-personal-ai-agent", "d": "2026-09-08"},
+    "li": {"t": "Meta 리더십: Susan Li (2022년 11월부터 CFO)", "u": "https://www.meta.com/about/leadership/susan-li/", "d": ""},
+    "asic": {"t": "Tom's Hardware: 맞춤형 AI 칩 현황 (메타 MTIA 포함)", "u": "https://www.tomshardware.com/tech-industry/semiconductors/custom-ai-asics-examined-from-broadcom-to-mtia", "d": "2026-05"}
+  },
+  "segments": [
+    {"name": "광고 (Family of Apps)", "val": "$59.36B", "share": 0.976, "period": "2026년 2분기", "note": "매출 $60.80B 중", "src": ["q2"]},
+    {"name": "Reality Labs", "val": "영업손실 $4.62B", "share": null, "period": "2026년 2분기", "note": "매출 비중은 이번 조사에서 확인하지 않음", "src": ["q2"]}
+  ],
+  "competitors": [
+    {"name": "구글·유튜브", "area": "디지털 광고", "note": "점유율 수치는 이번 조사에서 확인하지 않음", "src": []},
+    {"name": "틱톡", "area": "숏폼·광고", "note": "점유율 수치는 이번 조사에서 확인하지 않음", "src": []}
+  ],
+  "trends": [
+    {"t": "AI 에이전트 경쟁", "d": "2026-09-08 Muse 출시, 10월 계정 1,000만 돌파 발표", "src": ["muse", "q3n"]},
+    {"t": "EU 규제 강화", "d": "DSA 사기 광고 예비 위반 판단. 확정 시 전 세계 매출의 최대 6% 벌금 가능", "src": ["dsa", "bbg"]}
+  ],
+  "swot": {
+    "s": [{"t": "일일 활동 사용자 36.4억 명 (Family 기준)", "src": ["q3"]}],
+    "w": [{"t": "매출의 97.6%가 광고", "src": ["q2"]}, {"t": "Reality Labs 분기 손실 $4.62B", "src": ["q2"]}],
+    "o": [{"t": "Muse 에이전트 유료 요금제 (광고 외 매출원)", "src": ["muse"]}],
+    "t": [{"t": "EU DSA 제재 가능성", "src": ["dsa"]}, {"t": "3분기 주 검찰총장 합의 비용 $9.89B", "src": ["q3"]}]
+  },
+  "checks": {
+    "g1": {"hit": false, "ev": "경영진·이사회 개인을 대상으로 한 진행 중 조사는 찾지 못함 (회사 대상 소송·규제는 r5에서 봄)", "src": []},
+    "g2": {"hit": null, "ev": "최근 10-Q의 내부통제 항목을 이번에 직접 읽지 못함", "src": []},
+    "g4": {"hit": false, "ev": "CEO 저커버그, CFO Susan Li(2022-11~) 유지. 2026-01 Dina Powell McCormick 사장 선임은 CEO·CFO 변동 아님", "src": ["li"]},
+    "g5": {"hit": true, "ev": "차등의결권(Class B). 3분기에 저커버그 지배력을 유지하는 무의결권 Class C 신설", "src": ["q3"]},
+    "c1": {"hit": true, "ev": "Family 일일 활동 사용자 36.4억 명", "src": ["q3"]},
+    "c2": {"hit": true, "ev": "사용자 네트워크 효과 (사용자 수 근거, 효과 크기 자체는 수치화 안 됨)", "src": ["q3"]},
+    "c4": {"hit": true, "ev": "Muse AI 에이전트 2026-09-08 출시", "src": ["muse"]},
+    "c5": {"hit": true, "ev": "광고주가 메타 대체 광고망을 직접 만드는 구조는 아님 (판단, 직접 근거 없음)", "src": []},
+    "r1": {"hit": true, "ev": "광고 97.6% (2분기)", "src": ["q2"]},
+    "r2": {"hit": null, "ev": "10-K의 고객 집중도 문구를 이번에 확인하지 못함", "src": []},
+    "r3": {"hit": null, "ev": "주요 시장의 새 영업 제한은 이번 조사에서 찾지 못했으나 체계적으로 확인하지 않음", "src": []},
+    "r4": {"hit": false, "ev": "단일 핵심 공급처 의존은 찾지 못함 (AI 칩은 NVIDIA 외 자체 MTIA 병행)", "src": ["asic"]},
+    "r5": {"hit": true, "ev": "EU DSA 예비 위반 판단 (2026-12-03)", "src": ["dsa", "bbg"]}
+  }
+}

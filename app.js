@@ -556,16 +556,41 @@ const MET = {
   rev: {l: '매출 증가율 (최근 4개 분기 vs 1년 전)', dir: 'high', cuts: [[0.3, 5], [0.15, 4], [0.05, 3], [0, 2], [-0.1, 1]], f: v => pct(v * 100), crit: '+30% 이상 5 · +15% 4 · +5% 3 · 0% 2 · −10% 1 · 미만 0'},
   opm: {l: '영업이익률', dir: 'high', cuts: [[0.3, 5], [0.2, 4], [0.12, 3], [0.06, 2], [1e-9, 1]], f: v => num(v * 100, 1) + '%', crit: '30% 이상 5 · 20% 4 · 12% 3 · 6% 2 · 0 초과 1 · 이하 0'},
   roe: {l: 'ROE (순이익 / 자본)', dir: 'high', cuts: [[0.25, 5], [0.15, 4], [0.1, 3], [0.05, 2], [1e-9, 1]], f: v => num(v * 100, 1) + '%', crit: '25% 이상 5 · 15% 4 · 10% 3 · 5% 2 · 0 초과 1 · 이하 0'},
-  nt:  {l: '최근 12개월 공시 지연(NT 10-Q/10-K)', crit: '없음 5 · 있음 1'},
+};
+// 정성 체크: 뉴스·공시로 사실 여부만 판정 (qual/<종목>.json). auto = 재무에서 자동 판정.
+// mode minus = 5점에서 시작해 해당하면 감점, plus = 0점에서 해당하면 가점. 최저 0, 최고 5.
+const QCHK = {
+  gov: {mode: 'minus', list: [
+    {id: 'g1', l: '경영진·이사회 대상 조사·소송·내부조사 진행 중', pt: 2},
+    {id: 'g2', l: '최근 12개월 내부통제 중대한 취약점 공시', pt: 1},
+    {id: 'g3', l: '최근 12개월 공시 지연(NT 10-Q/10-K)', pt: 1, auto: true},
+    {id: 'g4', l: '최근 12개월 CEO·CFO 교체·사임', pt: 1},
+    {id: 'g5', l: '차등의결권·지배주주 구조 (소액주주 견제 약함)', pt: 1},
+  ]},
+  moat: {mode: 'plus', list: [
+    {id: 'c1', l: '주력 시장 1위 (출처 있는 점유율·규모 근거)', pt: 1},
+    {id: 'c2', l: '전환 비용·생태계·네트워크 효과', pt: 1},
+    {id: 'c3', l: '매출총이익률 50% 이상 (가격 결정력 대리지표)', pt: 1, auto: true},
+    {id: 'c4', l: '최근 12개월 새 세대 제품 출시·출하', pt: 1},
+    {id: 'c5', l: '주요 고객이 대체재를 직접 만들지 않음', pt: 1},
+  ]},
+  biz: {mode: 'minus', list: [
+    {id: 'r1', l: '한 사업부문이 매출의 70% 이상', pt: 1},
+    {id: 'r2', l: '고객 한 곳이 매출의 10% 이상', pt: 1},
+    {id: 'r3', l: '주요 시장에 새 규제·수출 제한', pt: 1},
+    {id: 'r4', l: '대체하기 어려운 단일 핵심 공급처', pt: 1},
+    {id: 'r5', l: '규제 당국 제재 절차 진행 중 (예비 판단 이상)', pt: 1},
+  ]},
 };
 const ITEMS = [
   {k: 'fin', l: '재무 안정성', w: 25, m: ['de', 'cr', 'fcf']},
   {k: 'grow', l: '성장성', w: 15, m: ['rev']},
-  {k: 'prof', l: '수익성 (해자 대리지표)', w: 20, m: ['opm', 'roe']},
-  {k: 'risk', l: '공시·위험', w: 15, m: ['nt']},
-  {k: 'gov', l: '경영진·거버넌스', w: 15, m: [], why: '숫자로 잴 기준이 없어 점수에서 제외'},
-  {k: 'prod', l: '제품·서비스', w: 10, m: [], why: '숫자로 잴 기준이 없어 점수에서 제외'},
+  {k: 'prof', l: '수익성', w: 20, m: ['opm', 'roe']},
+  {k: 'gov', l: '경영진·거버넌스', w: 15, q: 'gov'},
+  {k: 'moat', l: '경쟁우위·제품', w: 15, q: 'moat'},
+  {k: 'biz', l: '사업 위험', w: 10, q: 'biz'},
 ];
+const QUAL_STALE_DAYS = 90;
 const GRADE = s => s >= 85 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : 'D';
 function cutScore(m, v) {
   const d = MET[m];
@@ -590,15 +615,40 @@ function metricValue(m, fi) {
     if (b.equity && b.equity.val <= 0) return {v: null, s: 0, txt: '자본잠식'};
     return fin(r.roe) ? {v: r.roe} : null;
   }
-  if (m === 'nt') {
-    if (!Array.isArray(fi.late_filings_12m)) return null;
-    const n = fi.late_filings_12m.length;
-    return {v: n, s: n ? 1 : 5, txt: n ? fi.late_filings_12m.map(x => `${x.form} ${x.date}`).join(', ') : '없음'};
-  }
   return null;
 }
-function quality(fi) {
+// 정성 체크 하나 → {hit: true/false/null, ev, src, auto}
+function qualCheck(c, fi, ql) {
+  if (c.id === 'g3') {
+    if (!fi || !Array.isArray(fi.late_filings_12m)) return {hit: null, ev: '이 시장은 자동 확인하지 않음', src: [], auto: true};
+    const L = fi.late_filings_12m;
+    return {hit: L.length > 0, ev: L.length ? L.map(x => `${x.form} ${x.date}`).join(', ') : '없음 (SEC 공시 목록)', src: [], auto: true};
+  }
+  if (c.id === 'c3') {
+    const g = fi && fi.ratios ? fi.ratios.gross_margin : null;
+    if (!fin(g)) return {hit: null, ev: '매출총이익 데이터 없음', src: [], auto: true};
+    return {hit: g >= 0.5, ev: `최근 4개 분기 매출총이익률 ${num(g * 100, 1)}%`, src: [], auto: true};
+  }
+  const x = ql && ql.checks ? ql.checks[c.id] : null;
+  if (!x) return {hit: null, ev: ql ? '조사 파일에 항목 없음' : '조사 파일 없음', src: []};
+  return {hit: x.hit === true ? true : x.hit === false ? false : null, ev: x.ev || '', src: x.src || []};
+}
+function qualItem(key, fi, ql) {
+  const def = QCHK[key];
+  const subs = def.list.map(c => ({...c, ...qualCheck(c, fi, ql)}));
+  const known = subs.filter(x => x.hit != null), un = subs.length - known.length;
+  // 판정된 체크가 절반 미만이면 점수에 넣지 않음
+  if (known.length * 2 < subs.length) return {subs, raw: null, un, why: '판정된 체크가 절반 미만'};
+  let raw = def.mode === 'minus' ? 5 : 0;
+  known.forEach(x => { if (x.hit) raw += def.mode === 'minus' ? -x.pt : x.pt; });
+  return {subs, raw: Math.max(0, Math.min(5, raw)), un};
+}
+function quality(fi, ql) {
   const items = ITEMS.map(it => {
+    if (it.q) {
+      const r = qualItem(it.q, fi, ql);
+      return {...it, ...r, pts: r.raw == null ? null : r.raw / 5 * it.w};
+    }
     const subs = it.m.map(m => {
       const mv = metricValue(m, fi);
       if (!mv) return {m, un: true};
@@ -619,6 +669,13 @@ function gpPickOptions() {
   return mineList().filter(m => m.kind === 'stock');
 }
 let gpSel = store.get('sd.gp', '');
+const QL = {};  // 종목 → 정성 조사 파일 (없으면 null)
+async function loadQual(sym) {
+  if (sym in QL) return;
+  QL[sym] = undefined;
+  try { QL[sym] = await getJSON('qual/' + encodeURIComponent(sym) + '.json'); } catch (e) { QL[sym] = null; }
+  if (sym === gpSel) renderGpt();
+}
 $('#gpPick').addEventListener('change', () => { gpSel = $('#gpPick').value; store.set('sd.gp', gpSel); renderGpt(); });
 
 function renderGpt() {
@@ -635,7 +692,9 @@ function renderGpt() {
   let html = '';
 
   // ---- 요약: 네 가지 판정을 따로
-  const Q = fi ? quality(fi) : null;
+  if (!(gpSel in QL)) loadQual(gpSel);
+  const ql = QL[gpSel] || null;
+  const Q = fi ? quality(fi, ql) : null;
   const ph = fi ? (fi.per_hist_5y && fi.per_hist_5y.p50 ? fi.per_hist_5y : fi.per_hist_10y && fi.per_hist_10y.p50 ? fi.per_hist_10y : null) : null;
   const pn = fi && fi.per_now;
   const priceTxt = pn && pn.per ? `${num(pn.per, 1)}배` : '—';
@@ -676,14 +735,16 @@ function renderGpt() {
   // ---- 품질 등급
   html += `<h2 class="mt">2. 기업 품질 등급</h2>`;
   if (Q) {
-    html += `<p class="sub">총점 = Σ(원점수 ÷ 5 × 배점) ÷ 반영된 배점 합 × 100. 미확인 항목은 0점으로 넣지 않고 빼며, 대신 신뢰도를 낮춥니다(반영 80 이상 높음 · 60 이상 보통 · 미만 낮음). 등급 A 85 이상 · B 70 · C 55 · D 미만.</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>항목</th><th class="n">배점</th><th>지표 (값 → 원점수)</th><th class="n">원점수</th><th class="n">환산</th></tr></thead><tbody>${Q.items.map(it => `<tr><td>${esc(it.l)}</td><td class="n">${it.w}</td><td>${it.m.length ? it.subs.map(s => s.un ? `${esc(MET[s.m].l)}: 미확인` : `${esc(MET[s.m].l)}: ${esc(s.txt)} → ${s.s}`).join('<br>') : `<span class="sub">${esc(it.why)}</span>`}</td><td class="n">${it.raw == null ? '미확인' : num(it.raw, 2)}</td><td class="n">${it.pts == null ? '—' : num(it.pts, 1)}</td></tr>`).join('')}
+    html += `<p class="sub">숫자 3개 항목(60점)은 공시 재무로 자동 채점, 정성 3개 항목(40점)은 뉴스·공시로 사실 여부를 판정한 체크리스트로 채점합니다. 총점 = Σ(원점수 ÷ 5 × 배점) ÷ 반영된 배점 합 × 100. 미확인 항목은 0점으로 넣지 않고 빼며, 대신 신뢰도를 낮춥니다(반영 80 이상 높음 · 60 이상 보통 · 미만 낮음). 등급 A 85 이상 · B 70 · C 55 · D 미만.</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>항목</th><th class="n">배점</th><th>지표 (값 → 원점수)</th><th class="n">원점수</th><th class="n">환산</th></tr></thead><tbody>${Q.items.map(it => `<tr><td>${esc(it.l)}${it.q ? '<br><span class="sub">정성</span>' : ''}</td><td class="n">${it.w}</td><td>${it.q ? `${QCHK[it.q].mode === 'minus' ? '5점에서 감점' : '0점에서 가점'}${it.un ? ` · 미확인 ${it.un}개` : ''}${it.why ? ` · ${esc(it.why)}` : ''} (아래 체크리스트)` : it.subs.map(s => s.un ? `${esc(MET[s.m].l)}: 미확인` : `${esc(MET[s.m].l)}: ${esc(s.txt)} → ${s.s}`).join('<br>')}</td><td class="n">${it.raw == null ? '미확인' : num(it.raw, 2)}</td><td class="n">${it.pts == null ? '—' : num(it.pts, 1)}</td></tr>`).join('')}
     <tr><td><b>합계</b></td><td class="n">${Q.wUsed}</td><td></td><td></td><td class="n"><b>${Q.score == null ? '—' : num(Q.score, 1)}</b></td></tr></tbody></table></div>
-    <details class="crit"><summary>원점수 기준표</summary>${Object.values(MET).map(d => info(d.l, d.crit)).join('')}</details>`;
+    <h3 class="mt3">정성 체크리스트</h3>${qualMeta(ql)}${Q.items.filter(it => it.q).map(it => `<h4>${esc(it.l)} <span class="sub">${it.raw == null ? '미확인' : num(it.raw, 0) + ' / 5'}</span></h4><div class="rows">${it.subs.map(c => `<div class="r">${c.hit == null ? tag('un') : c.hit === (QCHK[it.q].mode === 'plus') ? `<span class="tag ok">${c.hit ? '가점' : '감점 없음'}</span>` : `<span class="tag bad">${c.hit ? '감점' : '가점 없음'}</span>`}<div><b>${esc(c.l)} → ${c.hit == null ? '미확인' : c.hit ? `해당 (${QCHK[it.q].mode === 'minus' ? '−' : '+'}${c.pt})` : '해당 없음'}${c.auto ? ' · 자동' : ''}</b><span class="d">${esc(c.ev)}${c.auto ? (c.id === 'g3' ? ' · 출처: SEC 공시 목록' : ' · 출처: 위 1번 재무') : srcLinks(ql, c.src)}</span></div></div>`).join('')}</div>`).join('')}
+    <details class="crit"><summary>원점수 기준표</summary>${Object.values(MET).map(d => info(d.l, d.crit)).join('')}${Object.entries(QCHK).map(([k, d]) => info(ITEMS.find(x => x.q === k).l, d.mode === 'minus' ? '5점에서 시작, 해당 항목마다 감점, 최저 0' : '0점에서 시작, 해당 항목마다 +1, 최고 5', d.list.map(c => `${c.l} (${d.mode === 'minus' ? '−' : '+'}${c.pt})`).join(' · '))).join('')}${info('정성 판정 원칙', '사실만 판정', '해당 여부는 출처가 있는 사실로만 정합니다. 의혹·전망은 해당으로 치지 않습니다. 근거를 못 찾으면 미확인. 판정된 체크가 절반 미만인 항목은 점수에서 뺍니다.')}</details>`;
+    html += qualSections(ql);
   } else html += '<p class="sub">재무가 없어 계산하지 않습니다.</p>';
 
   // ---- 가격
-  html += `<h2 class="mt">3. 가격 (밸류에이션)</h2>`;
+  html += `<h2 class="mt">4. 가격 (밸류에이션)</h2>`;
   if (pn) {
     html += `<div class="rows">${info('현재 PER', pn.per ? `${num(pn.per, 2)}배` : '계산 불가 (EPS ≤ 0)', `${px(pn.price, cur)} (${pn.price_date} 종가) ÷ 최근 4개 분기 EPS ${eps(pn.eps, cur)} (~${pn.eps_end} 종료). 남이 계산한 PER이 아니라 공시 EPS로 직접 계산`)}</div>`;
     const hs = [fi.per_hist_5y, fi.per_hist_10y].filter(Boolean);
@@ -702,20 +763,20 @@ function renderGpt() {
   } else html += '<p class="sub">EPS가 없어 계산하지 않습니다.</p>';
 
   // ---- 시점
-  html += `<h2 class="mt">4. 시점 (가격 추세)</h2><p class="sub">이동평균과 고점만 씁니다. RSI·MACD 같은 지표는 쓰지 않습니다.</p><div class="rows">
+  html += `<h2 class="mt">5. 시점 (가격 추세)</h2><p class="sub">이동평균과 고점만 씁니다. RSI·MACD 같은 지표는 쓰지 않습니다.</p><div class="rows">
     ${info('200일선', fin(a.ma200) ? `${px(a.ma200, cur)} · 현재 ${pct(a.ma200_gap_pct)} (${a.above_ma200 ? '위' : '아래'})` : '—', a.ma200_last_cross_up ? `마지막 상향 돌파 ${a.ma200_last_cross_up}` : '')}
     ${info('고점', `${px(a.ath, cur)} (${a.ath_date})`, `현재 ${pct(a.dd_pct)}`)}
   </div><div class="scroll"><table class="tbl"><thead><tr><th>기간</th><th>기준일 (그날 종가)</th><th class="n">기준가</th><th class="n">수익률</th></tr></thead><tbody>${(a.returns || []).map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.base_date)}</td><td class="n">${px(r.base, cur)}</td><td class="n ${r.pct >= 0 ? 'up' : 'dn'}">${pct(r.pct, 2)}</td></tr>`).join('')}</tbody></table></div><p class="sub">현재가 ${px(a.last, cur)} (${esc(a.asof)} 종가).</p>`;
 
   // ---- 리스크 대비 보상
-  html += `<h2 class="mt">5. 리스크 대비 보상</h2>`;
+  html += `<h2 class="mt">6. 리스크 대비 보상</h2>`;
   html += rr ? `<div class="rows">${info('계산식', '(상단 − 현재가) ÷ (현재가 − 하단)', `하단 = 최근 4개 분기 EPS × 과거 PER 10% 분위 · 상단 = 최근 4개 분기 EPS × 과거 PER 중앙값`)}${rr.lo ? info('하단', px(rr.lo, cur), pct((rr.lo / a.last - 1) * 100)) + info('상단', px(rr.hi, cur), pct((rr.hi / a.last - 1) * 100)) : ''}${info('결과', fin(rr.ratio) ? num(rr.ratio, 2) + ' : 1' : '계산 불가', rr.note)}</div>` : '<p class="sub">EPS 또는 과거 PER 분포가 없어 계산하지 않습니다.</p>';
 
   // ---- 위험·공시
-  html += `<h2 class="mt">6. 위험 (공시)</h2>`;
+  html += `<h2 class="mt">7. 위험 (공시)</h2>`;
   if (fi && Array.isArray(fi.filings_recent)) {
     const late = fi.late_filings_12m || [];
-    html += `<div class="rows">${row(late.length ? 'bad' : 'ok', late.length ? `최근 12개월 공시 지연 ${late.length}건` : '최근 12개월 공시 지연 없음', late.map(x => `${x.form} ${x.date}`).join(', '))}</div><p class="sub">최근 공시: ${esc(fi.filings_recent.map(x => `${x.form} ${x.date}`).join(' · '))}</p><p class="sub">공시 본문(내부통제 취약점, 조사 등)은 자동으로 읽지 않습니다. 사실과 의혹을 구분해 직접 확인하세요.</p>`;
+    html += `<div class="rows">${row(late.length ? 'bad' : 'ok', late.length ? `최근 12개월 공시 지연 ${late.length}건` : '최근 12개월 공시 지연 없음', late.map(x => `${x.form} ${x.date}`).join(', '))}</div><p class="sub">최근 공시: ${esc(fi.filings_recent.map(x => `${x.form} ${x.date}`).join(' · '))}</p><p class="sub">공시 본문(내부통제 취약점, 조사 등)은 자동으로 읽지 않습니다. 정성 체크리스트에 조사한 내용을 반영합니다.</p>`;
   } else html += `<p class="sub">공시 지연 여부: 미확인 (이 시장은 자동 확인하지 않음)</p>`;
 
   // ---- 신뢰도·미확인
@@ -724,11 +785,37 @@ function renderGpt() {
     const age = Math.round((new Date(a.asof) - new Date(fi.ttm.eps.end)) / 864e5);
     if (age > 135) miss.push(`최근 4개 분기의 마지막이 ${fi.ttm.eps.end} 종료 분기로 ${age}일 전입니다. 그 뒤 분기의 정기보고서(10-Q·분기보고서)가 아직 공시되지 않아 반영되지 않았습니다. 실적 발표 보도자료의 숫자는 공시 원본이 아니라서 쓰지 않습니다.`);
   }
-  if (Q) Q.items.forEach(it => { if (it.raw == null) miss.push(`${it.l}: ${it.why || '데이터 없음'}`); });
+  if (Q) Q.items.forEach(it => {
+    if (it.raw == null) miss.push(`${it.l}: ${it.why || '데이터 없음'}`);
+    else if (it.q && it.un) miss.push(`${it.l}: 체크 ${it.un}개 미확인 (${it.subs.filter(c => c.hit == null).map(c => c.l).join(' / ')})`);
+  });
+  if (!ql) miss.push('정성 조사 파일(qual/' + gpSel + '.json)이 없어 경영진·경쟁우위·사업 위험은 자동 판정 항목만 반영');
+  else { const age = Math.round((new Date(a.asof) - new Date(ql.asof)) / 864e5); if (age > QUAL_STALE_DAYS) miss.push(`정성 조사가 ${ql.asof} 기준으로 ${age}일 지났습니다. 다시 조사해야 합니다.`); }
   errs.forEach(e => miss.push(`${e.part}: ${e.error}`));
   (fi && fi.notes || []).forEach(n => miss.push(n));
-  html += `<h2 class="mt">7. 미확인 · 데이터 메모</h2>${miss.length ? `<div class="rows">${miss.map(m => row('un', m, '')).join('')}</div>` : '<p class="sub">없음</p>'}`;
+  html += `<h2 class="mt">8. 미확인 · 데이터 메모</h2>${miss.length ? `<div class="rows">${miss.map(m => row('un', m, '')).join('')}</div>` : '<p class="sub">없음</p>'}`;
   body.innerHTML = html;
+}
+function srcLinks(ql, ids) {
+  if (!ql || !ids || !ids.length) return ' · 출처 없음';
+  return ' · ' + ids.map(id => { const s = ql.src && ql.src[id]; return s ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}${s.d ? ' (' + esc(s.d) + ')' : ''}</a>` : esc(id); }).join(' · ');
+}
+function qualMeta(ql) {
+  if (!ql) return '<p class="sub">정성 조사 파일이 없습니다. 자동 판정 체크(공시 지연, 매출총이익률)만 반영합니다.</p>';
+  return `<p class="sub">조사 기준일 ${esc(ql.asof)} · ${esc(ql.by || '')}. ${QUAL_STALE_DAYS}일이 지나면 다시 조사 대상으로 표시합니다.</p>`;
+}
+function qualSections(ql) {
+  if (!ql) return '';
+  let h = `<h2 class="mt">3. 사업 분석 (정성)</h2><p class="sub">점수에 들어가지 않는 참고 정리입니다. 모든 줄에 출처를 붙였고, 출처가 없으면 '출처 없음'으로 표시합니다.</p>`;
+  const seg = ql.segments || [];
+  if (seg.length) h += `<h3 class="mt3">사업 부문</h3><div class="scroll"><table class="tbl"><thead><tr><th>부문</th><th class="n">값</th><th class="n">비중</th><th>기간</th><th>메모 · 출처</th></tr></thead><tbody>${seg.map(x => `<tr><td>${esc(x.name)}</td><td class="n">${esc(x.val || '—')}</td><td class="n">${fin(x.share) ? num(x.share * 100, 1) + '%' : '—'}</td><td>${esc(x.period || '')}</td><td>${esc(x.note || '')}${srcLinks(ql, x.src)}</td></tr>`).join('')}</tbody></table></div>`;
+  const cp = ql.competitors || [];
+  if (cp.length) h += `<h3 class="mt3">경쟁사</h3><div class="scroll"><table class="tbl"><thead><tr><th>경쟁사</th><th>영역</th><th>내용 · 출처</th></tr></thead><tbody>${cp.map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.area || '')}</td><td>${esc(x.note || '')}${srcLinks(ql, x.src)}</td></tr>`).join('')}</tbody></table></div>`;
+  const tr = ql.trends || [];
+  if (tr.length) h += `<h3 class="mt3">시장 동향</h3><div class="rows">${tr.map(x => `<div class="r info"><span class="k">${esc(x.t)}</span><div><span class="d">${esc(x.d || '')}${srcLinks(ql, x.src)}</span></div></div>`).join('')}</div>`;
+  const sw = ql.swot;
+  if (sw) h += `<h3 class="mt3">SWOT</h3><div class="scroll"><table class="tbl"><tbody>${[['s', '강점'], ['w', '약점'], ['o', '기회'], ['t', '위협']].map(([k, l]) => `<tr><td>${l}</td><td>${(sw[k] || []).map(x => `${esc(x.t)}<span class="sub">${srcLinks(ql, x.src)}</span>`).join('<br>') || '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  return h;
 }
 function riskReward(fi, a, ph) {
   if (!fi || !fi.per_now || !(fi.per_now.eps > 0) || !ph) return null;
@@ -745,7 +832,7 @@ const RULES = [
   ['목표 수익률', '연 15%. 나스닥100 비중을 높이는 방향, 레버리지는 쓰지 않음', '15%는 "가능한 결과의 최상단"(1998). 기대수익 ≈ GDP 성장 + 인플레이션 + 배당(1999)', '기준 없음 (종목 단위 분석)'],
   ['매수 시점', '지수: P1 급등일 금지, P2 10개월선·코스피 −30%, P3 하락장 단계', '타이밍 없이 오래 나눠 산다(1993, 2013). 들락날락은 실수(2012)', '200일선·고점 대비로 추세만 표시. 판정은 하지 않음'],
   ['가격 판단', '지수 규칙에는 가격(밸류에이션) 기준 없음', '적정 가격의 훌륭한 기업. 지수는 가격 무관 적립', '현재 PER과 과거 PER 분포, 민감도 표. 적정가 한 점 없음'],
-  ['기업 품질', '개별주는 산 이유를 적고 깨지면 판다(P5)', '능력 범위, 정직한 경영진, 오래가는 경쟁우위', '재무 안정성·성장성·수익성·공시 위험 4개 항목 숫자 채점'],
+  ['기업 품질', '개별주는 산 이유를 적고 깨지면 판다(P5)', '능력 범위, 정직한 경영진, 오래가는 경쟁우위', '숫자 3개(재무 안정성·성장성·수익성) + 정성 3개(경영진·거버넌스, 경쟁우위·제품, 사업 위험) 체크리스트. 정성은 출처 있는 사실로만 판정'],
   ['레버리지', '합계 5% 이하, 사이클 자산 금지(P4, P7)', '0%. "no aid from leverage"(1987)', '부채/자본 비율로 기업 단위만 봄'],
   ['비중·배분', '주식 85~90%, 테마 10%, BTC 7%(P5, P8)', '순자산 80% 이상 주식(2021). 90/10 권고(2013)', '다루지 않음'],
   ['차트·신호', '10개월선, 200일선, FTD', '가격 신호로는 성공 못 함(1987)', '200일선·기간 수익률만. RSI·MACD 안 씀'],

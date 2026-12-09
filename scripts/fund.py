@@ -140,6 +140,25 @@ def per_history(rows, eps_ttm, years=5):
             "min": s[0], "max": s[-1], "_sorted": s}
 
 
+def derive_gross(series):
+    """매출총이익 태그가 없거나 오래됐으면 매출 − 매출원가로 분기별 계산. 같은 종료일만 짝지음."""
+    rv, co, gr = series.get("revenue") or {}, series.get("cost") or {}, series.get("gross") or {}
+    if not rv or not co or (gr and max(gr) >= max(rv)):
+        return None
+    out = {}
+    for e, r in rv.items():
+        c = co.get(e)
+        if not c:
+            continue
+        out[e] = {"val": r["val"] - c["val"], "filed": max(r["filed"], c["filed"]),
+                  "first": max(r.get("first", r["filed"]), c.get("first", c["filed"])),
+                  "derived": r["derived"] or c["derived"], "start": r.get("start")}
+    if not out:
+        return None
+    series["gross"] = out
+    return "매출 − 매출원가(" + "CostOfRevenue 계열" + ")로 계산"
+
+
 def summarize(series, inst, rows, splits, extra):
     """원천별로 모은 값 → 화면용 요약. series: {metric: quarters dict}, inst: {metric: [(end, val, filed)]}"""
     out = {"quarters": {}, "ttm": {}, "ttm_prev": {}, "bs": {}, "notes": []}
@@ -219,6 +238,7 @@ def summarize(series, inst, rows, splits, extra):
 SEC_CONCEPTS = {
     "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet", "RevenueFromContractWithCustomerIncludingAssessedTax"],
     "gross": ["GrossProfit"],
+    "cost": ["CostOfRevenue", "CostOfGoodsAndServicesSold", "CostOfGoodsSold"],
     "op": ["OperatingIncomeLoss"],
     "net": ["NetIncomeLoss", "ProfitLoss"],
     "eps": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted", "EarningsPerShareBasic"],
@@ -300,6 +320,9 @@ def fetch_sec(ticker, rows, splits):
                 best = (le, nm, q)
         if best:
             series[m], used[m] = best[2], best[1]
+    gross_note = derive_gross(series)
+    if gross_note:
+        used["gross"] = gross_note
     inst = {}
     for m, names in SEC_INSTANT.items():
         best = None

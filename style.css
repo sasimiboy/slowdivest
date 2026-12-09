@@ -119,3 +119,5 @@ details.crit summary{cursor:pointer;color:var(--mute)}
 code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:5px}
 .foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 @media(max-width:760px){.pickrow{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}.rt>div.gp::before{content:"GPT 방식 · ";color:var(--teal)}}
+#gpBody h4{margin:14px 0 4px;font:600 14px Inter,"Noto Sans KR",sans-serif;color:var(--teal)}
+#gpBody .r .d a{color:var(--teal)}
