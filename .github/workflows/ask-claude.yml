@@ -55,6 +55,9 @@ jobs:
             echo "구독 토큰(CLAUDE_CODE_OAUTH_TOKEN)이 등록되지 않았습니다." > "$RUNNER_TEMP/answer.md"
             exit 0
           fi
+          # 복사할 때 섞인 줄바꿈·공백 제거 (터미널 폭에서 토큰이 두 줄로 잘려 복사되는 경우)
+          CLAUDE_CODE_OAUTH_TOKEN=$(printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')
+          export CLAUDE_CODE_OAUTH_TOKEN
           DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Bash"]}}'
           set +e
           claude -p \
