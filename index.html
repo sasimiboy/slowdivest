@@ -82,11 +82,13 @@
     <div id="stockHead"></div>
     <div id="lensWrap" hidden>
       <div class="seg" id="lensTabs" role="tablist" aria-label="관점">
+        <button type="button" role="tab" data-lens="rep"><i class="ld ai"></i>분석 보고서</button>
         <button type="button" role="tab" data-lens="judge"><i class="ld gp"></i>매수 판단</button>
         <button type="button" role="tab" data-lens="us"><i class="ld us"></i>우리 규칙</button>
         <button type="button" role="tab" data-lens="bz"><i class="ld bz"></i>버핏</button>
       </div>
-      <div id="lensJudge" class="lens lens-gp">
+      <div id="lensRep" class="lens"><div id="repBody"></div></div>
+      <div id="lensJudge" class="lens lens-gp" hidden>
         <p class="lensnote">기업 품질 · 가격 · 시점 · 위험을 따로 판정하고 합치지 않습니다. 계산식은 고정입니다.</p>
         <select id="gpPick" hidden aria-hidden="true"></select><p id="gpMeta" hidden></p>
         <div id="gpBody"></div>

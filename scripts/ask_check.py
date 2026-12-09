@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Claude가 바꾼 파일 가운데 반영할 것만 고른다.
 
-허용: track/<코드>.json (정해진 4개 키), qual/<키>.json (JSON 객체, symbol 일치).
+허용: track/<코드>.json (정해진 4개 키), qual/<키>.json (JSON 객체, symbol 일치),
+      report/<키>.md (Markdown 보고서, 300KB 이하, HTML 태그 없음).
 허용한 파일 경로를 한 줄에 하나씩 출력한다. 나머지는 경고만 남긴다.
 """
 import json
@@ -10,6 +11,8 @@ import subprocess
 import sys
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,14}\.json$")
+MDNAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,14}\.md$")
+TAG = re.compile(r"<\s*/?\s*(script|iframe|object|embed|style|img|svg|link|meta|form|input|a)\b", re.I)
 
 
 def changed():
@@ -44,10 +47,32 @@ def ok_qual(path, d):
     return ""
 
 
+def ok_report(path):
+    try:
+        raw = open(path, "rb").read()
+        txt = raw.decode("utf-8")
+    except Exception:  # noqa: BLE001
+        return "UTF-8 아님"
+    if len(raw) > 300_000:
+        return "300KB 초과"
+    if len(txt.strip()) < 200:
+        return "내용이 너무 짧음"
+    if TAG.search(txt):
+        return "HTML 태그 포함"
+    return ""
+
+
 def main():
     keep = []
     for st, path in changed():
         top, _, name = path.partition("/")
+        if top == "report" and "/" not in name and MDNAME.match(name) and "D" not in st:
+            why = ok_report(path)
+            if why:
+                print(f"반영 안 함({why}): {path}", file=sys.stderr)
+            else:
+                keep.append(path)
+            continue
         if top not in ("track", "qual") or "/" in name or not NAME.match(name) or "D" in st:
             print(f"반영 안 함: {path}", file=sys.stderr)
             continue

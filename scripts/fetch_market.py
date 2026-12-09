@@ -179,6 +179,98 @@ def period_returns(rows):
     return out
 
 
+def _ema(vals, n):
+    k, out, e = 2 / (n + 1), [], None
+    for v in vals:
+        e = v if e is None else v * k + e * (1 - k)
+        out.append(e)
+    return out
+
+
+def _wilder(vals, n):
+    """Wilder 평활 (RSI·ATR·ADX용). 처음 n개 평균에서 시작."""
+    if len(vals) < n:
+        return []
+    out = [sum(vals[:n]) / n]
+    for v in vals[n:]:
+        out.append((out[-1] * (n - 1) + v) / n)
+    return out
+
+
+def tech(rows):
+    """기술적 지표. 일봉 종가·고가·저가·거래량으로 계산 (Yahoo는 분할 반영 값)."""
+    if len(rows) < 130:
+        return None
+    rows = rows[-400:]
+    c = [r["c"] for r in rows]
+    h = [r.get("h", r["c"]) for r in rows]
+    lo = [r.get("l", r["c"]) for r in rows]
+    v = [r.get("v", 0) for r in rows]
+    last = c[-1]
+    r2 = lambda x, n=2: None if x is None else round(x, n)
+    # RSI 14
+    ch = [c[i] - c[i - 1] for i in range(1, len(c))]
+    ag, al = _wilder([max(x, 0) for x in ch], 14), _wilder([max(-x, 0) for x in ch], 14)
+    rsi = 100.0 if al[-1] == 0 else 100 - 100 / (1 + ag[-1] / al[-1])
+    # MACD 12/26/9
+    m = [a - b for a, b in zip(_ema(c, 12), _ema(c, 26))]
+    sig = _ema(m, 9)
+    hist = [a - b for a, b in zip(m, sig)]
+    cross = None
+    for i in range(len(hist) - 1, len(hist) - 120, -1):
+        if (hist[i] > 0) != (hist[i - 1] > 0):
+            cross = {"date": rows[i]["d"], "dir": "상향" if hist[i] > 0 else "하향"}
+            break
+    # 이동평균
+    ma = {}
+    for n in (20, 60, 120, 200):
+        if len(c) >= n:
+            s = sum(c[-n:]) / n
+            ma[str(n)] = {"v": r2(s, 4), "gap_pct": r2((last / s - 1) * 100)}
+    # 볼린저 20, 2σ
+    w = c[-20:]
+    mu = sum(w) / 20
+    sd = (sum((x - mu) ** 2 for x in w) / 20) ** 0.5
+    up, dn = mu + 2 * sd, mu - 2 * sd
+    # ATR 14
+    tr = [max(h[i] - lo[i], abs(h[i] - c[i - 1]), abs(lo[i] - c[i - 1])) for i in range(1, len(c))]
+    atr = _wilder(tr, 14)[-1]
+    # ADX 14
+    pdm = [max(h[i] - h[i - 1], 0) if h[i] - h[i - 1] > lo[i - 1] - lo[i] else 0 for i in range(1, len(c))]
+    ndm = [max(lo[i - 1] - lo[i], 0) if lo[i - 1] - lo[i] > h[i] - h[i - 1] else 0 for i in range(1, len(c))]
+    tr14, p14, n14 = _wilder(tr, 14), _wilder(pdm, 14), _wilder(ndm, 14)
+    pdi = [100 * p / t if t else 0 for p, t in zip(p14, tr14)]
+    ndi = [100 * n / t if t else 0 for n, t in zip(n14, tr14)]
+    dx = [100 * abs(a - b) / (a + b) if a + b else 0 for a, b in zip(pdi, ndi)]
+    adx = _wilder(dx, 14)[-1]
+    # OBV: 20일 변화 방향과 60일 대비
+    obv, o = [], 0.0
+    for i in range(len(c)):
+        if i:
+            o += v[i] if c[i] > c[i - 1] else -v[i] if c[i] < c[i - 1] else 0
+        obv.append(o)
+    vol20 = sum(v[-21:-1]) / 20 if len(v) > 21 else None
+    y = rows[-252:]
+    hi = max(y, key=lambda r: r.get("h", r["c"]))
+    lw = min(y, key=lambda r: r.get("l", r["c"]))
+    return {
+        "asof": rows[-1]["d"],
+        "rsi14": r2(rsi, 1),
+        "macd": {"line": r2(m[-1], 4), "signal": r2(sig[-1], 4), "hist": r2(hist[-1], 4), "last_cross": cross},
+        "ma": ma,
+        "bb20": {"upper": r2(up, 4), "lower": r2(dn, 4), "pct_b": r2((last - dn) / (up - dn) if up > dn else None, 2),
+                 "width_pct": r2((up - dn) / mu * 100 if mu else None)},
+        "atr14": r2(atr, 4), "atr14_pct": r2(atr / last * 100),
+        "adx14": r2(adx, 1), "pdi14": r2(pdi[-1], 1), "ndi14": r2(ndi[-1], 1),
+        "obv": {"chg20": "상승" if obv[-1] > obv[-21] else "하락", "chg60": "상승" if obv[-1] > obv[-61] else "하락"},
+        "vol": {"last": r2(v[-1], 0), "avg20": r2(vol20, 0), "ratio": r2(v[-1] / vol20 if vol20 else None),
+                "prev_date": rows[-2]["d"], "prev_ratio": r2(v[-2] / (sum(v[-22:-2]) / 20) if len(v) > 22 and sum(v[-22:-2]) else None),
+                "note": "마지막 봉은 장중이면 거래량이 덜 쌓인 값"},
+        "w52": {"high": r2(hi.get("h", hi["c"]), 4), "high_date": hi["d"], "low": r2(lw.get("l", lw["c"]), 4), "low_date": lw["d"],
+                "from_high_pct": r2((last / hi.get("h", hi["c"]) - 1) * 100), "from_low_pct": r2((last / lw.get("l", lw["c"]) - 1) * 100)},
+    }
+
+
 def analyze(rows):
     closes = [r["c"] for r in rows]
     last, prev = rows[-1], rows[-2]
@@ -221,6 +313,7 @@ def analyze(rows):
         "returns": period_returns(rows),
         "history_from": rows[0]["d"],
         "spark": [[r["d"], round(r["c"], 4)] for r in rows[-260:]],
+        "tech": tech(rows),
     }
 
 

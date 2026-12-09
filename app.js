@@ -950,10 +950,8 @@ function trackLink(r) {
 }
 function researchPrompt(r) {
   const k = keyOf(r) || r.code;
-  return `[slowdivest 조사 요청] ${r.name} (${k}, ${r.mkt === 'US' ? '미국' : '한국'})
-1. 정성 조사 → qual/${k}.json: 경영진·거버넌스 / 경쟁우위·제품 / 사업 위험 체크리스트, 사업 부문·경쟁사·시장 동향·SWOT. 모든 항목에 출처와 날짜.
-2. 버핏 시각 → 같은 파일의 buffett 항목: 주주서한 원칙(연도 인용)으로 이 종목을 어떻게 볼지. 숫자는 매수 판단 탭 데이터 사용.
-${keyOf(r) ? '' : '3. 아직 추적 전이면 track/ 파일도 추가해서 숫자 수집.\n'}조사 후 저장소에 커밋.`;
+  return `${r.name} (${k}, ${r.mkt === 'US' ? '미국' : '한국'}) 종합 분석 보고서를 써 줘.
+재무 → 업계 → 경영진·거버넌스 → 해자 → 제품 → 가격 추세·기술적 지표·거래량 → 뉴스 → 투자자 심리 → 거시·정책·글로벌·경기 사이클 → 종합 판결(기업 품질 / 주식 매수 매력 분리) 순서로, 표와 출처를 붙여서.${keyOf(r) ? '' : '\n아직 수집 전인 종목이니 숫자 수집도 시작해 줘.'}`;
 }
 function stockBrief(sym) {
   if (!sym) return '';
@@ -998,7 +996,10 @@ function md(src) {
   const close = () => { if (list) { out.push(list === 'table' ? '</table></div>' : `</${list}>`); list = null; } };
   for (const raw of String(src || '').split('\n')) {
     const l = raw.trimEnd(); let m;
-    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); out.push(`<h4>${inline(m[2])}</h4>`); }
+    if (/^\s*```/.test(l)) { if (list === 'pre') close(); else { close(); out.push('<pre>'); list = 'pre'; } continue; }
+    if (list === 'pre') { out.push(esc(raw) + '\n'); continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { close(); const n = m[1].length; out.push(`<h${n + 1} class="m${n}">${inline(m[2])}</h${n + 1}>`); }
+    else if ((m = l.match(/^\s*>\s?(.*)/))) { if (list !== 'blockquote') { close(); out.push('<blockquote>'); list = 'blockquote'; } if (m[1].trim()) out.push(`<p>${inline(m[1])}</p>`); }
     else if ((m = l.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); out.push('<ul>'); list = 'ul'; } out.push(`<li>${inline(m[1])}</li>`); }
     else if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); out.push('<ol>'); list = 'ol'; } out.push(`<li>${inline(m[1])}</li>`); }
     else if (/^\s*\|/.test(l)) {
@@ -1079,6 +1080,7 @@ async function jobTick() {
         j.state = t.state; j.done_at = Date.now();
         toast(t.state === 'done' ? `답변 도착 · ${j.title}` : `실패 · ${j.title}`, {label: '보기', fn: () => openChat(j.n)});
         if (j.kind === 'research' && j.sym) { Object.keys(QL).forEach(k => { if (symMatch(k, j.sym)) delete QL[k]; }); load(); setTimeout(load, 4 * 60 * 1000); }
+        if (j.sym) { const drop = () => { Object.keys(RP).forEach(k => { if (symMatch(k, j.sym)) delete RP[k]; }); renderStock(); }; drop(); setTimeout(drop, 90 * 1000); setTimeout(drop, 4 * 60 * 1000); }
         renderFeed();
       }
       if (chatN === j.n) renderChat(t);
@@ -1134,7 +1136,7 @@ async function researchStart(r) {
   try {
     const iss = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: `[조사] ${r.name} (${k})`, body: researchPrompt(r), labels: ['ask']}});
     jobAdd(iss.number, `${r.name} 조사`, 'research', qualKey(r) || r.code);
-    toast(`${r.name} 조사를 맡겼습니다 · 보통 5~15분`, {label: '진행 보기', fn: () => openChat(iss.number)});
+    toast(`${r.name} 분석을 맡겼습니다 · 보통 15~40분`, {label: '진행 보기', fn: () => openChat(iss.number)});
     renderStock(); renderWatch(); renderFeed();
   } catch (e) { toast(ghErr(e)); }
 }
@@ -1173,7 +1175,7 @@ function renderChat(t) {
   body.innerHTML = t.msgs.map(m => m.who === 'bot'
     ? `<article class="bmsg bot"><span class="who">Claude · ${esc(rel(m.at))}</span>${md(m.body)}</article>`
     : `<article class="bmsg me"><span class="who">나 · ${esc(rel(m.at))}</span><p>${esc(m.body.split('\n\n관련 종목 데이터:')[0]).replace(/\n/g, '<br>')}</p></article>`).join('')
-    + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 1~5분, 조사는 5~15분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p></article>` : '');
+    + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 질문은 2~10분, 종목 분석은 15~40분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p></article>` : '');
   if (atEnd || t.state === 'run') body.scrollTop = body.scrollHeight;
   $('#chatMore').disabled = $('#chatSend').disabled = !GH.ok() || t.state === 'run';
   $('#chatMore').placeholder = !GH.ok() ? 'GitHub 연결 후 이어서 물을 수 있습니다' : t.state === 'run' ? '답이 끝나면 이어서 물을 수 있습니다' : '이어서 묻기';
@@ -1268,8 +1270,8 @@ function watchCard(m) {
   const J = judgeCore(m.symbol), a = J.a, rj = researchJob(m.symbol), ready = QL[m.symbol] !== undefined;
   const q = !ready ? '…' : J.Q && J.Q.grade ? `${J.Q.grade} ${Math.round(J.Q.score)}` : '—';
   const per = J.pos != null ? `하위 ${Math.round(J.pos * 100)}%` : J.pn && J.pn.per ? num(J.pn.per, 1) + '배' : '—';
-  const status = rj ? `<span class="live">${SPIN}조사 중 <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></span>`
-    : J.ql ? `<span>조사 ${agoTxt(J.ql.asof)}</span>` : '<span class="faint">조사 없음</span>';
+  const status = rj ? `<span class="live">${SPIN}분석 중 <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></span>`
+    : J.ql ? `<span>분석 ${agoTxt(J.ql.asof)}</span>` : '<span class="faint">분석 없음</span>';
   return `<button class="wcard" data-open="${esc(m.symbol)}">
     <span class="wtop"><b>${esc(m.label || m.symbol)}</b><span class="own ${m.own}">${m.own === 'mine' ? '보유' : '추적'}</span></span>
     <span class="wsym">${esc(m.symbol)}</span>
@@ -1299,7 +1301,38 @@ async function renderFeed() {
 function renderHome() { if (!$('#home')) return; renderToday(); renderWatch(); renderJobs(); }
 
 // ---------- 종목 ----------
-let lens = store.get('sd.lens', 'judge');
+let lens = store.get('sd.lens2', 'rep');
+// Claude 분석 보고서 (report/<키>.md). undefined = 불러오는 중, null = 없음
+const RP = {};
+async function loadReport(k) {
+  if (k in RP) return;
+  RP[k] = undefined;
+  try { const r = await fetch('report/' + encodeURIComponent(k) + '.md?t=' + Date.now(), {cache: 'no-store'}); RP[k] = r.ok ? await r.text() : null; } catch (e) { RP[k] = null; }
+  renderStock();
+}
+function renderReport(r, k, qk, S) {
+  const box = $('#repBody'); if (!box) return;
+  const rp = RP[qk];
+  if (rp === undefined) { box.innerHTML = '<div class="panel"><i class="sk"></i><i class="sk"></i><i class="sk short"></i></div>'; return; }
+  const live = S.rj ? `<button class="pill live" data-chat="${S.rj.n}">${SPIN}Claude가 새 보고서를 쓰는 중 · <span data-since="${S.rj.since || S.rj.at}">${clock(Date.now() - (S.rj.since || S.rj.at))}</span></button>` : '';
+  if (!rp) {
+    box.innerHTML = `<div class="panel emptyc"><b>${S.rj ? 'Claude가 분석 보고서를 쓰는 중입니다' : '아직 분석 보고서가 없습니다'}</b><p class="sub">재무 · 업계 · 경영진 · 해자 · 제품 · 기술적 지표 · 뉴스 · 심리 · 거시 · 정책을 순서대로 조사하고, 기업 품질과 주식 매수 매력을 따로 판결합니다. 보통 15~40분 걸리고, 끝나면 여기와 답변 패널에 올라옵니다.</p>${live || `<button class="primary" data-act="research">분석 보고서 받기</button>`}${S.rj ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+    return;
+  }
+  const tmp = document.createElement('div'); tmp.innerHTML = md(rp);
+  const hs = [...tmp.querySelectorAll('h3.m2')];
+  hs.forEach((h, i) => { h.id = 'rp' + i; });
+  const toc = hs.map((h, i) => `<a href="#rp${i}" data-jump="rp${i}">${esc(h.textContent.replace(/^PART\s+([IVXLC~]+)\.?\s*/, '$1 · ').slice(0, 28))}</a>`).join('');
+  box.innerHTML = `<div class="repbar">${live}<span class="sub">Claude 분석 보고서 · 사실마다 출처 링크</span>${S.rj ? '' : '<button class="sm" data-act="research">다시 분석</button>'}</div>`
+    + (toc ? `<nav class="reptoc" aria-label="보고서 목차">${toc}</nav>` : '')
+    + `<article class="panel rep">${tmp.innerHTML}</article>`;
+}
+$('#repBody').addEventListener('click', async e => {
+  const j = e.target.closest('[data-jump]');
+  if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  const b = e.target.closest('[data-act=research]'); if (!b || !qSel) return;
+  b.disabled = true; await researchStart(qSel); b.disabled = false;
+});
 function openStock(r) {
   qSel = {mkt: r.mkt, code: r.code, name: r.name}; store.set('sd.q', qSel);
   if (location.hash !== '#stock') location.hash = '#stock'; else route();
@@ -1309,9 +1342,9 @@ function stockHeadStatus(r, k, ql) {
   const qk = qualKey(r) || r.code, rj = researchJob(qk), pend = PEND.find(p => p.code === r.code);
   const st = [];
   if (pend) st.push(`<span class="pill live">${SPIN}숫자 수집 중 <span data-since="${pend.at}">${clock(Date.now() - pend.at)}</span></span>`);
-  if (rj) st.push(`<button class="pill live" data-chat="${rj.n}">${SPIN}Claude 조사 중 · ${PHASE[rj.phase] ? PHASE[rj.phase].split(' · ')[0] : '접수됨'} <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></button>`);
-  else if (ql) st.push(`<span class="pill">정성 조사 ${esc(agoTxt(ql.asof))}${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}</span>${ql.buffett ? '<span class="pill">버핏 시각 있음</span>' : ''}`);
-  else if (k) st.push('<span class="pill faint">정성 조사 없음 · 품질 점수 일부만 반영</span>');
+  if (rj) st.push(`<button class="pill live" data-chat="${rj.n}">${SPIN}Claude 분석 중 · ${PHASE[rj.phase] ? PHASE[rj.phase].split(' · ')[0] : '접수됨'} <span data-since="${rj.since || rj.at}">${clock(Date.now() - (rj.since || rj.at))}</span></button>`);
+  else if (ql) st.push(`<span class="pill">분석 ${esc(agoTxt(ql.asof))}${daysAgo(ql.asof) > QUAL_STALE_DAYS ? ' · 재조사 필요' : ''}</span>${ql.buffett ? '<span class="pill">버핏 시각 있음</span>' : ''}`);
+  else if (k) st.push('<span class="pill faint">분석 보고서 없음</span>');
   return {html: st.join(''), rj, pend};
 }
 function renderStockStatus() {
@@ -1327,6 +1360,7 @@ function renderStock() {
   if (!r) { head.innerHTML = '<div class="panel emptyc"><b>종목을 고르세요</b><p class="sub">위 검색칸이나 관심 종목에서 고릅니다. 보유하지 않은 종목도 됩니다.</p></div>'; wrap.hidden = true; return; }
   const a = k ? mk(k) : null, qk = qualKey(r) || r.code;
   if (qualKey(r) && !(qk in QL)) loadQual(qk);
+  if (!(qk in RP)) loadReport(qk);
   const ql = QL[qk] || null, S = stockHeadStatus(r, k, ql);
   const own = k ? (mineList().some(m => m.symbol === k) ? 'mine' : trackList().some(m => m.symbol === k) ? 'track' : '') : '';
   const tf = trackList().find(m => m.symbol === k);
@@ -1337,14 +1371,19 @@ function renderStock() {
   h += `<div class="sstat" id="sstat">${S.html}</div><div class="actions">`;
   if (!a) {
     if (!S.pend) h += `<button class="primary" data-act="collect">숫자 수집 시작</button>`;
-    if (!S.rj) h += `<button class="${S.pend ? 'primary' : ''}" data-act="${S.pend ? 'research' : 'both'}">${S.pend ? 'Claude 조사도 맡기기' : '수집 + Claude 조사'}</button>`;
-  } else if (!S.rj) h += `<button class="primary" data-act="research">${ql ? 'Claude 다시 조사' : 'Claude 조사 맡기기'}</button>`;
+    if (!S.rj) h += `<button class="${S.pend ? 'primary' : ''}" data-act="${S.pend ? 'research' : 'both'}">${S.pend ? '분석 보고서도 받기' : '수집 + 분석 보고서'}</button>`;
+  } else if (!S.rj && !RP[qk]) h += `<button class="primary" data-act="research">분석 보고서 받기</button>`;
   h += `<button data-act="ask">이 종목 묻기</button>`;
   if (tf && tf.file) h += `<button class="ghost" data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>`;
   h += `</div><div class="sask" id="sAskBox" hidden><textarea id="sAsk" rows="2" maxlength="2000" placeholder="${esc(r.name)}에 대해 물어볼 것 · 예: 지금 사도 돼? 경쟁사 대비 어때?"></textarea><button class="primary" data-act="asksend">보내기</button></div></div>`;
-  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 3~5분 뒤 시세·재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 조사를 함께 맡기면 Claude가 정성 조사와 버핏 시각까지 저장합니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 3~5분 뒤 시세·재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 분석 보고서를 함께 받으면 Claude가 재무부터 거시까지 종합 분석을 써 둡니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+  const rp = RP[qk];
+  if (!a && rp) h = h.replace(/<div class="panel emptyc">[\s\S]*$/, '');
   head.innerHTML = h;
-  wrap.hidden = !a;
+  wrap.hidden = !a && !rp;
+  $$('#lensTabs [data-lens]').forEach(b => { b.hidden = !a && b.dataset.lens !== 'rep'; });
+  renderReport(r, k, qk, S);
+  if (!a && rp) setLens('rep');
   if (a) {
     gpSel = k; bzSel = k; store.set('sd.gp', k); store.set('sd.bz', k);
     renderGpt(); renderBuffettStock();
@@ -1368,9 +1407,9 @@ $('#stockHead').addEventListener('click', async e => {
   b.disabled = false;
 });
 function setLens(l) {
-  lens = ['judge', 'us', 'bz'].includes(l) ? l : 'judge'; store.set('sd.lens', lens);
+  lens = ['rep', 'judge', 'us', 'bz'].includes(l) ? l : 'rep'; store.set('sd.lens2', lens);
   $$('#lensTabs [data-lens]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.lens === lens)));
-  $('#lensJudge').hidden = lens !== 'judge'; $('#lensUs').hidden = lens !== 'us'; $('#lensBz').hidden = lens !== 'bz';
+  $('#lensRep').hidden = lens !== 'rep'; $('#lensJudge').hidden = lens !== 'judge'; $('#lensUs').hidden = lens !== 'us'; $('#lensBz').hidden = lens !== 'bz';
   mountBuy();
 }
 $('#lensTabs').addEventListener('click', e => { const b = e.target.closest('[data-lens]'); if (b) setLens(b.dataset.lens); });

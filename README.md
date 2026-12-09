@@ -19,12 +19,14 @@
 보유하지 않은 종목은 대시보드에서 검색한 뒤 '수집 시작'(GitHub 연결 시) 또는 '숫자 수집 요청'(GitHub 커밋 화면)으로 `track/<티커>.json`을 만듭니다. 내 종목과 똑같이 시세·재무를 수집하고, 매수 판단·우리 규칙·버핏 탭에서 고를 수 있습니다. 한국 종목은 코스피(.KS) → 코스닥(.KQ) 순서로 찾습니다. 검색 목록 `data/symbols.json`은 SEC·DART 상장사 목록으로 7일마다 갱신합니다.
 
 ## 조사와 질문
-대시보드의 질문창과 '조사 (Claude)' 버튼은 `ask` 라벨이 붙은 GitHub 이슈를 만듭니다. `.github/workflows/ask-claude.yml`이 그 이슈를 받아 Claude Code를 Claude 구독으로 실행하고(`CLAUDE_CODE_OAUTH_TOKEN`, API 별도 과금 없음), 답을 이슈 댓글로 남깁니다. 사이트는 그 댓글을 읽어 보여 줍니다.
+'오늘' 화면의 질문창과 종목 화면의 '분석 보고서 받기' 버튼은 `ask` 라벨이 붙은 GitHub 이슈를 만듭니다. `.github/workflows/ask-claude.yml`이 그 이슈를 받아 Claude Code를 Claude 구독으로 실행하고(`CLAUDE_CODE_OAUTH_TOKEN`, API 별도 과금 없음), 답을 이슈 댓글로 남깁니다. 사이트는 그 댓글을 읽어 보여 줍니다.
 - 저장소 주인이 쓴 이슈·댓글만 처리합니다.
 - Claude는 저장소 파일 읽기, 웹 검색·열람, 파일 쓰기만 할 수 있고 셸 명령은 쓰지 못합니다. 지침은 `scripts/ask_guide.md`.
-- 결과 파일은 `scripts/ask_check.py`가 검사해 `track/`, `qual/`의 올바른 JSON만 반영하고, 반영하면 시세 수집을 다시 돌립니다.
+- 종목 분석은 재무 → 업계 → 경영진 → 해자 → 제품 → 가격 추세·기술적 지표 → 뉴스 → 심리 → 거시·정책 → 종합 판결(기업 품질 / 주식 매수 매력 분리) 순서의 보고서로 `report/<키>.md`에 저장되고, 종목 화면 '분석 보고서' 탭과 이슈 댓글에 그대로 나옵니다.
+- 기술적 지표(RSI·MACD·이동평균·볼린저·ATR·ADX·OBV·거래량·52주 고저)는 시세 수집 때 일봉으로 계산해 `data/market.json`의 `tech`에 넣습니다.
+- 결과 파일은 `scripts/ask_check.py`가 검사해 `report/`의 Markdown(HTML 태그 없음), `track/`, `qual/`의 올바른 JSON만 반영하고, 반영하면 시세 수집을 다시 돌립니다.
 - 질문과 답은 공개 이슈로 남습니다. 금액은 보내지 않습니다.
-- 사이트에서 이슈를 만들고 파일을 바로 커밋하려면 내 종목 탭의 'GitHub 연결'에 fine-grained 토큰(이 저장소만, Contents·Issues 읽기/쓰기)을 넣습니다. 토큰은 그 브라우저에만 저장됩니다. 연결하지 않으면 버튼이 GitHub 커밋 화면을 열거나 문구를 복사합니다.
+- 사이트에서 이슈를 만들고 파일을 바로 커밋하려면 오른쪽 위 톱니(설정)의 GitHub 연결에 fine-grained 토큰(이 저장소만, Contents·Issues 읽기/쓰기)을 넣습니다. 토큰은 그 브라우저에만 저장됩니다. 연결하지 않으면 버튼이 GitHub 커밋 화면을 열거나 문구를 복사합니다.
 
 필요한 저장소 Secret: `CLAUDE_CODE_OAUTH_TOKEN`(`claude setup-token`으로 생성).
 

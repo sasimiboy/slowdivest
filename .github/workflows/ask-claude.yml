@@ -27,7 +27,7 @@ jobs:
       contains(github.event.issue.labels.*.name, 'ask') &&
       !github.event.issue.pull_request
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     env:
       GH_TOKEN: ${{ github.token }}
       N: ${{ github.event.issue.number }}
@@ -47,7 +47,7 @@ jobs:
         run: python3 scripts/ask_build.py "$N" > "$RUNNER_TEMP/prompt.md"
       - name: Claude 실행
         id: run
-        timeout-minutes: 35
+        timeout-minutes: 65
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
@@ -99,6 +99,9 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           keep="$RUNNER_TEMP/keep"; mkdir -p "$keep"
           for f in $files; do mkdir -p "$keep/$(dirname "$f")"; cp "$f" "$keep/$f"; done
+          # 보고서가 있으면 그 본문을 답변 앞에 둔다 (Claude의 최종 응답은 요약)
+          : > "$RUNNER_TEMP/report.md"
+          for f in $files; do case "$f" in report/*.md) cat "$f" >> "$RUNNER_TEMP/report.md"; printf '\n\n' >> "$RUNNER_TEMP/report.md";; esac; done
           git reset --hard -q && git clean -fdq
           cp -R "$keep"/. .
           git add -- $files
@@ -110,7 +113,13 @@ jobs:
             sleep 5
           done
           if [ $ok -eq 1 ]; then
-            printf '\n\n---\n반영한 파일: %s\n시세·재무 수집을 시작했습니다. 3~5분 뒤 사이트에 붙습니다.\n' "$(echo "$files" | paste -sd, -)" >> "$RUNNER_TEMP/answer.md"
+            note=""
+            echo "$files" | grep -q '^report/' && note="${note}분석 보고서를 사이트 종목 화면에 올렸습니다. "
+            echo "$files" | grep -q '^track/' && note="${note}새 종목 숫자 수집을 시작했습니다(3~5분). "
+            printf '\n\n---\n%s\n' "${note:-사이트 데이터를 갱신했습니다.}" >> "$RUNNER_TEMP/answer.md"
+            if [ -s "$RUNNER_TEMP/report.md" ]; then
+              { cat "$RUNNER_TEMP/report.md"; printf -- '---\n**요약**\n\n'; cat "$RUNNER_TEMP/answer.md"; } > "$RUNNER_TEMP/a2.md" && mv "$RUNNER_TEMP/a2.md" "$RUNNER_TEMP/answer.md"
+            fi
             gh workflow run update-market.yml --repo "$GITHUB_REPOSITORY" --ref main || true
           else
             printf '\n\n---\n파일 반영 실패. 로그: %s\n' "$RUN_URL" >> "$RUNNER_TEMP/answer.md"
@@ -120,6 +129,25 @@ jobs:
         run: |
           f="$RUNNER_TEMP/answer.md"
           [ -s "$f" ] || printf '실행 중 오류. 로그: %s\n' "$RUN_URL" > "$f"
-          head -c 60000 "$f" > "$f.cut"
-          gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file "$f.cut"
+          # 댓글 한 개 한도(65,536자)를 넘으면 제목(##) 경계에서 나눠 여러 개로 올린다
+          python3 - "$f" "$RUNNER_TEMP/part" <<'PY'
+          import sys
+          txt = open(sys.argv[1], encoding="utf-8").read()
+          LIM, parts, cur = 60000, [], ""
+          for k, blk in enumerate(txt.split("\n## ")):
+              blk = blk if k == 0 else "## " + blk
+              while len(blk) > LIM:
+                  if cur: parts.append(cur); cur = ""
+                  parts.append(blk[:LIM]); blk = blk[LIM:]
+              if len(cur) + len(blk) + 1 > LIM:
+                  parts.append(cur); cur = blk
+              else:
+                  cur = cur + "\n" + blk if cur else blk
+          if cur: parts.append(cur)
+          n = len(parts)
+          for i, p in enumerate(parts, 1):
+              head = f"({i}/{n})\n\n" if n > 1 else ""
+              open(f"{sys.argv[2]}{i:02d}.md", "w", encoding="utf-8").write(head + p)
+          PY
+          for p in "$RUNNER_TEMP"/part*.md; do gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file "$p"; done
           gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --remove-label working || true

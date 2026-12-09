@@ -37,7 +37,7 @@ def main():
             parts.append(f"[사용자]\n{c['body']}\n")
         elif who == BOT:
             parts.append(f"[이전 답변]\n{c['body']}\n")
-    parts.append("\n마지막 [사용자] 글에 답하라. 최종 답만 출력한다.")
+    parts.append("\n마지막 [사용자] 글에 답하라. 종목 분석이면 보고서 전체를 report/<키>.md에 쓰고, 최종 응답에는 지침대로 3~6줄 요약만 쓴다. 일반 질문이면 최종 응답에 답 전체를 쓴다.")
     sys.stdout.write("\n".join(parts))
 
 

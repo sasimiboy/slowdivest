@@ -464,3 +464,36 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .tiles{align-content:start}
 @media(max-width:760px){.wcard.add{min-height:80px;flex-direction:row;gap:8px;font-size:20px}}
 .jobpill[hidden],[hidden]{display:none!important}
+/* 분석 보고서 */
+.ld.ai{background:linear-gradient(135deg,var(--lime),#7fd1ff)}
+.repbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:10px}
+.repbar .sub{margin:0;font-size:13.5px;flex:1}
+.repbar button.sm{min-height:34px;padding:5px 14px;font-size:13px}
+.reptoc{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:sticky;top:64px;z-index:3;padding:8px 2px;margin:0 -2px 6px;background:linear-gradient(var(--bg) 70%,transparent)}
+.reptoc::-webkit-scrollbar{display:none}
+.reptoc a{flex:none;font-size:12.5px;padding:5px 11px;border-radius:999px;background:#fff;border:1px solid var(--line);color:#3d434c;text-decoration:none;white-space:nowrap}
+.reptoc a:hover{border-color:var(--ink);color:var(--ink)}
+.rep{padding:clamp(18px,3vw,36px);line-height:1.75;font-size:15.5px;overflow-wrap:anywhere}
+.rep>:first-child{margin-top:0}
+.rep h2.m1{font:400 clamp(24px,3vw,32px)/1.2 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.rep h3.m2{font:600 clamp(19px,2.2vw,23px)/1.3 "Inter Tight","Noto Sans KR",sans-serif;margin:40px 0 10px;padding-top:22px;border-top:1px solid #eceef1;scroll-margin-top:120px}
+.rep h4.m3{font:600 16.5px/1.4 Inter,"Noto Sans KR",sans-serif;margin:24px 0 6px}
+.rep h5.m4{font:600 15px Inter,"Noto Sans KR",sans-serif;margin:16px 0 4px;color:#3d434c}
+.rep p{margin:8px 0}
+.rep ul,.rep ol{padding-left:22px;margin:8px 0}
+.rep li{margin:4px 0}
+.rep a{color:#2457c5;text-decoration-color:#c5d3ef;text-underline-offset:3px;font-size:.92em}
+.rep blockquote{margin:14px 0;padding:14px 18px;border-radius:16px;background:#f6fdd6;border:1px solid #e3f2a3}
+.rep blockquote p{margin:4px 0}
+.rep .mdt{margin:12px 0;border:1px solid #eceef1;border-radius:14px}
+.rep .mdt table{font-size:14px}
+.rep .mdt th{background:#f8f9fa;padding:9px 12px}
+.rep .mdt td{padding:9px 12px}
+.rep .mdt tr:first-child th{border-top:0}
+.rep hr,.bmsg hr{border:0;border-top:1px solid #eceef1;margin:24px 0}
+.rep pre,.bmsg pre{background:#f6f7f9;border-radius:12px;padding:12px;overflow-x:auto;font-size:13px}
+.bmsg h2,.bmsg h3,.bmsg h4,.bmsg h5{font-family:Inter,"Noto Sans KR",sans-serif;margin:16px 0 6px;line-height:1.35}
+.bmsg h2{font-size:19px;font-weight:600}.bmsg h3{font-size:17px;font-weight:600}.bmsg h4{font-size:15.5px;font-weight:600}.bmsg h5{font-size:14.5px;font-weight:600}
+.bmsg blockquote{margin:10px 0;padding:10px 14px;border-radius:14px;background:#f6fdd6;border:1px solid #e3f2a3}
+@media(max-width:760px){.reptoc{top:104px}.rep{font-size:15px}}
+.repbar .sub{max-width:none}
