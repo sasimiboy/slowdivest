@@ -1400,6 +1400,31 @@ function verdictHTML(g, b, why, head) {
   const bk = b ? `<div class="vk ${buyTone(b)}"><div class="kl"><span>주식 매수 매력</span><span class="vbadge">${bi + 1} / 5단계</span></div><b class="kv">${esc(b)}</b>${gaugeHTML(5, bi, '회피', '매수 우세')}</div>` : '';
   return `<div class="verdict"><div class="vh"><b>${esc(head)}</b><span>기업이 좋은지와 지금 살 만한지는 따로 판단합니다</span></div><div class="vg">${gk}${bk}</div>${why ? `<p class="vwhy">${esc(why)}</p>` : ''}</div>`;
 }
+// 적정 주가 줄: "약세 53만~76만원 · 중립 … · 강세 … · 현재가 1,229,000원" (달러는 $)
+function parseFair(t) {
+  const usd = /\$/.test(t), U = {만: 1e4, 억: 1e8};
+  const n = (s, u) => { const v = parseFloat(String(s).replace(/[,$\s]/g, '')); return isFinite(v) ? v * (U[u] || 1) : NaN; };
+  const out = {usd, rows: []};
+  const re = /(약세|중립|기준|강세)\s*\$?\s*([\d.,]+)\s*(만|억)?\s*원?\s*[~∼-]\s*\$?\s*([\d.,]+)\s*(만|억)?/g;
+  let m;
+  while ((m = re.exec(t))) { const hu = m[5] || ''; out.rows.push({k: m[1] === '기준' ? '중립' : m[1], lo: n(m[2], m[3] || hu), hi: n(m[4], hu)}); }
+  const c = t.match(/현재가\s*\$?\s*([\d.,]+)\s*(만|억)?/); if (c) out.cur = n(c[1], c[2]);
+  out.rows = out.rows.filter(x => isFinite(x.lo) && isFinite(x.hi) && x.hi >= x.lo);
+  return out.rows.length ? out : null;
+}
+function fairHTML(f) {
+  const fmt = v => f.usd ? '$' + num(v, v < 100 ? 2 : 0) : v >= 1e4 ? num(v / 1e4, v % 1e4 ? 1 : 0) + '만원' : won(v);
+  const tone = {약세: 'bad', 중립: 'info', 강세: 'good'};
+  const vals = f.rows.flatMap(x => [x.lo, x.hi]).concat(fin(f.cur) ? [f.cur] : []);
+  const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.05, pos = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+  const mid = f.rows.find(x => x.k === '중립');
+  const gap = mid && fin(f.cur) ? ((mid.lo + mid.hi) / 2 / f.cur - 1) * 100 : null;
+  const bars = f.rows.map(x => `<i class="${tone[x.k] || 'mute'}" style="left:${pos(x.lo)}%;width:${Math.max(1.2, pos(x.hi) - pos(x.lo))}%"></i>`).join('');
+  const cur = fin(f.cur) ? `<span class="fcur" style="left:${pos(f.cur)}%"><em class="${pos(f.cur) < 15 ? 'l' : pos(f.cur) > 85 ? 'r' : ''}">현재가 ${esc(f.usd ? '$' + num(f.cur, 2) : won(f.cur))}</em></span>` : '';
+  return `<div class="fair"><div class="kl"><span>적정 주가 <small>시나리오 가정 계산 · 목표가 아님</small></span>${gap != null ? `<span class="vbadge fgap">중립 중간값까지 ${gap >= 0 ? '+' : '−'}${Math.abs(gap).toFixed(0)}%</span>` : ''}</div>`
+    + `<div class="fbar">${bars}${cur}</div>`
+    + `<div class="frows">${f.rows.map(x => `<div class="${tone[x.k] || 'mute'}"><span>${esc(x.k)}</span><b>${esc(fmt(x.lo))} ~ ${esc(fmt(x.hi))}</b></div>`).join('')}</div></div>`;
+}
 function decorateReport(root) {
   // PART 제목: 번호 배지
   root.querySelectorAll('h3.m2').forEach(h => {
@@ -1432,6 +1457,10 @@ function decorateReport(root) {
     if (m) { p.outerHTML = `<div class="vbig" data-g="${esc(m[1])}"></div>`; return; }
     m = label.match(/^주식 매수 매력\s*:\s*(.+)$/);
     if (m) { p.outerHTML = `<div class="vbig" data-b="${esc(m[1])}"></div>`; return; }
+    if (/^적정 주가\s*:?$/.test(label)) {
+      const f = parseFair(p.textContent);
+      if (f) { p.outerHTML = `<div class="verdict solo">${fairHTML(f)}</div>`; return; }
+    }
     if (/^(결론|종합 판단|한 줄 결론)\s*:?$/.test(label)) {
       p.outerHTML = `<div class="vconc"><span class="vlab">결론</span><p>${p.innerHTML.slice(b.outerHTML.length).trim()}</p></div>`;
     }
@@ -1451,6 +1480,9 @@ function decorateReport(root) {
     if (pair) pair.remove();
     v.outerHTML = verdictHTML(g, b, '', '최종 판결');
   });
+  // 적정 주가를 판결 패널 안에도 (맨 위 요약과 최종 판결)
+  const fp = [...root.querySelectorAll('.verdict.solo .fair')][0];
+  if (fp) root.querySelectorAll('.verdict:not(.solo)').forEach(v => { const w = v.querySelector('.vwhy'); const c = fp.cloneNode(true); if (w) w.before(c); else v.append(c); });
   return root;
 }
 function renderReport(r, k, qk, S) {
