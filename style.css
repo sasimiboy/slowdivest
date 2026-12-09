@@ -497,3 +497,50 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .bmsg blockquote{margin:10px 0;padding:10px 14px;border-radius:14px;background:#f6fdd6;border:1px solid #e3f2a3}
 @media(max-width:760px){.reptoc{top:104px}.rep{font-size:15px}}
 .repbar .sub{max-width:none}
+
+/* 내 자산: 계좌별 묶음 */
+.pftop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:6px}
+.pftop .eyebrow{margin-bottom:2px}
+.pftotal{display:block;font:300 clamp(32px,4.4vw,46px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.02em}
+.pftop .sub{font-size:13.5px}
+.legend b{font-weight:600;color:var(--ink);margin-left:2px}
+.acctchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
+.acctchip{display:flex;flex-direction:column;gap:1px;padding:10px 14px;border-radius:16px;background:var(--panel2);text-decoration:none;color:var(--ink);transition:background .15s}
+.acctchip:hover{background:#eceef2}
+.acctchip span{font-size:12.5px;color:var(--mute)}
+.acctchip b{font:500 16px "Inter Tight",sans-serif}
+.acctchip i{font-style:normal;font-size:12px;color:var(--mute)}
+.acctlist{display:grid;gap:14px;margin-top:20px}
+.acct{border:1px solid #eceef1;border-radius:18px;overflow:hidden;scroll-margin-top:90px}
+.acct header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;background:#f8f9fb;border-bottom:1px solid #eceef1}
+.acct h3{margin:0;font:600 16px Inter,"Noto Sans KR",sans-serif}
+.acct header .sub{font-size:12.5px}
+.acctsum{text-align:right;display:flex;flex-direction:column}
+.acctsum b{font:500 18px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.acctsum span{font-size:12px;color:var(--mute)}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-radius:0;background:#fff;padding:12px 18px;min-height:58px;font-weight:400}
+.hrow+.hrow{border-top:1px solid #f1f2f4}
+.hrow:hover{background:#fafbfc}
+.hname{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hname b{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hmeta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:12px;color:var(--mute)}
+.htag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--panel2);color:#4b5260}
+.htag.idx{background:#fde8ef;color:#b8325a}
+.htag.sat{background:#f1e6ff;color:#7a3fc4}
+.htag.lev{background:#fde7e8;color:#c3343a}
+.htag.alt{background:#fff3d4;color:#8f5d00}
+.htag.safe{background:#ebe9fb;color:#5a4bb8}
+.hwarn{color:#b7791f;font-weight:500}
+.hval{display:grid;grid-template-columns:auto 64px 44px;align-items:center;gap:10px;flex:none}
+.hval b{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
+.hbar{height:6px;border-radius:999px;background:#eef0f3;overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--ink);border-radius:999px}
+.hw{font-size:12.5px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:760px){
+  .acctchips{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .acct header{padding:12px 14px}
+  .hrow{padding:12px 14px;align-items:flex-start}
+  .hval{grid-template-columns:auto;gap:2px;justify-items:end}
+  .hbar{display:none}
+}
+.hwhere{color:#3d434c;font-weight:500}

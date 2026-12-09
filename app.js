@@ -243,18 +243,35 @@ $('#stockTable').addEventListener('click', async e => {
   catch (err) { b.disabled = false; alert(ghErr(err)); }
 });
 
+const ACCT_ORDER = ['IRP', '연금저축', 'ISA', '일반', '해외직투', '코인'];
+const ACCT_NOTE = {IRP: '퇴직연금', 연금저축: '연금저축·개인연금', ISA: '절세 계좌', 일반: '국내 일반 계좌', 해외직투: '미국 주식', 코인: '업비트'};
+const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], idx_kospi: ['코스피200', 'idx'], mix50: ['주식·채권 50', 'idx'], stock: ['개별주', 'sat'], theme: ['테마', 'sat'], lev: ['레버리지', 'lev'], btc: ['비트코인', 'alt'], gold: ['금', 'alt'], bond: ['채권', 'safe'], cash: ['현금', 'safe']};
+// 이름 뒤 괄호에 계좌가 적혀 있으면 계좌별로 묶을 때는 뺀다
+const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/, '');
+const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
 function renderHolds() {
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['비트코인·금', h => h.type === 'btc' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
-  $('#pfMix').innerHTML = holds.length ? `<p class="sub">총 평가액 ${esc(won(total))} · ${holds.length}종목</p><div class="mixbar">${g.map(([n, v, c]) => `<i style="width:${v}%;background:${c}" title="${esc(n)} ${v.toFixed(1)}%"></i>`).join('')}</div><div class="legend">${g.map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} ${v.toFixed(1)}%</span>`).join('')}</div>` : '';
-  const head = '<thead><tr><th>이름</th><th>유형</th><th>계좌</th><th class="n">평가액</th><th class="n">비중</th><th></th></tr></thead>';
-  const body = holds.length ? holds.map((h, i) => {
-    const w = total ? (+h.value || 0) / total * 100 : 0;
-    return `<tr><td>${esc(h.name)}${h.symbol ? `<br><span class="sub">${esc(h.symbol)}</span>` : ''}</td><td>${esc((TYPES[h.type] || {}).l || h.type)}</td><td>${esc(h.account || '')}</td><td class="n">${esc(won(+h.value || 0))}</td><td class="n">${w.toFixed(1)}%</td><td><button data-edit="${i}">수정</button></td></tr>`;
-  }).join('') : '<tr class="empty"><td colspan="6">보유 내역 없음</td></tr>';
-  $('#holdTable').innerHTML = head + '<tbody>' + body + '</tbody>';
+  const accts = {};
+  holds.forEach((h, i) => { const k = h.account || '일반'; (accts[k] = accts[k] || []).push(i); });
+  const keys = Object.keys(accts).sort((x, y) => (ACCT_ORDER.indexOf(x) + 99) % 99 - (ACCT_ORDER.indexOf(y) + 99) % 99);
+  const sum = k => accts[k].reduce((s, i) => s + (+holds[i].value || 0), 0);
+  $('#pfMix').innerHTML = holds.length ? `<div class="pftop"><div><span class="eyebrow">총 평가액</span><b class="pftotal">${esc(won(total))}</b><span class="sub">${keys.length}개 계좌 · ${holds.length}개 항목</span></div></div>`
+    + `<div class="mixbar">${g.map(([n, v, c]) => `<i style="width:${v}%;background:${c}" title="${esc(n)} ${v.toFixed(1)}%"></i>`).join('')}</div><div class="legend">${g.filter(x => x[1] > 0).map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} <b>${v.toFixed(1)}%</b></span>`).join('')}</div>`
+    + `<div class="acctchips">${keys.map(k => `<a class="acctchip" href="#acct-${esc(k)}" data-acct="${esc(k)}"><span>${esc(k)}</span><b>${esc(won(sum(k)))}</b><i>${(sum(k) / total * 100).toFixed(1)}%</i></a>`).join('')}</div>` : '';
+  if (!holds.length) { $('#holdTable').innerHTML = '<div class="emptyc"><b>보유 내역이 없습니다</b><p class="sub">보유 추가 또는 파일 불러오기로 넣습니다.</p></div>'; return; }
+  $('#holdTable').innerHTML = keys.map(k => {
+    const st = sum(k), rows = accts[k].slice().sort((x, y) => (+holds[y].value || 0) - (+holds[x].value || 0));
+    return `<section class="acct" id="acct-${esc(k)}"><header><div><h3>${esc(k)}</h3><span class="sub">${esc(ACCT_NOTE[k] || '')} · ${rows.length}개</span></div><div class="acctsum"><b>${esc(won(st))}</b><span>전체의 ${(st / total * 100).toFixed(1)}%</span></div></header>`
+      + rows.map(i => {
+        const h = holds[i], v = +h.value || 0, w = total ? v / total * 100 : 0, tg = TYPE_TAG[h.type] || [(TYPES[h.type] || {}).l || h.type, 'safe'];
+        const need = (TYPES[h.type] || {}).sat && !h.reason ? '<span class="hwarn">산 이유 미기록</span>' : '';
+        return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}${need}</span></span><span class="hval"><b>${esc(won(v))}</b><span class="hbar"><i style="width:${Math.min(100, w * 2)}%"></i></span><span class="hw">${w.toFixed(1)}%</span></span></button>`;
+      }).join('') + '</section>';
+  }).join('');
 }
+$('#pfMix').addEventListener('click', e => { const a = e.target.closest('[data-acct]'); if (!a) return; e.preventDefault(); const t = document.getElementById('acct-' + a.dataset.acct); if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'}); });
 
 const dlg = $('#holdDlg');
 let editIdx = -1;
