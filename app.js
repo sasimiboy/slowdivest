@@ -1337,7 +1337,7 @@ async function researchStart(r) {
   try {
     const iss = await GH.api(`repos/${REPO}/issues`, {method: 'POST', body: {title: `[조사] ${r.name} (${k})`, body: researchPrompt(r), labels: ['ask']}});
     jobAdd(iss.number, `${r.name} 조사`, 'research', qualKey(r) || r.code);
-    toast(`${r.name} 분석을 맡겼습니다 · 보통 15~40분`, {label: '진행 보기', fn: () => openChat(iss.number)});
+    toast(`${r.name} 분석을 맡겼습니다 · 보통 10~20분`, {label: '진행 보기', fn: () => openChat(iss.number)});
     renderStock(); renderWatch(); renderFeed();
   } catch (e) { toast(ghErr(e)); }
 }
@@ -1627,7 +1627,7 @@ function renderReport(r, k, qk, S) {
   if (rp === undefined) { box.innerHTML = '<div class="panel"><i class="sk"></i><i class="sk"></i><i class="sk short"></i></div>'; return; }
   const live = S.rj ? `<button class="pill live" data-chat="${S.rj.n}">${SPIN}Claude가 새 보고서를 쓰는 중 · <span data-since="${S.rj.since || S.rj.at}">${clock(Date.now() - (S.rj.since || S.rj.at))}</span></button>` : '';
   if (!rp) {
-    box.innerHTML = `<div class="panel emptyc"><b>${S.rj ? 'Claude가 분석 보고서를 쓰는 중입니다' : '아직 분석 보고서가 없습니다'}</b><p class="sub">재무 · 업계 · 경영진 · 해자 · 제품 · 기술적 지표 · 뉴스 · 심리 · 거시 · 정책을 순서대로 조사하고, 기업 품질과 주식 매수 매력을 따로 판결합니다. 보통 15~40분 걸리고, 끝나면 여기와 답변 패널에 올라옵니다.</p>${live || `<button class="primary" data-act="research">분석 보고서 받기</button>`}${S.rj ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+    box.innerHTML = `<div class="panel emptyc"><b>${S.rj ? 'Claude가 분석 보고서를 쓰는 중입니다' : '아직 분석 보고서가 없습니다'}</b><p class="sub">재무 · 업계 · 경영진 · 해자 · 제품 · 기술적 지표 · 뉴스 · 심리 · 거시 · 정책을 순서대로 조사하고, 기업 품질과 주식 매수 매력을 따로 판결합니다. 보통 10~20분 걸리고, 끝나면 여기와 답변 패널에 올라옵니다.</p>${live || `<button class="primary" data-act="research">분석 보고서 받기</button>`}${S.rj ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
     return;
   }
   const tmp = document.createElement('div'); tmp.innerHTML = md(rp); decorateReport(tmp);

@@ -61,7 +61,7 @@ jobs:
           DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Read(./data/**)","Bash"]}}'
           set +e
           claude -p \
-            --model opus --effort medium --max-turns 45 \
+            --model opus --effort medium --max-turns 60 \
             --output-format json \
             --permission-mode acceptEdits \
             --allowedTools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
@@ -108,8 +108,9 @@ jobs:
           git commit -q -m "Claude 조사 반영 (#$N)"
           ok=0
           for i in 1 2 3; do
-            git pull -q --rebase "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main \
+            git pull -q --rebase -X theirs "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" main \
               && git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main && { ok=1; break; }
+            git rebase --abort 2>/dev/null || true
             sleep 5
           done
           if [ $ok -eq 1 ]; then
