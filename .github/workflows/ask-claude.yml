@@ -61,12 +61,29 @@ jobs:
           DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Bash"]}}'
           set +e
           claude -p \
+            --model opus --effort high \
+            --output-format json \
             --permission-mode acceptEdits \
             --allowedTools "Read,Glob,Grep,Write,Edit,WebSearch,WebFetch" \
             --disallowedTools "Bash" \
             --settings "$DENY" \
-            < "$RUNNER_TEMP/prompt.md" > "$RUNNER_TEMP/answer.md" 2> "$RUNNER_TEMP/err.txt"
+            < "$RUNNER_TEMP/prompt.md" > "$RUNNER_TEMP/out.json" 2> "$RUNNER_TEMP/err.txt"
           code=$?
+          # JSON 결과에서 답과 사용 모델·시간을 꺼낸다 (형식이 다르면 원문 그대로)
+          python3 - "$RUNNER_TEMP/out.json" "$RUNNER_TEMP/answer.md" <<'PY'
+          import json, sys
+          raw = open(sys.argv[1], encoding="utf-8").read()
+          try:
+              d = json.loads(raw)
+              ans = d.get("result") or ""
+              models = ", ".join((d.get("modelUsage") or {}).keys()) or "미확인"
+              secs = round((d.get("duration_ms") or 0) / 1000)
+              print(f"모델 {models} · {secs}초 · 턴 {d.get('num_turns')}")
+              ans += f"\n\n(모델 {models} · {secs}초)\n"
+          except Exception:
+              ans = raw
+          open(sys.argv[2], "w", encoding="utf-8").write(ans)
+          PY
           set -e
           echo "종료 코드 $code"; tail -c 2000 "$RUNNER_TEMP/err.txt" || true
           if [ $code -ne 0 ] || [ ! -s "$RUNNER_TEMP/answer.md" ]; then
