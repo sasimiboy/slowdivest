@@ -749,3 +749,12 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 @media (max-width:640px){.scr.auto td:first-child{grid-column:1/5}.scr.auto td.apicks{grid-column:1/5;max-width:none}.scr tr td:last-child:not([data-l]):empty{display:none}}
 @media (max-width:640px){.scr.auto{min-width:0}}
 @media (max-width:640px){.scr tr td{border:0!important}.scr.auto td.apicks{text-align:left!important}}
+/* 신호 검증 */
+.bt{min-width:720px}
+.bth{font-size:16px;margin:22px 0 8px;font-weight:600}
+.bth small{display:block;font-weight:400;font-size:12.5px;color:var(--mute);margin-top:2px}
+.bt tr.open td{background:#fffbea}
+.bt small.wrap{white-space:normal}
+.btnote{margin-top:22px}.btnote p{font-size:13.5px;color:#4b5260;margin:6px 0}
+@media (max-width:640px){.scr.bt{min-width:0}.scr.bt td:first-child{grid-column:1/5}.scr.bt td.n{grid-column:auto;text-align:left!important}.scr.bt td:last-child{grid-row:auto;grid-column:auto;align-self:start}}
+@media (max-width:640px){.scr.bt td.bti{grid-column:1/5!important;text-align:left!important}}

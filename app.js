@@ -1739,6 +1739,7 @@ function bindSeg(id, key, def) {
   const seg = $(id), show = v => {
     $$(`${id} [data-tab]`).forEach(b => { const on = b.dataset.tab === v; b.setAttribute('aria-selected', String(on)); const p = document.getElementById(b.dataset.tab); if (p) p.hidden = !on; });
     store.set(key, v); if (curView() === 'rules') mountBuy();
+    if (v === 'rBt' && typeof renderBacktest === 'function') renderBacktest();
   };
   seg.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
   show(store.get(key, def));
@@ -1815,6 +1816,54 @@ const RULES = [
 function renderCompare() {
   $('#ruleTable').innerHTML = '<div class="rt"><div class="h">주제</div><div class="h us">우리 규칙</div><div class="h bz">버핏</div><div class="h gp">매수 판단</div>'
     + RULES.map(([k, u, b, g]) => `<div class="k">${esc(k)}</div><div class="us">${esc(u)}</div><div class="bz">${esc(b)}</div><div class="gp">${esc(g)}</div>`).join('') + '</div>';
+}
+
+// ---------- 신호 검증 (과거 데이터 백테스트, 규칙 변경 없음. 12/31 점검 근거) ----------
+let BT = null, btLoading = false;
+async function renderBacktest() {
+  const box = $('#btBody'); if (!box) return;
+  if (!BT) { if (!btLoading) { btLoading = true; try { BT = await getJSON('data/backtest.json'); } catch (e) { BT = {err: 1}; } btLoading = false; } else return; }
+  if (BT.err) { box.innerHTML = '<p class="sub">검증 데이터가 아직 없습니다. 다음 시세 갱신 뒤에 채워집니다.</p>'; return; }
+  const sgn = (v, d = 1) => fin(v) ? `<span class="pl ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${pct(v, d)}</span>` : '<span class="sub">—</span>';
+  const keys = ['sp500', 'ndx', 'kospi'];
+  // 1. 월 적립
+  const mrows = keys.flatMap(k => { const I = BT.idx[k]; return I.monthly.map(m => {
+    const d = m.rule_irr - m.dca_irr, w = m.wins;
+    return `<tr><td><b>${esc(I.label)}</b><small>${m.start}년부터 · ${m.months}개월</small></td>
+      <td class="n" data-l="규칙대로">연 ${num(m.rule_irr, 1)}%</td><td class="n" data-l="매달 그냥 적립">연 ${num(m.dca_irr, 1)}%</td>
+      <td class="n" data-l="차이"><span class="pl ${d > 0.05 ? 'up' : d < -0.05 ? 'dn' : ''}">${d > 0 ? '+' : ''}${num(d, 1)}%p</span></td>
+      <td class="n" data-l="현금 대기">${m.cash_share}%<small>최장 ${m.max_cash_months}개월</small></td>
+      <td class="n" data-l="연말마다 끊어 보면">${w ? `${w[0]}승 ${w[1]}패 ${w[2] - w[0] - w[1]}비김` : '—'}</td></tr>`; }); }).join('');
+  // 2. 급등일
+  const srows = keys.map(k => { const I = BT.idx[k], s = I.surge; if (!s) return '';
+    return `<tr><td><b>${esc(I.label)}</b><small>${s.from || esc(I.data_from.slice(0, 4))}년~ · ${s.n}번</small></td><td class="n" data-l="급등 다음 날 평균">${sgn(s.next_avg, 2)}</td><td class="n" data-l="다음 날 내린 비율">${s.next_down}%</td><td class="n" data-l="평소 하루 평균">${sgn(s.base_avg, 2)}</td>
+      <td class="bti" data-l="해석"><small class="wrap">${s.next_avg < 0 ? `하루 미루면 평균 ${num(Math.abs(s.next_avg), 2)}% 싸게 삼` : `하루 미루면 평균 ${num(s.next_avg, 2)}% 비싸게 삼`}</small></td></tr>`; }).join('');
+  // 3. 하락장 1·2·3차
+  const bear = keys.map(k => { const I = BT.idx[k], R = I.rule;
+    const eps = I.bear.slice().reverse().map(e => `<tr class="${e.open ? 'open' : ''}"><td><b>${esc(e.buys[0].d.slice(0, 7))}</b><small>고점 ${esc(e.ath_d)}${e.open ? ' · 진행 중' : ''}</small></td>
+      ${[0, 1, 2].map(j => { const b = e.buys[j]; return b ? `<td class="n" data-l="${j + 1}차"><small>${esc(b.d)} · ${esc(b.how)}</small>1년 ${sgn(b.y1)}<small>3년 ${fin(b.y3) ? pct(b.y3) : '—'}</small></td>` : `<td class="n" data-l="${j + 1}차"><small>${e.open ? '아직' : '안 옴'}</small></td>`; }).join('')}
+      <td class="n" data-l="1차 뒤 추가 하락">${pct(e.after1_dd)}<small>바닥 ${esc(e.bottom_d)}</small></td>
+      <td class="n" data-l="고점 회복">${e.recover_d ? esc(e.recover_d) : '<small>미회복</small>'}</td></tr>`).join('');
+    return `<h3 class="bth">${esc(I.label)} <small>1차 고점 대비 ${R.t1}% · 2차 1차 대비 ${R.t2}% 또는 FTD · 3차 1차 대비 ${R.t3}% 또는 200일선 회복 · 비교: 아무 날에나 샀을 때 1년 뒤 평균 ${pct(I.base.y1)}(오른 비율 ${I.base.y1_up}%), 3년 뒤 ${pct(I.base.y3)}</small></h3>
+      <div class="ftbl"><table class="tbl stbl scr bt"><thead><tr><th>하락장</th><th>1차</th><th>2차</th><th>3차</th><th>1차 뒤 추가 하락</th><th>고점 회복</th></tr></thead><tbody>${eps}</tbody></table></div>`; }).join('');
+  const btc = (BT.btc.bear || []).slice().reverse().map(e => `<tr><td><b>${esc(e.buys[0].d.slice(0, 7))}</b><small>고점 ${esc(e.ath_d)}${e.open ? ' · 진행 중' : ''}</small></td>${[0, 1].map(j => { const b = e.buys[j]; return b ? `<td class="n" data-l="${j + 2}차"><small>${esc(b.d)} · ${esc(b.how)}</small>1년 ${sgn(b.y1)}<small>3년 ${fin(b.y3) ? pct(b.y3) : '—'}</small></td>` : `<td class="n" data-l="${j + 2}차"><small>${e.open ? '아직' : '안 옴'}</small></td>`; }).join('')}</tr>`).join('');
+  box.innerHTML = `
+    <p class="lensnote">우리 규칙을 과거에 그대로 적용했으면 어땠는지 봅니다. 규칙은 바꾸지 않습니다. 결과는 12/31 점검 때 근거로만 씁니다.</p>
+    <div class="sechead"><h2>1. 월 적립: 조건이 맞을 때만 사기 vs 매달 그냥 사기</h2><span class="sub">S&amp;P·나스닥은 월말 10개월선 위일 때, 코스피는 고점 대비 −30% 이하일 때만 사고 아니면 현금으로 모음</span></div>
+    <div class="ftbl"><table class="tbl stbl scr bt"><thead><tr><th>지수 · 기간</th><th>규칙대로</th><th>매달 그냥 적립</th><th>차이</th><th>현금 대기</th><th>연말마다 끊어 보면</th></tr></thead><tbody>${mrows}</tbody></table></div>
+    <p class="sub">연 환산 수익률(돈을 넣은 시점까지 반영). 현금은 이자 0%로 계산해 규칙 쪽에 불리합니다. ‘연말마다 끊어 보면’은 각 해 12월 말에 결과를 냈다면 규칙이 앞선 해·뒤진 해·0.05%p 안쪽으로 비긴 해의 수입니다(끝 시점 운을 덜기 위함).</p>
+    <div class="sechead"><h2>2. 급등일(+3% 초과)에 사지 않기</h2><span class="sub">그날 대신 다음 날 샀다면</span></div>
+    <div class="ftbl"><table class="tbl stbl scr bt"><thead><tr><th>지수</th><th>급등 다음 날 평균</th><th>다음 날 내린 비율</th><th>평소 하루 평균</th><th>해석</th></tr></thead><tbody>${srows}</tbody></table></div>
+    <div class="sechead"><h2>3. 하락장 1·2·3차 매수</h2><span class="sub">각 매수 시점에서 1년·3년 뒤 지수 수익률. 고점을 새로 쓰면 하락장 하나가 끝난 것으로 봄</span></div>
+    ${bear}
+    <h3 class="bth">비트코인 (달러) <small>2차 고점 대비 −70% · 3차 200일선 위 · ${esc(BT.btc.data_from.slice(0, 4))}년부터</small></h3>
+    <div class="ftbl"><table class="tbl stbl scr bt"><thead><tr><th>하락장</th><th>2차</th><th>3차</th></tr></thead><tbody>${btc}</tbody></table></div>
+    <div class="panel btnote"><b>읽을 때 주의</b>
+      <p>· 규칙은 과거를 보고 만든 것이라 같은 기간 결과는 좋게 나오기 쉽습니다(과최적화). 기간을 나눠 둔 이유입니다.</p>
+      <p>· 하락장은 지수마다 3~12번뿐이라 통계로 단정할 수 없습니다. 한 번의 실패(예: 2000년 나스닥)가 평균을 크게 바꿉니다.</p>
+      <p>· 가격지수 기준이라 배당이 빠져 있습니다. 실제 ETF 수익률은 연 1~2%p 정도 더 높습니다. 세금·수수료·환율은 넣지 않았습니다.</p>
+      <p>· FTD는 사이트의 판정과 같은 정의(최저점 뒤 4일차 이후 +1.25% 상승 + 거래량 증가)입니다. 출처: ${esc(BT.src)} 계산 ${esc((BT.made || '').slice(0, 10))}.</p>
+    </div>`;
 }
 
 // =====================================================================
