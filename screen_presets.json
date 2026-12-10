@@ -1,50 +1,202 @@
 {
   "fields": [
-    {"id": "perMin", "k": "per", "op": "min", "lab": "PER 이상", "u": "배"},
-    {"id": "perMax", "k": "per", "op": "max", "lab": "PER 이하", "u": "배"},
-    {"id": "pbrMax", "k": "pbr", "op": "max", "lab": "PBR 이하", "u": "배"},
-    {"id": "gpMax", "k": "gp", "op": "max", "lab": "PER×PBR 이하", "u": ""},
-    {"id": "roeMin", "k": "roe", "op": "min", "lab": "ROE 이상 (최근 12개월)", "u": "%"},
-    {"id": "roeAll", "k": "roemin", "op": "min", "lab": "ROE 이상 (매년 모두)", "u": "%"},
-    {"id": "nigMin", "k": "nig", "op": "min", "lab": "순이익 연평균 증가 이상", "u": "%"},
-    {"id": "revgMin", "k": "revg", "op": "min", "lab": "매출 연평균 증가 이상", "u": "%"},
-    {"id": "opmMin", "k": "opm", "op": "min", "lab": "영업이익률 이상 (금융 제외)", "u": "%", "nofin": true},
-    {"id": "debtMax", "k": "debt", "op": "max", "lab": "부채비율 이하 (금융 제외)", "u": "%", "nofin": true},
-    {"id": "dyMin", "k": "dy", "op": "min", "lab": "배당수익률 이상", "u": "%"},
-    {"id": "payMax", "k": "pay", "op": "max", "lab": "배당성향 이하", "u": "%"},
-    {"id": "pegMax", "k": "peg", "op": "max", "lab": "PEG 이하 (PER÷순이익 증가)", "u": ""},
-    {"id": "prof", "k": "prof", "op": "flag", "lab": "모든 기간 흑자"},
-    {"id": "fwd", "k": "fwd", "op": "flag", "lab": "내년 이익 증가 예상 (예상 PER < PER)"}
+    {
+      "id": "perMin",
+      "k": "per",
+      "op": "min",
+      "lab": "PER 이상",
+      "u": "배"
+    },
+    {
+      "id": "perMax",
+      "k": "per",
+      "op": "max",
+      "lab": "PER 이하",
+      "u": "배"
+    },
+    {
+      "id": "pbrMax",
+      "k": "pbr",
+      "op": "max",
+      "lab": "PBR 이하",
+      "u": "배"
+    },
+    {
+      "id": "gpMax",
+      "k": "gp",
+      "op": "max",
+      "lab": "PER×PBR 이하",
+      "u": ""
+    },
+    {
+      "id": "roeMin",
+      "k": "roe",
+      "op": "min",
+      "lab": "ROE 이상 (최근 12개월)",
+      "u": "%"
+    },
+    {
+      "id": "roeAll",
+      "k": "roemin",
+      "op": "min",
+      "lab": "ROE 이상 (매년 모두)",
+      "u": "%"
+    },
+    {
+      "id": "nigMin",
+      "k": "nig",
+      "op": "min",
+      "lab": "순이익 연평균 증가 이상",
+      "u": "%"
+    },
+    {
+      "id": "revgMin",
+      "k": "revg",
+      "op": "min",
+      "lab": "매출 연평균 증가 이상",
+      "u": "%"
+    },
+    {
+      "id": "opmMin",
+      "k": "opm",
+      "op": "min",
+      "lab": "영업이익률 이상 (금융 제외)",
+      "u": "%",
+      "nofin": true
+    },
+    {
+      "id": "debtMax",
+      "k": "debt",
+      "op": "max",
+      "lab": "부채비율 이하 (금융 제외)",
+      "u": "%",
+      "nofin": true
+    },
+    {
+      "id": "dyMin",
+      "k": "dy",
+      "op": "min",
+      "lab": "배당수익률 이상",
+      "u": "%"
+    },
+    {
+      "id": "payMax",
+      "k": "pay",
+      "op": "max",
+      "lab": "배당성향 이하",
+      "u": "%"
+    },
+    {
+      "id": "pegMax",
+      "k": "peg",
+      "op": "max",
+      "lab": "PEG 이하 (PER÷순이익 증가)",
+      "u": ""
+    },
+    {
+      "id": "prof",
+      "k": "prof",
+      "op": "flag",
+      "lab": "모든 기간 흑자"
+    },
+    {
+      "id": "fwd",
+      "k": "fwd",
+      "op": "flag",
+      "lab": "내년 이익 증가 예상 (예상 PER < PER)"
+    }
   ],
   "sorts": {
-    "cap": "시총 큰 순", "per": "PER 낮은 순", "roe": "ROE 높은 순", "nig": "순이익 증가 큰 순",
-    "revg": "매출 증가 큰 순", "dy": "배당 높은 순", "peg": "PEG 낮은 순"
+    "cap": "시총 큰 순",
+    "per": "PER 낮은 순",
+    "roe": "ROE 높은 순",
+    "nig": "순이익 증가 큰 순",
+    "revg": "매출 증가 큰 순",
+    "dy": "배당 높은 순",
+    "peg": "PEG 낮은 순"
   },
   "presets": [
-    {"id": "value", "n": "저평가 우량", "sort": "per",
-     "d": "이익을 꾸준히 내는데 이익·자산에 비해 싸게 거래되는 회사. PER 15 이하 · PER×PBR 22.5 이하 · ROE 10% 이상 · 순이익이 줄지 않음 · 모든 기간 흑자 · 부채비율 150% 이하",
-     "src": "벤저민 그레이엄 『현명한 투자자』 14장 방어적 투자자 기준(PER 15 이하, PER×PBR 22.5 이하, 매년 흑자, 이익 성장)을 줄여 쓰고, 싸기만 하고 돈을 못 버는 회사를 거르려고 ROE 10%를 더함",
-     "f": {"perMax": 15, "gpMax": 22.5, "roeMin": 10, "nigMin": 0, "debtMax": 150, "prof": 1}},
-    {"id": "quality", "n": "우량 (수익성)", "sort": "roe",
-     "d": "자본으로 돈을 잘 벌고 그 실력이 매년 유지되는 회사. ROE 매년 15% 이상 · 영업이익률 15% 이상 · 부채비율 100% 이하 · 순이익 연 5% 이상 증가 · 모든 기간 흑자",
-     "src": "버핏 1979년 주주서한(자기자본이익률을 경영 성과의 첫째 기준으로 제시), Asness·Frazzini·Pedersen 「Quality Minus Junk」(Review of Accounting Studies, 2019: 수익성·성장·안정성 높은 종목의 초과수익)",
-     "f": {"roeAll": 15, "opmMin": 15, "debtMax": 100, "nigMin": 5, "prof": 1}},
-    {"id": "garp", "n": "합리적 성장", "sort": "peg",
-     "d": "성장하는데 성장에 비해 비싸지 않은 회사. 순이익 연 15% · 매출 연 10% 이상 증가 · PEG 1 이하 · ROE 12% 이상 · 모든 기간 흑자 · 내년 이익 증가 예상",
-     "src": "피터 린치 『월가의 영웅』(PER이 이익 성장률과 같으면 적정, 절반이면 매우 긍정적 = PEG 1 이하)",
-     "f": {"nigMin": 15, "revgMin": 10, "pegMax": 1, "roeMin": 12, "prof": 1, "fwd": 1}},
-    {"id": "growth", "n": "고성장", "sort": "revg",
-     "d": "매출과 이익이 빠르게 느는 회사. 매출·순이익 연 20% 이상 증가 · 영업이익률 10% 이상 · PEG 2 이하 · 모든 기간 흑자",
-     "src": "특정 문헌 기준 아님. 성장주 중 적자·저마진·과열(PEG 2 초과)을 빼는 자체 기준",
-     "f": {"revgMin": 20, "nigMin": 20, "opmMin": 10, "pegMax": 2, "prof": 1}},
-    {"id": "div", "n": "배당", "sort": "dy",
-     "d": "이익으로 감당 가능한 배당을 주는 회사. 배당수익률 3% 이상 · 배당성향 70% 이하 · 순이익이 줄지 않음 · 모든 기간 흑자 · 부채비율 150% 이하",
-     "src": "배당성향(배당÷순이익) 70% 이하로 배당 지속 가능성을 거르는 자체 기준. 배당성향 = 배당수익률 × PER로 계산",
-     "f": {"dyMin": 3, "payMax": 70, "nigMin": 0, "debtMax": 150, "prof": 1}},
-    {"id": "toss", "n": "토스 화면 조건", "sort": "cap",
-     "d": "보내준 토스 화면과 같은 조건. PER 0~15 · PBR 1.5 이하 · 순이익 연평균 증가 0% 이상",
-     "src": "토스증권 주식 골라보기 화면 설정값",
-     "f": {"perMin": 0, "perMax": 15, "pbrMax": 1.5, "nigMin": 0}}
+    {
+      "id": "value",
+      "n": "저평가 우량",
+      "sort": "per",
+      "d": "이익을 꾸준히 내는데 이익·자산에 비해 싸게 거래되는 회사. PER 15 이하 · PER×PBR 22.5 이하 · ROE 10% 이상 · 순이익이 줄지 않음 · 모든 기간 흑자 · 부채비율 150% 이하",
+      "src": "벤저민 그레이엄 『현명한 투자자』 14장 방어적 투자자 기준(PER 15 이하, PER×PBR 22.5 이하, 매년 흑자, 이익 성장)을 줄여 쓰고, 싸기만 하고 돈을 못 버는 회사를 거르려고 ROE 10%를 더함",
+      "f": {
+        "perMax": 15,
+        "gpMax": 22.5,
+        "roeMin": 10,
+        "nigMin": 0,
+        "debtMax": 150,
+        "prof": 1
+      }
+    },
+    {
+      "id": "quality",
+      "n": "우량 (수익성)",
+      "sort": "roe",
+      "d": "자본으로 돈을 잘 벌고 그 실력이 매년 유지되는 회사. ROE 매년 15% 이상 · 영업이익률 15% 이상 · 부채비율 100% 이하 · 순이익 연 5% 이상 증가 · 모든 기간 흑자",
+      "src": "버핏 1979년 주주서한(자기자본이익률을 경영 성과의 첫째 기준으로 제시), Asness·Frazzini·Pedersen 「Quality Minus Junk」(Review of Accounting Studies, 2019: 수익성·성장·안정성 높은 종목의 초과수익)",
+      "f": {
+        "roeAll": 15,
+        "opmMin": 15,
+        "debtMax": 100,
+        "nigMin": 5,
+        "prof": 1
+      }
+    },
+    {
+      "id": "garp",
+      "n": "합리적 성장",
+      "sort": "peg",
+      "d": "성장하는데 성장에 비해 비싸지 않은 회사. 순이익 연 15% · 매출 연 10% 이상 증가 · PEG 1 이하 · ROE 12% 이상 · 모든 기간 흑자 · 내년 이익 증가 예상",
+      "src": "피터 린치 『월가의 영웅』(PER이 이익 성장률과 같으면 적정, 절반이면 매우 긍정적 = PEG 1 이하)",
+      "f": {
+        "nigMin": 15,
+        "revgMin": 10,
+        "pegMax": 1,
+        "roeMin": 12,
+        "prof": 1,
+        "fwd": 1
+      }
+    },
+    {
+      "id": "growth",
+      "n": "고성장",
+      "sort": "revg",
+      "d": "매출과 이익이 빠르게 느는 회사. 매출·순이익 연 20% 이상 증가 · 영업이익률 10% 이상 · PEG 2 이하 · 모든 기간 흑자",
+      "src": "특정 문헌 기준 아님. 성장주 중 적자·저마진·과열(PEG 2 초과)을 빼는 자체 기준",
+      "f": {
+        "revgMin": 20,
+        "nigMin": 20,
+        "opmMin": 10,
+        "pegMax": 2,
+        "prof": 1
+      }
+    },
+    {
+      "id": "div",
+      "n": "배당",
+      "sort": "dy",
+      "d": "이익으로 감당 가능한 배당을 주는 회사. 배당수익률 3% 이상 · 배당성향 70% 이하 · 순이익이 줄지 않음 · 모든 기간 흑자 · 부채비율 150% 이하",
+      "src": "배당성향(배당÷순이익) 70% 이하로 배당 지속 가능성을 거르는 자체 기준. 배당성향 = 배당수익률 × PER로 계산",
+      "f": {
+        "dyMin": 3,
+        "payMax": 70,
+        "nigMin": 0,
+        "debtMax": 150,
+        "prof": 1
+      }
+    }
   ],
-  "auto": {"top": 10, "presets": ["value", "quality", "garp", "growth", "div"]}
+  "auto": {
+    "top": 10,
+    "presets": [
+      "value",
+      "quality",
+      "garp",
+      "growth",
+      "div"
+    ]
+  }
 }

@@ -1880,6 +1880,7 @@ async function loadScreen() {
   scLoading = true;
   try { [SC, SP] = await Promise.all([getJSON('data/screen.json'), getJSON('screen_presets.json')]); } catch (e) { SC = {us: [], kr: []}; SP = SP || {fields: [], presets: [], sorts: {cap: '시총 큰 순'}}; }
   try { PA = await getJSON('data/paper_auto.json'); } catch (e) { PA = null; }
+  if (fst.preset && !SP.presets.some(x => x.id === fst.preset)) fst.f = null;  // 없어진 프리셋이면 첫 프리셋으로
   if (!fst.f) { const p = SP.presets.find(x => x.id === fst.preset) || SP.presets[0]; fst.preset = p ? p.id : ''; fst.f = p ? {...p.f} : {}; fst.sort = p ? p.sort : 'cap'; }
   scLoading = false;
   renderFind();
