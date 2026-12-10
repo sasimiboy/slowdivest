@@ -72,7 +72,7 @@ const GH = {
     return GH.api(`repos/${REPO}/contents/${path}`, {method: 'DELETE', body: {message: msg, sha}});
   },
 };
-const ghErr = e => e.status === 401 ? '토큰이 틀렸거나 만료됐습니다. 오른쪽 위 설정에서 다시 넣으세요.' : e.status === 403 || e.status === 404 ? '토큰 권한이 부족합니다(Contents·Issues 쓰기 필요).' : e.status === 422 ? 'GitHub가 요청을 거부했습니다(이미 있는 파일 등).' : '연결 실패: ' + (e.message || e);
+const ghErr = e => !e.status && /fetch|Load failed|NetworkError/i.test(e.message || '') ? 'GitHub 서버에 닿지 못했습니다. 회사·공용 와이파이가 막고 있을 수 있으니 모바일 데이터로 바꿔 다시 해 보세요.' : e.status === 401 ? '토큰이 틀렸거나 만료됐습니다. 오른쪽 위 설정에서 다시 넣으세요.' : e.status === 403 || e.status === 404 ? '토큰 권한이 부족합니다(Contents·Issues 쓰기 필요).' : e.status === 422 ? 'GitHub가 요청을 거부했습니다(이미 있는 파일 등).' : '연결 실패: ' + (e.message || e);
 const TAG = {ok: '통과', bad: '위반', warn: '주의', na: '해당 없음', un: '미확인'};
 const tag = s => `<span class="tag ${s}">${TAG[s]}</span>`;
 const row = (s, title, detail) => `<div class="r">${tag(s)}<div><b>${esc(title)}</b>${detail ? `<span class="d">${esc(detail)}</span>` : ''}</div></div>`;
@@ -1916,7 +1916,7 @@ $('#vaultBox').addEventListener('click', async e => {
     if (a.length < 12) return msg('암호는 12자 이상이어야 합니다.');
     if (a !== b) return msg('두 암호가 다릅니다.');
     e.target.disabled = true; msg('암호화해서 저장하는 중… (몇 초 걸립니다)');
-    try { await Vault.create(a); renderVault(); toast('동기화를 켰습니다. 다른 기기에서는 설정 → 암호로 불러오기.'); } catch (err) { e.target.disabled = false; msg('실패: ' + (err.status ? ghErr(err) : err.message)); }
+    try { await Vault.create(a); renderVault(); toast('동기화를 켰습니다. 다른 기기에서는 설정 → 암호로 불러오기.'); } catch (err) { e.target.disabled = false; msg('실패: ' + ghErr(err)); }
   } else if (id === 'vOpen') {
     const a = $('#vP1').value; if (!a) return msg('암호를 넣으세요.');
     e.target.disabled = true; msg('여는 중…');
