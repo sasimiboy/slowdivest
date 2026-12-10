@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261210p">
+<link rel="stylesheet" href="style.css?v=20261210q">
 </head>
 <body>
 <header class="top">
@@ -275,6 +275,14 @@
   <div class="dfoot"><textarea id="chatMore" rows="2" maxlength="2000" placeholder="이어서 묻기"></textarea><button id="chatSend" class="primary" type="button">보내기</button></div>
 </dialog>
 
+<dialog id="pbDlg" class="sheet pbdlg">
+  <h2 id="pbTitle"></h2>
+  <p class="sub" id="pbInfo"></p>
+  <label class="pbq">수량<span><input id="pbQty" type="number" inputmode="decimal" min="0" placeholder="몇 주" aria-label="수량"><i>주</i></span></label>
+  <p class="sub" id="pbSum"></p>
+  <div class="actions"><button id="pbCancel" type="button" class="ghost">취소</button><button id="pbOk" type="button" class="primary">모의 매수</button></div>
+</dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
 
 <footer class="band foot">
@@ -283,6 +291,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261210p"></script>
+<script src="app.js?v=20261210q"></script>
 </body>
 </html>

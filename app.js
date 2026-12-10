@@ -2104,10 +2104,38 @@ const bmLast = mkt => { const a = M && M.symbols && M.symbols[bmKey(mkt)]; retur
 const scFind = (mkt, c) => scRows(mkt).find(r => r.c === c);
 function paperBuy(c) {
   const mkt = fst.mkt, r = scFind(mkt, c); if (!r || !fin(r.p)) { toast('가격이 없어 기록할 수 없습니다.'); return; }
-  const a = paper();
-  a.unshift({mkt, c, n: r.n, d: (SC.made || new Date().toISOString()).slice(0, 10), p: r.p, bm: bmLast(mkt), pre: fst.preset || ''});
-  store.set('sd.paper', a); toast(`${r.n} 모의 매수 기록 · ${px(r.p, mkt === 'US' ? 'USD' : 'KRW')}`, {label: '모의투자 보기', fn: () => { location.hash = '#paper'; }}); renderFind();
+  openQty({mkt, c, n: r.n, p: r.p, pre: fst.preset || ''});
 }
+// ---------- 수량 입력 창 (새 모의 매수 · 수량 고치기 공용) ----------
+let qtyCtx = null;
+function openQty(ctx) {
+  qtyCtx = ctx; const cur = ctx.mkt === 'US' ? 'USD' : 'KRW';
+  $('#pbTitle').textContent = ctx.edit != null ? `${ctx.n} 수량 고치기` : `${ctx.n} 모의 매수`;
+  $('#pbInfo').innerHTML = `${ctx.mkt === 'US' ? '미국' : '한국'} · ${fin(ctx.p) ? `${ctx.edit != null ? '기록가' : '현재가'} <b>${px(ctx.p, cur)}</b>` : '가격은 다음 수집(보통 몇 분 뒤) 값으로 기록됩니다'}`;
+  $('#pbQty').value = ctx.q || ''; $('#pbQty').step = ctx.mkt === 'US' ? 'any' : '1';
+  $('#pbOk').textContent = ctx.edit != null ? '바꾸기' : '모의 매수';
+  pbSum(); $('#pbDlg').showModal(); setTimeout(() => $('#pbQty').focus(), 50);
+}
+function pbSum() {
+  const q = +$('#pbQty').value, c = qtyCtx; if (!c) return;
+  $('#pbSum').textContent = q > 0 && fin(c.p) ? `금액 약 ${px(q * c.p, c.mkt === 'US' ? 'USD' : 'KRW')}` : q > 0 ? '금액은 가격이 정해지면 계산됩니다' : '';
+}
+$('#pbQty').addEventListener('input', pbSum);
+$('#pbQty').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#pbOk').click(); } });
+$('#pbCancel').addEventListener('click', () => $('#pbDlg').close());
+$('#pbOk').addEventListener('click', async () => {
+  const c = qtyCtx, q = +$('#pbQty').value;
+  if (!(q > 0)) { $('#pbSum').textContent = '수량을 0보다 크게 넣으세요.'; return; }
+  if (c.mkt === 'KR' && !Number.isInteger(q)) { $('#pbSum').textContent = '한국 종목은 1주 단위입니다.'; return; }
+  $('#pbDlg').close();
+  if (c.edit != null) { const a = paper(); if (a[c.edit]) { a[c.edit].q = q; store.set('sd.paper', a); renderPaper(); } return; }
+  const a = paper();
+  if (fin(c.p)) {
+    a.unshift({mkt: c.mkt, c: c.c, n: c.n, q, d: (SC && SC.made || new Date().toISOString()).slice(0, 10), p: c.p, bm: bmLast(c.mkt), pre: c.pre});
+    store.set('sd.paper', a); renderPaper(); if (curView() === 'find') renderFind();
+    toast(`${c.n} ${num(q, 4)}주 모의 매수 · ${px(q * c.p, c.mkt === 'US' ? 'USD' : 'KRW')}`, curView() === 'paper' ? undefined : {label: '모의투자 보기', fn: () => { location.hash = '#paper'; }});
+  } else await paperQueue(c, q);
+});
 // 현재가: 발굴 목록 → 추적 중인 종목 시세 → 모의투자용 수집값 순서로 찾는다
 function anyPrice(mkt, c) {
   const r = scFind(mkt, c); if (r && fin(r.p)) return r.p;
@@ -2128,48 +2156,53 @@ function fillPending() {
   }
   if (ch) store.set('sd.paper', a);
 }
-async function paperBuyAny(r) {
-  const mkt = r.mkt, c = r.code, a = paper(), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-  if (a.some(p => p.mkt === mkt && p.c === c && !p.xd)) { toast(`${r.name}은(는) 이미 모의 보유 중입니다.`); return; }
-  const px0 = anyPrice(mkt, c), cur = mkt === 'US' ? 'USD' : 'KRW';
-  if (fin(px0)) {
-    a.unshift({mkt, c, n: r.name, d: (SC && SC.made || new Date().toISOString()).slice(0, 10), p: px0, bm: bmLast(mkt), pre: 'search'});
-    store.set('sd.paper', a); toast(`${r.name} 모의 매수 기록 · ${px(px0, cur)}`); renderPaper(); return;
-  }
-  // 가격이 없는 종목: 수집 목록(paper_watch.json)에 넣고, 다음 수집 가격으로 채운다
-  if (!GH.ok()) { toast('이 종목은 가격을 새로 받아야 해서 GitHub 연결이 필요합니다(⚙ 설정).'); return; }
+function paperBuyAny(r) {
+  const mkt = r.mkt, c = r.code;
+  if (paper().some(p => p.mkt === mkt && p.c === c && !p.xd)) { toast(`${r.name}은(는) 이미 모의 보유 중입니다. 수량은 목록의 ‘수량’ 버튼으로 바꿀 수 있습니다.`); return; }
+  const px0 = anyPrice(mkt, c);
+  if (!fin(px0) && !GH.ok()) { toast('이 종목은 가격을 새로 받아야 해서 GitHub 연결이 필요합니다(⚙ 설정).'); return; }
+  openQty({mkt, c, n: r.name, p: fin(px0) ? px0 : null, pre: 'search'});
+}
+// 가격이 없는 종목: 수집 목록(paper_watch.json)에 넣고, 다음 수집 가격으로 채운다
+async function paperQueue(c0, q) {
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   try {
     let cur0 = {items: []};
     try { const f = await GH.api(`repos/${REPO}/contents/paper_watch.json?t=${Date.now()}`); cur0 = JSON.parse(new TextDecoder().decode(unb64(f.content.replace(/\s/g, '')))); } catch (e) { if (e.status !== 404) throw e; }
-    cur0.items = (cur0.items || []).filter(x => !(x.mkt === mkt && x.c === c));
-    cur0.items.push({mkt, c, n: r.name, since: today});
-    await GH.put('paper_watch.json', cur0, `모의투자 가격 수집 추가: ${r.name}`);
-    a.unshift({mkt, c, n: r.name, d: today, p: null, bm: null, pend: 1, pre: 'search'});
+    cur0.items = (cur0.items || []).filter(x => !(x.mkt === c0.mkt && x.c === c0.c));
+    cur0.items.push({mkt: c0.mkt, c: c0.c, n: c0.n, since: today});
+    await GH.put('paper_watch.json', cur0, `모의투자 가격 수집 추가: ${c0.n}`);
+    const a = paper();
+    a.unshift({mkt: c0.mkt, c: c0.c, n: c0.n, q, d: today, p: null, bm: null, pend: 1, pre: c0.pre});
     store.set('sd.paper', a); renderPaper();
-    toast(`${r.name} 모의 매수 대기 · 몇 분 뒤 수집이 끝나면 그 가격으로 기록됩니다`);
+    toast(`${c0.n} 모의 매수 대기 · 몇 분 뒤 수집이 끝나면 그 가격으로 기록됩니다`);
   } catch (e) { toast(ghErr(e)); }
 }
 function renderPaper() {
   const box = $('#paperBody'); if (!box) return;
   fillPending();
   const a = paper();
-  if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 검색칸이나 발굴 목록의 ‘모의 매수’로 담으면 그 시점 가격과 지수가 기록되고, 이후 수익률을 지수와 비교합니다.</p>'; return; }
-  let sR = 0, sB = 0, n = 0;
+  if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 검색칸이나 발굴 목록의 ‘모의 매수’로 종목과 수량을 정하면 그 시점 가격과 지수가 기록되고, 이후 손익을 지수와 비교합니다.</p>'; return; }
+  const T = {USD: {c: 0, v: 0, b: 0}, KRW: {c: 0, v: 0, b: 0}};
   const tr = a.map((p, i) => {
-    const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW';
-    const r = fin(now.p) ? (now.p / p.p - 1) * 100 : null, b = fin(now.bm) && fin(p.bm) ? (now.bm / p.bm - 1) * 100 : null;
-    if (fin(r) && fin(b)) { sR += r; sB += b; n++; }
+    const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW', q = fin(p.q) ? p.q : 1;
+    const r = fin(now.p) && fin(p.p) ? (now.p / p.p - 1) * 100 : null, b = fin(now.bm) && fin(p.bm) ? (now.bm / p.bm - 1) * 100 : null;
+    const cost = fin(p.p) ? q * p.p : null, val = fin(now.p) ? q * now.p : null, pl = fin(cost) && fin(val) ? val - cost : null;
+    if (fin(cost) && fin(val) && fin(b)) { T[cur].c += cost; T[cur].v += val; T[cur].b += cost * b / 100; }
     const ex = fin(r) && fin(b) ? r - b : null;
     return `<tr><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${p.pre === 'search' ? '직접 검색' : esc(preName(p.pre))} · ${esc(p.d)}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
+      <td class="n" data-l="수량">${num(q, 4)}주${fin(p.q) ? '' : '<small>미지정(1주로 계산)</small>'}<small>${fin(cost) ? px(cost, cur) : ''}</small></td>
       <td class="n" data-l="기록가 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(p.p, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
-      <td class="n" data-l="수익률"><span class="pl ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${fin(r) ? pct(r) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
-      <td class="n" data-l="지수 대비"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${fin(ex) ? pct(ex) : '—'}</span></td>
-      <td>${p.xd ? '' : `<button type="button" class="mini" data-psell="${i}">청산</button>`} <button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>`;
+      <td class="n" data-l="손익"><span class="pl ${pl > 0 ? 'up' : pl < 0 ? 'dn' : ''}">${fin(pl) ? (pl > 0 ? '+' : pl < 0 ? '−' : '') + px(Math.abs(pl), cur) : '—'}</span><small>${fin(r) ? pct(r) : ''}</small></td>
+      <td class="n" data-l="지수 대비"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${fin(ex) ? pct(ex) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
+      <td>${p.xd ? '' : `<button type="button" class="mini" data-pqty="${i}">수량</button><button type="button" class="mini" data-psell="${i}">청산</button>`}<button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>`;
   }).join('');
   const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
-  box.innerHTML = `${n ? `<div class="kgrid"><div class="kcard"><div class="kl">평균 수익률 (${n}건)</div><div class="kv pl ${cls(sR)}">${pct(sR / n)}</div></div><div class="kcard"><div class="kl">같은 기간 지수</div><div class="kv">${pct(sB / n)}</div></div><div class="kcard"><div class="kl">지수 대비</div><div class="kv pl ${cls(sR - sB)}">${pct((sR - sB) / n)}</div></div></div>` : ''}
-    <div class="ftbl"><table class="tbl stbl scr"><thead><tr><th>종목</th><th>기록가 → 현재</th><th>수익률</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
-    <p class="sub">같은 금액을 샀다고 가정한 단순 평균. 지수는 미국 S&amp;P 500, 한국 코스피.</p>`;
+  const sgn = (v, cur) => (v > 0 ? '+' : v < 0 ? '−' : '') + px(Math.abs(v), cur);
+  const kp = cur => { const t = T[cur]; if (!t.c) return ''; const pl = t.v - t.c, r = pl / t.c * 100, bm = t.b / t.c * 100;
+    return `<div class="kgrid pk"><div class="kcard"><div class="kl">${cur === 'USD' ? '미국' : '한국'} 투자금</div><div class="kv">${px(t.c, cur)}</div></div><div class="kcard"><div class="kl">평가액</div><div class="kv">${px(t.v, cur)}</div></div><div class="kcard"><div class="kl">손익</div><div class="kv pl ${cls(pl)}">${sgn(pl, cur)}</div><div class="ks">${pct(r)}</div></div><div class="kcard"><div class="kl">같은 돈을 지수에</div><div class="kv pl ${cls(r - bm)}">${pct(r - bm)}</div><div class="ks">지수 ${pct(bm)}</div></div></div>`; };
+  box.innerHTML = kp('KRW') + kp('USD') + `<div class="ftbl"><table class="tbl stbl scr ptbl"><thead><tr><th>종목</th><th>수량</th><th>기록가 → 현재</th><th>손익</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
+    <p class="sub">손익은 각 종목 통화 기준(미국은 달러, 환율 변화 제외). ‘같은 돈을 지수에’는 같은 날 같은 금액을 지수(미국 S&amp;P 500, 한국 코스피)에 넣었을 때보다 얼마나 앞섰는지입니다. 청산한 종목은 청산 가격으로 계산합니다.</p>`;
 }
 function bindFind() {
   const root = $('#find'); if (!root) return;
@@ -2181,10 +2214,6 @@ function bindFind() {
     if (pr) { const p = SP.presets.find(x => x.id === pr.dataset.pre); fst.preset = pr.dataset.pre; if (p) { fst.f = {...p.f}; fst.sort = p.sort; } fst.open = !p; save(); renderFind(); return; }
     const o = e.target.closest('[data-open]'); if (o) { const r = scFind(fst.mkt, o.dataset.open); if (r) openStock({mkt: fst.mkt, code: r.c, name: r.n}); return; }
     const b = e.target.closest('[data-pbuy]'); if (b) { paperBuy(b.dataset.pbuy); return; }
-    const s = e.target.closest('[data-psell]');
-    if (s) { const a = paper(), p = a[+s.dataset.psell], now = paperNow(p); if (!fin(now.p)) { toast('현재가가 없어 청산할 수 없습니다.'); return; } if (!confirm(`${p.n}을(를) ${px(now.p, p.mkt === 'US' ? 'USD' : 'KRW')}에 모의 청산할까요?`)) return; Object.assign(p, {xd: (SC.made || '').slice(0, 10), xp: now.p, xbm: now.bm}); store.set('sd.paper', a); renderPaper(); return; }
-    const d = e.target.closest('[data-pdel]');
-    if (d) { const a = paper(); if (!confirm(`${a[+d.dataset.pdel].n} 기록을 지울까요?`)) return; a.splice(+d.dataset.pdel, 1); store.set('sd.paper', a); renderFind(); }
   });
   root.addEventListener('change', e => {
     const i = e.target.closest('[data-ff]');
@@ -2197,6 +2226,14 @@ function bindFind() {
   root.addEventListener('toggle', e => { if (e.target.matches('details.fpanel')) { fst.open = e.target.open; save(); } }, true);
 }
 bindFind();
+$('#paper').addEventListener('click', e => {
+  const qb = e.target.closest('[data-pqty]');
+  if (qb) { const p = paper()[+qb.dataset.pqty]; if (p) openQty({mkt: p.mkt, c: p.c, n: p.n, p: p.p, q: p.q, edit: +qb.dataset.pqty}); return; }
+  const s = e.target.closest('[data-psell]');
+  if (s) { const a = paper(), p = a[+s.dataset.psell], now = paperNow(p); if (!fin(now.p)) { toast('현재가가 없어 청산할 수 없습니다.'); return; } if (!confirm(`${p.n} ${num(fin(p.q) ? p.q : 1, 4)}주를 ${px(now.p, p.mkt === 'US' ? 'USD' : 'KRW')}에 모의 청산할까요?`)) return; Object.assign(p, {xd: ((SC && SC.made) || new Date().toISOString()).slice(0, 10), xp: now.p, xbm: now.bm}); store.set('sd.paper', a); renderPaper(); return; }
+  const d = e.target.closest('[data-pdel]');
+  if (d) { const a = paper(); if (!confirm(`${a[+d.dataset.pdel].n} 기록을 지울까요?`)) return; a.splice(+d.dataset.pdel, 1); store.set('sd.paper', a); renderPaper(); if (curView() === 'find') renderFind(); }
+});
 bindSearch($('#pq'), $('#pqList'), false, paperBuyAny);
 
 route();

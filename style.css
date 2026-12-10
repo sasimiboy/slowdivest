@@ -767,3 +767,11 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 @media (max-width:640px){#paperBody .scr td:last-child{grid-column:1/5;grid-row:auto;display:flex;gap:6px;justify-content:flex-end}}
 #pq{border:0;background:transparent;font:inherit;font-size:16px;padding:10px 0;width:100%;color:var(--ink);outline:none;min-width:0}
 @media (max-width:430px){nav a{padding:7px 9px;font-size:13.5px}}
+.pbdlg{width:min(420px,94vw)}.pbdlg h2{margin:0 0 6px;font-size:19px}
+.pbq{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute);margin-top:12px}
+.pbq span{display:flex;align-items:center;gap:8px}.pbq input{font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;min-width:0}
+.pbdlg .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.ptbl td:last-child{white-space:nowrap}.ptbl td:last-child .mini{margin-left:4px}
+.pk{margin-bottom:10px}
+@media (max-width:640px){.scr.ptbl td:first-child{grid-column:1/5}}
+@media (max-width:640px){#paperBody .kgrid.pk{grid-template-columns:1fr 1fr}}
