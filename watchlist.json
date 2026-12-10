@@ -100,6 +100,178 @@
       "symbol": "438080.KS",
       "label": "ACE 미국S&P500미국채혼합50액티브",
       "kind": "quote"
+    },
+    {
+      "symbol": "015760",
+      "label": "한국전력",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "373220",
+      "label": "LG에너지솔루션",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "066570",
+      "label": "LG전자",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "035720",
+      "label": "카카오",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "011785",
+      "label": "금호석유화학우",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "263750",
+      "label": "펄어비스",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "088980",
+      "label": "맥쿼리인프라",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "214450",
+      "label": "파마리서치",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "498400",
+      "label": "KODEX 200타겟위클리커버드콜",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "0117V0",
+      "label": "TIGER 코리아AI전력기기TOP3플러스",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "0261H0",
+      "label": "KODEX 미국나스닥100미국채혼합50",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "490590",
+      "label": "RISE 미국AI밸류체인데일리고정커버드콜",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "0167A0",
+      "label": "SOL AI반도체TOP2플러스",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "494890",
+      "label": "KODEX 200액티브",
+      "kind": "quote",
+      "market": "KR"
+    },
+    {
+      "symbol": "PLTU",
+      "label": "Direxion 팔란티어 2배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "TQQQ",
+      "label": "ProShares 나스닥100 3배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "TSLL",
+      "label": "Direxion 테슬라 2배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "UFO",
+      "label": "Procure 우주산업",
+      "kind": "quote"
+    },
+    {
+      "symbol": "APP",
+      "label": "앱러빈",
+      "kind": "quote"
+    },
+    {
+      "symbol": "SOXL",
+      "label": "Direxion 반도체 3배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "BMNR",
+      "label": "비트마인",
+      "kind": "quote"
+    },
+    {
+      "symbol": "BITX",
+      "label": "2x 비트코인",
+      "kind": "quote"
+    },
+    {
+      "symbol": "NVDL",
+      "label": "GraniteShares 엔비디아 2배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "SOXS",
+      "label": "Direxion 반도체 인버스 3배",
+      "kind": "quote"
+    },
+    {
+      "symbol": "GOOGL",
+      "label": "알파벳 A",
+      "kind": "quote"
+    },
+    {
+      "symbol": "SNPS",
+      "label": "시놉시스",
+      "kind": "quote"
+    },
+    {
+      "symbol": "PLTR",
+      "label": "팔란티어",
+      "kind": "quote"
+    },
+    {
+      "symbol": "QQQM",
+      "label": "Invesco 나스닥100 (QQQM)",
+      "kind": "quote"
+    },
+    {
+      "symbol": "KRW-XRP",
+      "label": "리플",
+      "kind": "quote",
+      "source": "upbit"
+    },
+    {
+      "symbol": "KRW-DOGE",
+      "label": "도지코인",
+      "kind": "quote",
+      "source": "upbit"
+    },
+    {
+      "symbol": "KRW-ETH",
+      "label": "이더리움",
+      "kind": "quote",
+      "source": "upbit"
     }
   ]
 }
