@@ -264,8 +264,10 @@ const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|
 const fxNow = () => { const a = M && M.symbols && M.symbols['KRW=X']; return a && fin(a.last) ? a.last : null; };
 function holdCalc(h) {
   const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, a = M && h.symbol && M.symbols[h.symbol];
-  const live = q > 0 && a && fin(a.last) && (!usd || fx);
-  const v = live ? q * a.last * (usd ? fx : 1) : (+h.value || 0);
+  // 원화로 기록한 해외주식(예: KB 해외직투 원화 평단): 달러 시세 × 환율로 원화 평가
+  const xw = !usd && a && a.currency === 'USD';
+  const live = q > 0 && a && fin(a.last) && (!(usd || xw) || fx);
+  const v = live ? q * a.last * (usd || xw ? fx : 1) : (+h.value || 0);
   const vN = usd ? (live ? q * a.last : (fx ? v / fx : null)) : v;
   const cN = +h.cost > 0 ? +h.cost : q > 0 && +h.avg > 0 ? q * +h.avg : null;
   const r = {v, vN, cN, live, asof: live ? a.asof : '', usd};
