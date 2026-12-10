@@ -47,7 +47,7 @@ const pct = (n, d = 1) => (n > 0 ? '+' : '') + Number(n).toFixed(d) + '%';
 const fin = v => v !== null && v !== undefined && isFinite(v);
 const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.holds2' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.holds2' || k === 'sd.herplan' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
 };
 // ---------- GitHub 연결 (토큰은 이 브라우저에만 저장) ----------
 const GH = {
@@ -292,7 +292,7 @@ function plSum(list) {
   return {c, pl, pct: c ? pl / c * 100 : null, miss};
 }
 function renderHolds() {
-  const holds = HL(); renderWho();
+  const holds = HL(); renderWho(); renderHerPlan();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['코인·금', h => h.type === 'btc' || h.type === 'alt' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
@@ -340,7 +340,131 @@ function renderWho() {
   $('#mineTitle').textContent = her ? '그분 자산' : '내 자산';
   $('#mineSub').textContent = her ? '현황만 봅니다. 우리 규칙 점검은 적용하지 않습니다. 동기화를 켜면 같은 암호로 함께 암호화됩니다.' : '금액은 이 브라우저(동기화를 켜면 암호화해 저장소)에만 저장됩니다. 공개되는 건 티커뿐입니다.';
   $$('.mineRules').forEach(el => { el.hidden = her; });
+  const hp = $('#herPlan'); if (hp) hp.hidden = !her;
 }
+// ---------- 그분 자산: 공격형 재정비 ----------
+// 목표 비중·체크리스트는 sd.herplan (동기화 시 함께 암호화). 판정에는 매수가를 쓰지 않는다 (지금 현금이라면 살까)
+const HP_DEF = {t: {core: 35, atk: 50, risk: 10, cash: 5}, cap: 10, done: {}};
+const HP_B = [
+  ['core', '코어 · 지수', t => isIdx(t) || t === 'mix50', 'var(--rose)', '시장 전체. 버티는 바닥'],
+  ['atk', '공격 · 개별주·테마', t => t === 'stock' || t === 'theme', '#c77dff', '수익을 노리는 칸. 종목마다 산 이유·정리 조건'],
+  ['risk', '고위험 · 레버리지·코인', t => t === 'lev' || t === 'btc' || t === 'alt', 'var(--bad)', '잃어도 되는 만큼만'],
+  ['cash', '현금·채권·금', t => t === 'bond' || t === 'cash' || t === 'gold', 'var(--dusk)', '기회가 왔을 때 쓸 돈'],
+];
+// 레버리지·인버스의 기초 자산. sw: 공격적으로 가져가고 싶을 때 갈아탈 본주/지수, inv: 반대 방향 짝
+const LEV_BASE = {SOXL: {b: '미국 반도체 지수', inv: 'SOXS'}, SOXS: {b: '미국 반도체 지수 (반대 방향)', inv: 'SOXL'}, TQQQ: {b: '나스닥100', sw: 'QQQM', inv: 'SQQQ'}, SQQQ: {b: '나스닥100 (반대 방향)', inv: 'TQQQ'},
+  TSLL: {b: '테슬라', sw: 'TSLA'}, NVDL: {b: '엔비디아', sw: 'NVDA'}, PLTU: {b: '팔란티어', sw: 'PLTR'}, METU: {b: '메타', sw: 'META'}, GDXU: {b: '금광주'}, BITX: {b: '비트코인', sw: '비트코인 현물'}};
+const hpGet = () => { const x = store.get('sd.herplan', null) || {}; return {t: {...HP_DEF.t, ...(x.t || {})}, cap: fin(x.cap) ? x.cap : HP_DEF.cap, done: x.done || {}}; };
+const hpSet = x => store.set('sd.herplan', x);
+const wonM = n => (Math.abs(n) >= 1e8 ? num(n / 1e8, 2) + '억' : num(Math.round(n / 1e4), 0) + '만') + '원';
+function hpScreen(sym) {
+  if (!SC || !sym) return null;
+  const c = String(sym).split('.')[0];
+  return (/\.(KS|KQ)$/.test(sym) ? SC.kr : SC.us).find(r => r.c === c) || null;
+}
+function hpGroups(list, total) {
+  const m = new Map();
+  list.forEach(h => {
+    if (h.type === 'cash') return;
+    const k = h.symbol || holdLabel(h), v = holdCalc(h).v;
+    const g = m.get(k) || {k, name: holdLabel(h), sym: h.symbol || '', type: h.type, v: 0, where: [], reason: '', n: 0};
+    g.v += v; g.n++; const w = holdWhere(h) || h.account; if (w && !g.where.includes(w)) g.where.push(w); if (h.reason) g.reason = h.reason;
+    m.set(k, g);
+  });
+  const gs = [...m.values()]; gs.forEach(g => { g.w = total ? g.v / total * 100 : 0; }); return gs;
+}
+function hpJudge(g, held, P) {
+  const why = []; let lv = 'keep';
+  const up = x => { if (x === 'cut' || (x === 'check' && lv === 'keep')) lv = x; };
+  const tic = g.sym.toUpperCase();
+  if (g.type === 'lev') {
+    const L = LEV_BASE[tic] || {};
+    up('cut'); why.push('매일 배율을 다시 맞추는 상품이라 오래 들고 있으면 기초 자산' + (L.b ? `(${L.b})` : '') + '의 배수 수익과 어긋남');
+    if (L.inv && held.has(L.inv)) why.push(`반대 방향인 ${L.inv}도 보유 중 — 서로 상쇄되어 비용만 남음. 가장 먼저 정리`);
+    if (L.sw) why.push(held.has(L.sw) ? `공격적으로 가져가려면 이미 보유한 ${L.sw}(본주·지수)로 합치는 안` : `공격적으로 가져가려면 ${L.sw}(본주·지수)로 갈아타는 안`);
+  } else if (g.type === 'alt') {
+    up('check'); why.push('고위험 칸 안에서만. 비트코인 외 코인은 한도를 정하고 넘는 만큼 줄이기');
+  } else if (g.type === 'btc') {
+    why.push('고위험 칸 한도 안이면 유지');
+  } else if (g.type === 'stock') {
+    const r = hpScreen(g.sym), K = [['roe', 'ROE', 10, '%'], ['opm', '영업이익률', 10, '%'], ['revg', '매출 증가', 0, '%']];
+    if (!r || K.every(([k]) => !fin(r[k]))) { up('check'); why.push('재무 데이터 없음 — 종목 탭에서 직접 확인'); }
+    else {
+      const f = K.filter(([k, , m]) => fin(r[k]) && r[k] < m).map(([k, n, m]) => `${n} ${num(r[k], 1)}%(기준 ${m}%${m ? '' : ' 이상'})`);
+      const nd = K.filter(([k]) => !fin(r[k])).map(([, n]) => n);
+      if (!f.length) { g.good = true; why.push(`수익성·성장 기준 통과 (ROE ${num(r.roe, 1)}% · 영업이익률 ${num(r.opm, 1)}% · 매출 ${pct(r.revg)})` + (nd.length ? ` · ${nd.join('·')} 데이터 없음` : '')); }
+      else { up(f.length >= 2 ? 'cut' : 'check'); why.push((f.length >= 2 ? '정리 검토: ' : '점검: ') + f.join(', ')); }
+      if (fin(r.per) && r.per > 60) why.push(`PER ${num(r.per, 0)}배 — 기대가 많이 반영된 가격. 비중을 크게 두지 않기`);
+    }
+  } else if (g.type === 'theme') {
+    if (/커버드콜/.test(g.name)) { up('check'); why.push('커버드콜은 상승폭을 일부 포기하고 분배금을 받는 구조 — 공격 전략과 방향이 다름'); }
+    else why.push('테마 ETF — 같은 테마 개별주와 겹치는지 확인');
+  } else if (isIdx(g.type) || g.type === 'mix50') {
+    why.push('코어 유지');
+  }
+  if (g.good && g.w < 1) why.push(`비중 ${g.w.toFixed(1)}% — 기준을 통과한 소액. 공격 칸을 늘릴 때 우선 후보`);
+  else if (g.type !== 'lev' && !(isIdx(g.type) || g.type === 'mix50') && g.w < 1) { up('check'); why.push(`비중 ${g.w.toFixed(1)}% — 결과에 영향이 거의 없는 소액. 정리하거나 다른 종목으로 합치기`); }
+  if ((g.type === 'stock' || g.type === 'theme') && g.w > P.cap) { up('check'); why.push(`한 종목 상한 ${P.cap}% 초과`); }
+  if ((g.type === 'stock' || g.type === 'theme') && !g.reason && lv !== 'cut') why.push('산 이유 미기록 — 한 줄로 적어 보고 못 쓰면 정리 후보');
+  return {lv, why};
+}
+function renderHerPlan() {
+  const box = $('#herPlan'); if (!box) return;
+  if (who !== 'her' || !holds2.length) { box.innerHTML = ''; return; }
+  if (!SC) loadScreen();
+  const P = hpGet(), total = holds2.reduce((s, h) => s + holdCalc(h).v, 0);
+  const cur = {}; HP_B.forEach(([k, , f]) => { cur[k] = holds2.filter(h => f(h.type)).reduce((s, h) => s + holdCalc(h).v, 0); });
+  const tsum = HP_B.reduce((s, [k]) => s + (+P.t[k] || 0), 0);
+  const gs = hpGroups(holds2, total), held = new Set(gs.map(g => g.sym.toUpperCase()));
+  const J = gs.map(g => ({g, ...hpJudge(g, held, P)}));
+  const LV = {cut: ['정리 후보', 'bad'], check: ['점검', 'warn'], keep: ['유지', 'ok']};
+  const order = {cut: 0, check: 1, keep: 2};
+  // 정리 순서: 반대 방향 짝 → 본주로 바꿀 수 있는 레버리지 → 큰 것부터
+  const cutL = J.filter(x => x.g.type === 'lev').map(x => { const L = LEV_BASE[x.g.sym.toUpperCase()] || {}; return {...x, pr: L.inv && held.has(L.inv) && (L.b || '').includes('반대') ? 0 : L.sw ? 1 : 2}; }).sort((a, b) => a.pr - b.pr || b.g.v - a.g.v);
+  const riskOver = cur.risk - total * (+P.t.risk || 0) / 100;
+  const rows = HP_B.map(([k, n, , c, d]) => {
+    const w = total ? cur[k] / total * 100 : 0, t = +P.t[k] || 0, diff = total * t / 100 - cur[k];
+    return `<div class="hp-b"><div class="hp-bh"><b>${esc(n)}</b><span class="sub">${esc(d)}</span></div>`
+      + `<div class="hp-bar"><i style="width:${Math.min(w, 100)}%;background:${c}"></i><s style="left:${Math.min(t, 100)}%" title="목표 ${t}%"></s></div>`
+      + `<div class="hp-bn"><span>지금 <b>${w.toFixed(1)}%</b></span><label>목표 <input type="number" min="0" max="100" step="1" data-hpt="${k}" value="${t}" aria-label="${esc(n)} 목표 비중">%</label>`
+      + `<span class="${Math.abs(diff) < total * 0.02 ? 'eq' : diff > 0 ? 'up' : 'dn'}">${Math.abs(diff) < total * 0.02 ? '목표 근처' : (diff > 0 ? '+' : '−') + wonM(Math.abs(diff)) + (diff > 0 ? ' 늘리기' : ' 줄이기')}</span></div></div>`;
+  }).join('');
+  const item = x => `<li class="hp-i"><div class="hp-ih"><span class="tag ${LV[x.lv][1]}">${LV[x.lv][0]}</span><b>${esc(x.g.name)}</b><span class="sub">${esc(x.g.where.join(' · '))}</span><span class="hp-iv">${esc(wonM(x.g.v))} · ${x.g.w.toFixed(1)}%</span></div><ul>${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul></li>`;
+  const cnt = k => J.filter(x => x.lv === k).length;
+  const steps = [
+    ['s1', '레버리지·인버스·알트코인 신규 매수 멈추기', '손실을 더 키우지 않는 가장 쉬운 단계'],
+    ['s2', `고위험 칸을 목표(${+P.t.risk || 0}%)까지 줄일 순서와 기한 정하기`, riskOver > 0 ? `지금 약 ${wonM(riskOver)} 초과. 순서 예: ${cutL.slice(0, 4).map(x => x.g.sym).join(' → ')}${cutL.length > 4 ? ' …' : ''}` : '이미 목표 안'],
+    ['s3', '개별주 ‘점검’·‘정리 후보’마다 산 이유 한 줄 쓰기', '못 쓰면 정리. 쓸 수 있으면 정리 조건(숫자)까지 적기'],
+    ['s4', '공격 칸 후보를 발굴 탭에서 고르고 모의투자로 먼저 담기', '한 달 지켜보고 실제로 옮기기. 아래 버튼이 프리셋을 열어 줌'],
+    ['s5', '매달 첫 영업일에 이 화면으로 비중 점검', '목표에서 5%p 넘게 벗어난 칸만 조정'],
+  ];
+  box.innerHTML = `<div class="sechead"><h2>공격형 재정비</h2><span class="sub">그분이 정할 목표 · 우리 12/31 규칙과 별개</span></div>`
+    + `<div class="panel"><p class="lensnote">레버리지 없이도 공격적으로 갈 수 있습니다: 개별주 비중을 높이고, 대신 종목마다 이유와 정리 조건을 둡니다. 목표 비중은 기본 제안값이며 바로 고칠 수 있습니다.</p>`
+    + rows + `<div class="hp-foot"><label>한 종목 상한 <input type="number" min="1" max="50" step="1" data-hpcap value="${P.cap}" aria-label="한 종목 상한">%</label>`
+    + `${tsum !== 100 ? `<span class="dn">목표 합계 ${tsum}% — 100%로 맞춰 주세요</span>` : '<span class="sub">목표 합계 100%</span>'}<button type="button" class="ghost" data-hpreset>기본값</button></div></div>`
+    + `<div class="sechead"><h2>종목별 판정</h2><span class="sub">정리 후보 ${cnt('cut')} · 점검 ${cnt('check')} · 유지 ${cnt('keep')} · 매수가는 판정에 쓰지 않음 (지금 현금이라면 살까)</span></div>`
+    + `<div class="panel"><ul class="hp-list">${J.filter(x => x.lv !== 'keep').sort((a, b) => order[a.lv] - order[b.lv] || b.g.v - a.g.v).map(item).join('')}</ul>`
+    + `<details class="hp-keep"><summary>유지 ${cnt('keep')}개 보기</summary><ul class="hp-list">${J.filter(x => x.lv === 'keep').sort((a, b) => b.g.v - a.g.v).map(item).join('')}</ul></details>`
+    + `<p class="knote">개별주 기준: ROE 10% 이상 · 영업이익률 10% 이상 · 매출 감소 아님 (최근 12개월, 발굴 데이터 ${esc(SC && SC.made ? SC.made.slice(0, 10) : '불러오는 중')}). 하나 미달은 점검, 둘 이상은 정리 검토.</p></div>`
+    + `<div class="sechead"><h2>순서</h2><span class="sub">한 번에 하나씩 · 체크는 동기화 시 다른 기기에도 따라감</span></div>`
+    + `<div class="panel"><ol class="hp-steps">${steps.map(([id, t, d]) => `<li class="${P.done[id] ? 'done' : ''}"><label><input type="checkbox" data-hps="${id}" ${P.done[id] ? 'checked' : ''}><span><b>${esc(t)}</b><span class="sub">${esc(d)}${P.done[id] ? ` · ${esc(P.done[id])} 완료` : ''}</span></span></label>`
+      + (id === 's4' ? `<div class="hp-go">${[['quality', '우량 (수익성)'], ['growth', '고성장'], ['garp', '합리적 성장']].map(([p, n]) => ['KR', 'US'].map(m => `<button type="button" class="ghost" data-hpfind="${m}:${p}">${m === 'KR' ? '한국' : '미국'} ${n}</button>`).join('')).join('')}</div>` : '') + '</li>').join('')}</ol></div>`;
+}
+$('#herPlan') && $('#herPlan').addEventListener('change', e => {
+  const P = hpGet(), t = e.target;
+  if (t.dataset.hpt) { const v = Math.max(0, Math.min(100, Math.round(+t.value || 0))); P.t[t.dataset.hpt] = v; }
+  else if ('hpcap' in t.dataset) { P.cap = Math.max(1, Math.min(50, Math.round(+t.value || HP_DEF.cap))); }
+  else if (t.dataset.hps) { if (t.checked) P.done[t.dataset.hps] = new Date().toISOString().slice(0, 10); else delete P.done[t.dataset.hps]; }
+  else return;
+  hpSet(P); renderHerPlan();
+});
+$('#herPlan') && $('#herPlan').addEventListener('click', e => {
+  if (e.target.closest('[data-hpreset]')) { const P = hpGet(); P.t = {...HP_DEF.t}; P.cap = HP_DEF.cap; hpSet(P); renderHerPlan(); return; }
+  const b = e.target.closest('[data-hpfind]'); if (!b) return;
+  const [m, id] = b.dataset.hpfind.split(':'), p = SP && SP.presets.find(x => x.id === id);
+  fst = {mkt: m, preset: id, f: p ? {...p.f} : null, ind: '', sort: p ? p.sort : null}; store.set('sd.find2', fst);
+  location.hash = '#find';
+});
 $('#whoSeg').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === who) return; who = b.dataset.who; store.set('sd.who', who); $('#pfMsg').textContent = ''; renderHolds(); });
 const dlg = $('#holdDlg');
 let editIdx = -1;
@@ -1863,7 +1987,7 @@ function renderCompare() {
 // 내 자산·하락장 1차 기록·모의투자·GitHub 토큰을 이 브라우저에서 AES-256-GCM으로 암호화해 vault.json에 저장한다.
 // 키는 암호에서 PBKDF2-SHA256 60만 회(OWASP Password Storage Cheat Sheet 권고값)로 만든다. 암호 원문은 어디에도 저장하지 않는다.
 const VAULT_PATH = 'vault.json', VAULT_ITER = 600000;
-const VAULT_KEYS = ['sd.holds', 'sd.holds2', 'sd.tr', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
+const VAULT_KEYS = ['sd.holds', 'sd.holds2', 'sd.herplan', 'sd.tr', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
 const b64 = u8 => btoa(Array.from(u8, c => String.fromCharCode(c)).join(''));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const Vault = {
@@ -2038,6 +2162,7 @@ async function loadScreen() {
   if (!fst.f) { const p = SP.presets.find(x => x.id === fst.preset) || SP.presets[0]; fst.preset = p ? p.id : ''; fst.f = p ? {...p.f} : {}; fst.sort = p ? p.sort : 'cap'; }
   scLoading = false;
   renderFind();
+  if (who === 'her') renderHerPlan();
 }
 const scRows = mkt => (SC && SC[mkt === 'US' ? 'us' : 'kr']) || [];
 function pass(r, f) {
