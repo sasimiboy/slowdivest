@@ -3,10 +3,10 @@
 :root{color-scheme:light;--bg:#f1f3f5;--panel:#ffffff;--panel2:#f4f5f7;--ink:#16181b;--mute:#6b7280;--line:#e7e9ed;--rose:#e0517a;--dusk:#7462d4;--teal:#0e978d;--ok:#1d9a52;--bad:#e0464b;--warn:#b7791f;--lime:#d8f64a;--lime-ink:#1b2100;--sky:#d3e6f8;--shadow:0 1px 2px rgba(16,24,40,.04),0 10px 28px -14px rgba(16,24,40,.12)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .band{padding-block:clamp(24px,4vw,48px);scroll-margin-top:120px}
-h1,h2{font-family:"Inter Tight","Noto Sans KR",sans-serif;font-weight:300;letter-spacing:-.02em;line-height:1.15;margin:0 0 8px}
+h1,h2{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:300;letter-spacing:-.02em;line-height:1.15;margin:0 0 8px}
 h1{font-size:clamp(28px,4vw,44px)}
 h2{font-size:clamp(20px,2.2vw,26px)}
 .mt{margin-top:32px}
@@ -15,22 +15,22 @@ p{margin:0 0 10px}
 .note{color:var(--mute);font-size:14px;margin-top:18px;max-width:80ch}
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;padding-block:10px}
-.brand{font:500 20px "Inter Tight",sans-serif}
-.brand span{color:var(--mute);font:400 14px Inter,"Noto Sans KR",sans-serif;margin-left:10px}
+.brand{font:500 20px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.brand span{color:var(--mute);font:400 14px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin-left:10px}
 nav{display:flex;flex-wrap:wrap;gap:4px}
 nav a{color:var(--mute);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
 nav a:hover{color:var(--ink);background:var(--panel)}
 nav a[aria-current=page]{color:var(--ink);background:var(--panel2)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px;margin-top:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
-.card h3{margin:0;font:600 17px Inter,"Noto Sans KR",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.card h3{margin:0;font:600 17px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;justify-content:space-between;gap:8px}
 .card h3 small{color:var(--mute);font-weight:400;font-size:13px;white-space:nowrap}
-.px{font:300 32px/1.1 "Inter Tight",sans-serif;margin:8px 0 2px;white-space:nowrap}
+.px{font:300 32px/1.1 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:8px 0 2px;white-space:nowrap}
 .chg{font-size:14px;white-space:nowrap}
 .up{color:var(--ok)}.dn{color:var(--bad)}
 .spark{height:70px;margin:8px 0}
 .spark svg{width:100%;height:100%;display:block}
-.spark text{font:12px Inter,sans-serif;fill:var(--mute)}
+.spark text{font:12px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;fill:var(--mute)}
 .rows{margin-top:6px}
 .r{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px;align-items:start}
 .r b{font-weight:600}
@@ -46,9 +46,9 @@ nav a[aria-current=page]{color:var(--ink);background:var(--panel2)}
 .score.us{border-top:3px solid var(--rose)}
 .score.bz{border-top:3px solid var(--dusk)}
 .score.gp{border-top:3px solid var(--teal)}
-.score b{display:block;font:300 34px/1.1 "Inter Tight",sans-serif;white-space:nowrap}
+.score b{display:block;font:300 34px/1.1 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;white-space:nowrap}
 .score span{color:var(--mute);font-size:14px}
-.col h3{font:600 15px Inter,"Noto Sans KR",sans-serif;margin:16px 0 4px}
+.col h3{font:600 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:16px 0 4px}
 .col.us h3{color:var(--rose)}.col.bz h3{color:var(--dusk)}
 .col.us{border-left:3px solid var(--rose);padding-left:12px}.col.bz{border-left:3px solid var(--dusk);padding-left:12px}
 .mixbar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:10px 0}
@@ -90,7 +90,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .tr legend{color:var(--mute);font-size:14px;padding:0 4px}
 .form .wide{grid-column:1/-1}
 .tag.un{background:var(--panel2);color:var(--warn)}
-h1 small{font:400 15px Inter,"Noto Sans KR",sans-serif;color:var(--mute);margin-left:10px;letter-spacing:0}
+h1 small{font:400 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--mute);margin-left:10px;letter-spacing:0}
 .lens-us h1{border-left:4px solid var(--rose);padding-left:12px}
 .lens-bz h1{border-left:4px solid var(--dusk);padding-left:12px}
 .lens-gp h1{border-left:4px solid var(--teal);padding-left:12px}
@@ -98,7 +98,7 @@ h1 small{font:400 15px Inter,"Noto Sans KR",sans-serif;color:var(--mute);margin-
 nav a.l-us[aria-current=page]{box-shadow:inset 0 -2px 0 var(--rose)}
 nav a.l-bz[aria-current=page]{box-shadow:inset 0 -2px 0 var(--dusk)}
 nav a.l-gp[aria-current=page]{box-shadow:inset 0 -2px 0 var(--teal)}
-.mt3{margin:20px 0 6px;font:600 15px Inter,"Noto Sans KR",sans-serif}
+.mt3{margin:20px 0 6px;font:600 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 table.tbl{border-collapse:collapse;width:100%;font-size:14px}
 .tbl th,.tbl td{padding:8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
 .tbl th{color:var(--mute);font-weight:400;white-space:nowrap}
@@ -120,11 +120,11 @@ details.crit summary{cursor:pointer;color:var(--mute)}
 code{font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:5px}
 .foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 @media(max-width:760px){.pickrow{grid-template-columns:minmax(0,1fr)}.grid2{grid-template-columns:minmax(0,1fr)}.rt{grid-template-columns:minmax(0,1fr)}.rt .h{display:none}.rt .k{padding-top:16px}.rt>div.us::before{content:"우리 · ";color:var(--rose)}.rt>div.bz::before{content:"버핏 · ";color:var(--dusk)}.rt>div.gp::before{content:"GPT 방식 · ";color:var(--teal)}}
-#gpBody h4{margin:14px 0 4px;font:600 14px Inter,"Noto Sans KR",sans-serif;color:var(--teal)}
+#gpBody h4{margin:14px 0 4px;font:600 14px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--teal)}
 #gpBody .r .d a{color:var(--teal)}
 /* 대시보드 */
 .search{position:relative;margin-top:16px}
-.search .big{display:block;font:600 15px Inter,"Noto Sans KR",sans-serif;margin-bottom:6px}
+.search .big{display:block;font:600 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin-bottom:6px}
 #q{font:inherit;font-size:18px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;width:100%}
 #q:focus{border-color:var(--teal);outline:none}
 .qlist{list-style:none;margin:6px 0 0;padding:4px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;max-height:360px;overflow:auto;position:absolute;left:16px;right:16px;z-index:4}
@@ -159,7 +159,7 @@ body{background:linear-gradient(180deg,#cfe2f4 0,#e6eef6 280px,var(--bg) 560px) 
 h1{font-weight:400;letter-spacing:-.03em}
 h2{font-weight:400;letter-spacing:-.02em}
 .top{background:rgba(255,255,255,.72);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border-bottom:1px solid rgba(16,24,40,.06)}
-.brand{display:flex;align-items:center;gap:10px;font:600 19px "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:10px;font:600 19px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.01em}
 .brand::before{content:"";flex:none;width:30px;height:30px;border-radius:9px;background:radial-gradient(circle at 50% 50%,var(--lime) 0 5px,transparent 6px),var(--ink)}
 .brand span{margin-left:0}
 nav{background:#fff;border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none;box-shadow:0 1px 2px rgba(16,24,40,.04)}
@@ -279,7 +279,7 @@ nav a{flex:none}
 .job .jt{flex:1;display:flex;flex-direction:column;min-width:0}
 .job .jt b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .job .jt span{font-size:13px;color:var(--mute);font-weight:400}
-.jclock{font:500 15px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.jclock{font:500 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 .jgo{font-size:13px;color:var(--mute)}
 .dot{display:inline-block;flex:none;width:9px;height:9px;border-radius:50%;background:#c5cad2}
 .job.done .dot{background:var(--ok)}.job.fail .dot{background:var(--bad)}
@@ -288,7 +288,7 @@ nav a{flex:none}
 .homegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;margin-top:22px;align-items:stretch}
 .todo{background:var(--ink);color:#fff;border:0;display:flex;flex-direction:column;gap:14px}
 .todo .eyebrow{color:#a9b0ba}
-.todohead b{display:block;font:400 clamp(26px,3vw,34px)/1.15 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin-top:4px}
+.todohead b{display:block;font:400 clamp(26px,3vw,34px)/1.15 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.02em;margin-top:4px}
 .todolist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .todolist li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:12px;border-radius:14px;background:rgba(255,255,255,.06)}
 .todolist li b{display:block;font-weight:600;font-size:15px}
@@ -303,7 +303,7 @@ nav a{flex:none}
 .tile{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid rgba(16,24,40,.06);border-radius:18px;padding:14px 14px 8px;box-shadow:var(--shadow);text-decoration:none;color:var(--ink);transition:transform .15s}
 .tile:hover{transform:translateY(-1px)}
 .tile .tl{font-size:12.5px;color:var(--mute)}
-.tile b{font:400 21px/1.2 "Inter Tight",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.tile b{font:400 21px/1.2 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 .tchg{font-size:13px;font-weight:500;white-space:nowrap}
 .tchg.up{color:var(--ok)}.tchg.dn{color:var(--bad)}
 .tdd{font-size:12px;color:var(--mute)}
@@ -319,7 +319,7 @@ nav a{flex:none}
 .own{font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--panel2);color:var(--mute);white-space:nowrap}
 .own.mine{background:var(--lime);color:var(--lime-ink)}
 .wsym{font-size:12.5px;color:var(--mute);margin-top:-4px}
-.wpx{font:400 24px/1.2 "Inter Tight",sans-serif;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wpx{font:400 24px/1.2 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .wmet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;border-top:1px solid #f0f1f4;padding-top:10px;margin-top:4px;font-size:13.5px}
 .wmet span{display:flex;flex-direction:column}
 .wmet i{font-style:normal;color:var(--mute);font-size:11.5px}
@@ -357,7 +357,7 @@ nav a{flex:none}
 .stop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px 24px}
 .stop h1{margin:2px 0 0}
 .sprice{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;justify-content:flex-end;text-align:right}
-.sprice b{font:300 clamp(30px,4vw,42px)/1 "Inter Tight",sans-serif;letter-spacing:-.02em}
+.sprice b{font:300 clamp(30px,4vw,42px)/1 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.02em}
 .sprice .tchg{font-size:15px}
 .sprice .sub{flex-basis:100%;font-size:13px}
 .sstat{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
@@ -381,7 +381,7 @@ button.pill{cursor:pointer}
 .ld.us{background:var(--rose)}.ld.bz{background:var(--dusk)}.ld.gp{background:var(--teal)}
 .lensnote{color:var(--mute);font-size:14px;max-width:80ch}
 .lens[hidden]{display:none}
-.bh{display:flex;align-items:center;font:600 16px Inter,"Noto Sans KR",sans-serif;margin:0 0 4px}
+.bh{display:flex;align-items:center;font:600 16px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:0 0 4px}
 .buybox+.buybox{margin-top:30px}
 .buybox .grid2{margin-top:10px}
 .fold{margin-top:30px}
@@ -475,10 +475,10 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .reptoc a:hover{border-color:var(--ink);color:var(--ink)}
 .rep{padding:clamp(18px,3vw,36px);line-height:1.75;font-size:15.5px;overflow-wrap:anywhere}
 .rep>:first-child{margin-top:0}
-.rep h2.m1{font:400 clamp(24px,3vw,32px)/1.2 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
-.rep h3.m2{font:600 clamp(19px,2.2vw,23px)/1.3 "Inter Tight","Noto Sans KR",sans-serif;margin:40px 0 10px;padding-top:22px;border-top:1px solid #eceef1;scroll-margin-top:120px}
-.rep h4.m3{font:600 16.5px/1.4 Inter,"Noto Sans KR",sans-serif;margin:24px 0 6px}
-.rep h5.m4{font:600 15px Inter,"Noto Sans KR",sans-serif;margin:16px 0 4px;color:#3d434c}
+.rep h2.m1{font:400 clamp(24px,3vw,32px)/1.2 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.rep h3.m2{font:600 clamp(19px,2.2vw,23px)/1.3 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:40px 0 10px;padding-top:22px;border-top:1px solid #eceef1;scroll-margin-top:120px}
+.rep h4.m3{font:600 16.5px/1.4 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:24px 0 6px}
+.rep h5.m4{font:600 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:16px 0 4px;color:#3d434c}
 .rep p{margin:8px 0}
 .rep ul,.rep ol{padding-left:22px;margin:8px 0}
 .rep li{margin:4px 0}
@@ -492,7 +492,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .rep .mdt tr:first-child th{border-top:0}
 .rep hr,.bmsg hr{border:0;border-top:1px solid #eceef1;margin:24px 0}
 .rep pre,.bmsg pre{background:#f6f7f9;border-radius:12px;padding:12px;overflow-x:auto;font-size:13px}
-.bmsg h2,.bmsg h3,.bmsg h4,.bmsg h5{font-family:Inter,"Noto Sans KR",sans-serif;margin:16px 0 6px;line-height:1.35}
+.bmsg h2,.bmsg h3,.bmsg h4,.bmsg h5{font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;margin:16px 0 6px;line-height:1.35}
 .bmsg h2{font-size:19px;font-weight:600}.bmsg h3{font-size:17px;font-weight:600}.bmsg h4{font-size:15.5px;font-weight:600}.bmsg h5{font-size:14.5px;font-weight:600}
 .bmsg blockquote{margin:10px 0;padding:10px 14px;border-radius:14px;background:#f6fdd6;border:1px solid #e3f2a3}
 @media(max-width:760px){.reptoc{top:104px}.rep{font-size:15px}}
@@ -501,22 +501,22 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 /* 내 자산: 계좌별 묶음 */
 .pftop{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:6px}
 .pftop .eyebrow{margin-bottom:2px}
-.pftotal{display:block;font:300 clamp(32px,4.4vw,46px)/1.1 "Inter Tight",sans-serif;letter-spacing:-.02em}
+.pftotal{display:block;font:300 clamp(32px,4.4vw,46px)/1.1 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.02em}
 .pftop .sub{font-size:13.5px}
 .legend b{font-weight:600;color:var(--ink);margin-left:2px}
 .acctchips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:16px}
 .acctchip{display:flex;flex-direction:column;gap:1px;padding:10px 14px;border-radius:16px;background:var(--panel2);text-decoration:none;color:var(--ink);transition:background .15s}
 .acctchip:hover{background:#eceef2}
 .acctchip span{font-size:12.5px;color:var(--mute)}
-.acctchip b{font:500 16px "Inter Tight",sans-serif}
+.acctchip b{font:500 16px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 .acctchip i{font-style:normal;font-size:12px;color:var(--mute)}
 .acctlist{display:grid;gap:14px;margin-top:20px}
 .acct{border:1px solid #eceef1;border-radius:18px;overflow:hidden;scroll-margin-top:90px}
 .acct header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;background:#f8f9fb;border-bottom:1px solid #eceef1}
-.acct h3{margin:0;font:600 16px Inter,"Noto Sans KR",sans-serif}
+.acct h3{margin:0;font:600 16px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 .acct header .sub{font-size:12.5px}
 .acctsum{text-align:right;display:flex;flex-direction:column}
-.acctsum b{font:500 18px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.acctsum b{font:500 18px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .acctsum span{font-size:12px;color:var(--mute)}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left;border:0;border-radius:0;background:#fff;padding:12px 18px;min-height:58px;font-weight:400}
 .hrow+.hrow{border-top:1px solid #f1f2f4}
@@ -547,7 +547,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 
 /* 보고서 판결·판정 블록 */
 .rep h3.m2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.pno{display:inline-flex;align-items:center;font:600 11.5px Inter,sans-serif;letter-spacing:.04em;padding:3px 9px;border-radius:7px;background:#f1f2f4;color:#4b5260;border:1px solid #e4e6ea;white-space:nowrap}
+.pno{display:inline-flex;align-items:center;font:600 11.5px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:.04em;padding:3px 9px;border-radius:7px;background:#f1f2f4;color:#4b5260;border:1px solid #e4e6ea;white-space:nowrap}
 /* 판단 색: 진하게(글자·막대) / 옅게(배지 바탕) */
 .good{--tc:#14833b;--tt:#e7f6ec}
 .info{--tc:#2457d6;--tt:#e9effd}
@@ -562,7 +562,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .vk{padding:16px 20px 18px;display:flex;flex-direction:column;gap:6px}
 .vk+.vk{border-left:1px solid #eef0f2}
 .vk .kl{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:#6b7280}
-.vk .kv{font:600 clamp(28px,3.6vw,38px)/1.1 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.015em;color:var(--tc)}
+.vk .kv{font:600 clamp(28px,3.6vw,38px)/1.1 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.015em;color:var(--tc)}
 .vbadge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--tc);color:#fff;white-space:nowrap}
 .gauge{display:grid;gap:4px;margin-top:4px}
 .gauge .gs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px}
@@ -604,7 +604,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .kgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:6px}
 .kcard{border:1px solid #e6e8ec;border-radius:14px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:4px}
 .kcard .kl{font-size:12.5px;color:#6b7280}
-.kcard .kv{font:500 clamp(20px,2.2vw,26px)/1.15 "Inter Tight","Noto Sans KR",sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
+.kcard .kv{font:500 clamp(20px,2.2vw,26px)/1.15 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
 .kcard .kv.pl{font-weight:600}
 .kcard .ks{font-size:12px;color:#8a909b}
 .kcard .ks em{font-style:normal;font-size:12px;margin-right:4px}
@@ -626,7 +626,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .frows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
 .frows>div{border-radius:10px;padding:8px 12px;background:var(--tt);display:flex;flex-direction:column;gap:1px}
 .frows span{font-size:12px;font-weight:600;color:var(--tc)}
-.frows b{font:600 15px "Inter Tight","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.frows b{font:600 15px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
 @media(max-width:760px){.fair{padding:14px 16px 16px}.frows{grid-template-columns:minmax(0,1fr)}.frows>div{flex-direction:row;justify-content:space-between;align-items:center}}
 .fcur em.l{left:0;transform:none}.fcur em.r{left:auto;right:0;transform:none}
 .fair .vbadge.fgap{background:var(--ink)}
@@ -641,7 +641,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .sigrow{display:grid;grid-template-columns:230px minmax(0,1fr);background:#fff;border:1px solid #e3e5e9;border-radius:16px;overflow:hidden}
 .sigrow .sh{padding:16px 18px;border-right:1px solid #eef0f2;background:#fafbfc;display:flex;flex-direction:column;gap:2px}
 .sigrow .sht{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.sigrow h3{margin:0;font:600 16px Inter,"Noto Sans KR",sans-serif}
+.sigrow h3{margin:0;font:600 16px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 .sigrow .sht small{font-size:11.5px;color:var(--mute)}
 .sigrow .px{font-size:26px;margin:6px 0 0}
 .sigrow .chg{font-size:13px}
@@ -652,7 +652,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .sc .sq{font-size:12px;color:#6b7280}
 .sc .sst{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 9px;border-radius:7px;background:var(--tt);color:var(--tc)}
 .sc.good .sst{background:var(--tc);color:#fff}
-.sc .sbig{font:600 16px "Inter Tight","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;margin-top:2px}
+.sc .sbig{font:600 16px "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:2px}
 .sc p{margin:0;font-size:13px;line-height:1.55;color:#4b5260}
 @media(max-width:900px){.sigrow{grid-template-columns:minmax(0,1fr)}.sigrow .sh{border-right:0;border-bottom:1px solid #eef0f2}.scs{grid-template-columns:repeat(2,minmax(0,1fr))}.sc{border-top:1px solid #eef0f2}.sc:nth-child(odd){border-left:0}}
 @media(max-width:480px){.scs{grid-template-columns:minmax(0,1fr)}.sc{border-left:0}}
@@ -661,7 +661,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .vbar{background:#16181b;color:#fff;border-radius:18px;padding:18px 20px;margin:6px 0 4px}
 .vbh{display:flex;flex-direction:column;gap:4px}
 .vbh .eyebrow{color:#a9b0bb}
-.vbh b{font:600 clamp(18px,2.2vw,22px)/1.35 "Inter Tight","Noto Sans KR",sans-serif}
+.vbh b{font:600 clamp(18px,2.2vw,22px)/1.35 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 .vbh .sub{color:#a9b0bb;font-size:12.5px}
 .vbl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
 .vbi{background:#23262b;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
@@ -778,7 +778,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 /* 모의 포트폴리오 구성 */
 .pcomp{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow)}
 .pcomp .kl{font-size:12.5px;color:var(--mute)}
-.pcomp .kv{font:600 clamp(22px,2.6vw,28px)/1.15 "Inter Tight","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pcomp .kv{font:600 clamp(22px,2.6vw,28px)/1.15 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
 .pcomp .ks{font-size:12px;color:var(--mute)}
 .pch{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}.pcr{text-align:right}
 .pbar{display:flex;gap:2px;height:14px;margin:14px 0 12px;border-radius:4px;overflow:hidden;background:var(--panel)}
@@ -846,7 +846,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .pct{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.pct b{font-size:16px}.pct small{flex-basis:100%;color:var(--mute);font-size:12.5px}
 .tagb{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--lime);color:var(--lime-ink)}
 .pcv{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px}
-.pcv .kv{font:600 22px/1.2 "Inter Tight","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.pcv .kv{font:600 22px/1.2 "Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .pcv .pl{font-size:16px;font-weight:600}
 .pbar.sm{height:10px;margin:10px 0}
 .pcard dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
