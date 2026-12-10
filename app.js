@@ -1859,13 +1859,14 @@ const Vault = {
     const at = new Date().toISOString();
     const body = {v: 1, note: '암호화된 개인 데이터. 암호 없이는 읽을 수 없음.', kdf: {alg: 'PBKDF2-SHA256', iter: VAULT_ITER, salt: store.get('sd.vsalt', '')}, iv: b64(iv), ct: b64(ct), at};
     await GH.put(VAULT_PATH, body, '기기 간 동기화 (암호화됨)');
-    store.set('sd.vat', at); this.remote = body; renderVault();
+    store.set('sd.vat', at); this.remote = body; try { localStorage.removeItem('sd.vdirty'); } catch (e) {} renderVault();
     return true;
   },
   dirty() {
     if (this.applying || !this.hasKey()) return;
+    try { localStorage.setItem('sd.vdirty', '1'); } catch (e) {}  // 올리기 전까지 표시: 네트워크가 막혀도 다음에 다시 올린다
     clearTimeout(this.timer);
-    this.timer = setTimeout(async () => { try { await this.push(); } catch (e) { toast('동기화 실패: ' + ghErr(e)); } }, 3000);
+    this.timer = setTimeout(async () => { try { await this.push(); } catch (e) { toast('동기화 보류: 이 기기에 저장해 뒀다가 다음에 다시 올립니다. (' + ghErr(e) + ')'); } }, 3000);
   },
   async create(pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -1885,12 +1886,14 @@ const Vault = {
     const v = await this.fetch(); renderVault();
     if (!v) return;
     if (!this.hasKey()) { if (!store.get('sd.holds', []).length) toast('다른 기기에서 저장한 내 자산이 있습니다.', {label: '암호로 불러오기', fn: () => openSettings()}); return; }
+    let dirty = false; try { dirty = !!localStorage.getItem('sd.vdirty'); } catch (e) {}
+    if (dirty) { try { await this.push(); } catch (e) {} return; }  // 이 기기에서 못 올린 변경이 있으면 받기보다 먼저 올린다
     if (v.at && v.at > store.get('sd.vat', '')) {
       try { this.apply(await this.decrypt(v, await this.key()), v.at); location.reload(); }
       catch (e) { toast('다른 기기에서 암호를 바꿨습니다. 설정에서 새 암호로 다시 불러오세요.', {label: '설정 열기', fn: () => openSettings()}); try { localStorage.removeItem('sd.vkey'); } catch (x) {} renderVault(); }
     }
   },
-  forget() { for (const k of [...VAULT_KEYS, 'sd.vkey', 'sd.vsalt', 'sd.vat']) try { localStorage.removeItem(k); } catch (e) {} },
+  forget() { for (const k of [...VAULT_KEYS, 'sd.vkey', 'sd.vsalt', 'sd.vat', 'sd.vdirty']) try { localStorage.removeItem(k); } catch (e) {} },
 };
 function renderVault() {
   const box = $('#vaultBox'); if (!box) return;
