@@ -1673,26 +1673,32 @@ const SIG_TXT = {gc: ['골든크로스', '데드크로스', '50일선이 200일�
   p50: ['50일선 회복', '50일선 이탈', '3일 유지 확인', '3일 유지 확인'], macd: ['상승 쪽으로 꺾이기 시작', '하락 쪽으로 꺾이기 시작', 'MACD 상향 교차', 'MACD 하향 교차']};
 const SIG_LV = {3: '강', 2: '중', 1: '초기'};
 const SIG_DAYS = 5;  // 최근 5거래일 안의 확정 신호만 알림
-function sigBadge(h) {
-  const a = M && h.symbol && M.symbols[h.symbol], ev = a && a.sig && sigLatest(a.sig);
-  if (!ev || !ev.length) return '';
-  const e = ev[0];
-  return `<span class="sigbadge lv${e.lv}" title="${esc(SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${e.d} 확정">${e.dir > 0 ? '▲' : '▼'} ${esc(sigName(e))}</span>`;
+// 레버리지·인버스는 상품 자체가 아니라 기초 자산(본주·지수)의 추세로 본다. inv: 인버스라 보유 상품엔 방향이 반대
+const LEV_U = {PLTU: {u: 'PLTR', n: '팔란티어'}, NVDL: {u: 'NVDA', n: '엔비디아'}, METU: {u: 'META', n: '메타'}, TSLL: {u: 'TSLA', n: '테슬라'},
+  TQQQ: {u: 'QQQ', n: '나스닥100'}, SQQQ: {u: 'QQQ', n: '나스닥100', inv: 1}, SOXL: {u: 'SOXX', n: '반도체 지수'}, SOXS: {u: 'SOXX', n: '반도체 지수', inv: 1},
+  GDXU: {u: 'GDX', n: '금광주 (GDX 대용)'}, BITX: {u: 'BTC-USD', n: '비트코인'}};
+function sigSrc(h) {
+  const L = LEV_U[String(h.symbol || '').toUpperCase()];
+  if (L && M && M.symbols[L.u] && M.symbols[L.u].sig) return {src: L.u, inv: L.inv ? -1 : 1, via: L};
+  return {src: h.symbol, inv: 1, via: null};
 }
-// 종류별로 최근 5거래일 안의 마지막 확정 신호만. 그 안에서 반대 신호가 있었으면 '뒤집힘'으로 표시
-function sigLatest(sg) {
-  const by = {};
-  (sg.events || []).filter(e => e.ago < SIG_DAYS).forEach(e => { const b = by[e.k]; if (!b) by[e.k] = {...e, flips: 0}; else if (e.ago < b.ago) by[e.k] = {...e, flips: b.flips + 1}; else b.flips++; });
-  return Object.values(by).sort((x, y) => y.lv - x.lv || x.ago - y.ago);
+function sigBadge(h) {
+  if (!M || !h.symbol) return '';
+  const S = sigSrc(h), a = M.symbols[S.src], ev = a && a.sig && sigLatest(a.sig);
+  if (!ev || !ev.length) return '';
+  const e = ev[0], d = e.dir * S.inv;
+  return `<span class="sigbadge lv${e.lv}" title="${esc((S.via ? S.via.u + ' 기준 · ' : '') + SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${e.d} 확정">${d > 0 ? '▲' : '▼'} ${S.via ? esc(S.via.u) + ' ' : ''}${esc(sigName(e))}</span>`;
 }
 function heldSymbols() {
   const m = new Map();
   [['me', holds], ['her', holds2]].forEach(([w, list]) => list.forEach(h => {
     if (!h.symbol || h.type === 'cash' || !(M && M.symbols[h.symbol])) return;
-    const g = m.get(h.symbol) || {sym: h.symbol, name: holdLabel(h), who: new Set()};
-    g.who.add(w); m.set(h.symbol, g);
+    const S = sigSrc(h), key = S.src + ':' + S.inv;
+    const g = m.get(key) || {sym: S.src, inv: S.inv, via: S.via, names: [], who: new Set()};
+    const nm = holdLabel(h); if (!g.names.includes(nm)) g.names.push(nm);
+    g.who.add(w); m.set(key, g);
   }));
-  return [...m.values()];
+  return [...m.values()].map(g => ({...g, name: g.names.join(' · ')}));
 }
 const sigName = e => SIG_TXT[e.k][e.dir > 0 ? 0 : 1];
 function sigRec(a, e) {
@@ -1721,9 +1727,10 @@ function renderSig() {
   const cnt = lv => A.reduce((n, x) => n + x.ev.filter(e => e.lv === lv).length, 0);
   const whoTag = g => [...g.who].map(w => `<span class="sigwho">${w === 'me' ? '내' : '그분'}</span>`).join('');
   const agoTxt = e => `${e.d} 확정` + (e.ago ? ` (${e.ago}거래일 전)` : ' (최근 거래일)') + (e.flips ? ` · 5거래일 안에 방향이 ${e.flips}번 바뀜` : '');
-  const row = x => `<li class="sigi lv${x.lv || 0}"><div class="sigh"><b>${esc(x.g.name)}</b>${whoTag(x.g)}<span class="sub">${esc(x.a.asof)} 종가</span></div>`
-    + x.ev.map(e => `<div class="sige lv${e.lv}"><span class="siglv">${SIG_LV[e.lv]}</span><span class="${e.dir > 0 ? 'up' : 'dn'}">${e.dir > 0 ? '▲' : '▼'} ${esc(sigName(e))}</span><span class="sub">${esc(SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${esc(agoTxt(e))}</span><span class="sigrec">${esc(sigRec(x.a, e))}</span></div>`).join('')
-    + x.pend.map(p => `<div class="sige pend"><span class="siglv">확인 중</span><span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '△' : '▽'} ${esc(SIG_TXT[p.k][p.dir > 0 ? 0 : 1])}</span><span class="sub">${p.x}부터 ${p.run}/${p.need}일 · 유지되면 확정</span></div>`).join('') + '</li>';
+  const via = g => g.via ? `<span class="sigvia">${esc(g.via.n)}(${esc(g.via.u)}) 추세로 봄${g.inv < 0 ? ' · 인버스라 보유 상품엔 반대 방향' : ''}</span>` : '';
+  const row = x => `<li class="sigi lv${x.lv || 0}"><div class="sigh"><b>${esc(x.g.name)}</b>${whoTag(x.g)}${via(x.g)}<span class="sub">${esc(x.a.asof)} 종가</span></div>`
+    + x.ev.map(e => `<div class="sige lv${e.lv}"><span class="siglv">${SIG_LV[e.lv]}</span><span class="${e.dir * x.g.inv > 0 ? 'up' : 'dn'}">${e.dir * x.g.inv > 0 ? '▲' : '▼'} ${x.g.via ? esc(x.g.via.u) + ' ' : ''}${esc(sigName(e))}</span><span class="sub">${esc(SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${esc(agoTxt(e))}</span><span class="sigrec">${esc(sigRec(x.a, e))}</span></div>`).join('')
+    + x.pend.map(p => `<div class="sige pend"><span class="siglv">확인 중</span><span class="${p.dir * x.g.inv > 0 ? 'up' : 'dn'}">${p.dir * x.g.inv > 0 ? '△' : '▽'} ${x.g.via ? esc(x.g.via.u) + ' ' : ''}${esc(SIG_TXT[p.k][p.dir > 0 ? 0 : 1])}</span><span class="sub">${p.x}부터 ${p.run}/${p.need}일 · 유지되면 확정</span></div>`).join('') + '</li>';
   box.innerHTML = `<div class="sechead"><h2>보유 종목 추세 알림</h2><span class="sub">최근 ${SIG_DAYS}거래일 · 매수·매도 지시가 아니라 산 이유와 정리 조건을 다시 볼 때</span></div>`
     + `<div class="panel sigpanel"><div class="siglegend"><span class="lv3"><i></i>강 ${cnt(3)}</span><span class="lv2"><i></i>중 ${cnt(2)}</span><span class="lv1"><i></i>초기 ${cnt(1)}</span><span class="sub">보유 ${withSig}종목 감시</span></div>`
     + (() => { const main = A.filter(x => x.lv >= 2), minor = A.filter(x => x.lv < 2);
@@ -1732,6 +1739,7 @@ function renderSig() {
     + `<details class="sighelp"><summary>신호 기준과 읽는 법</summary><ul>`
     + `<li><b class="lv3c">강</b> 골든·데드크로스(50일선과 200일선 교차), 200일선 돌파·이탈. 상태가 3거래일 유지되어야 확정.</li>`
     + `<li><b class="lv2c">중</b> 50일선 회복·이탈. 3거래일 유지되어야 확정.</li>`
+    + `<li>레버리지·인버스는 상품 자체가 아니라 기초 자산 추세로 봄: PLTU→PLTR, NVDL→NVDA, METU→META, TSLL→TSLA, TQQQ→QQQ, SOXL·SOXS→SOXX, GDXU→GDX(대용), BITX→비트코인(달러). 인버스는 화살표를 보유 상품 기준으로 뒤집어 표시.</li>`
     + `<li><b class="lv1c">초기</b> MACD(12·26·9) 교차. 추세가 꺾이기 시작하는 첫 신호라 빠르지만 자주 뒤집힘.</li>`
     + `<li>적중 기록: 그 종목의 전체 기간에서 같은 신호가 확정된 뒤 20거래일 수익률의 방향이 맞은 비율. '평소'는 아무 날이나 샀을 때 20거래일 뒤 오른(내린) 비율이라, 이보다 높아야 의미가 있음.</li>`
     + `<li>연구 결과는 엇갈림: 이동평균 신호가 효과가 있었다는 연구(Brock·Lakonishok·LeBaron 1992)와, 데이터 맞춤을 걸러내면 1987년 이후 효과가 사라졌다는 연구(Sullivan·Timmermann·White 1999). 우리 규칙은 바꾸지 않음(12/31 점검 안건).</li></ul></details></div>`;

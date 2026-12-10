@@ -973,3 +973,4 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 @media (max-width:560px){.sigh .sub,.siglegend .sub{margin-left:0;width:100%}}
 .sigminor{margin-top:8px;border-top:1px solid var(--line);padding-top:10px}
 .sigminor summary{cursor:pointer;font-weight:600;font-size:14px}
+.sigvia{font-size:12px;color:var(--mute);padding:1px 7px;border:1px solid var(--line);border-radius:999px}

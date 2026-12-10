@@ -272,6 +272,26 @@
       "label": "이더리움",
       "kind": "quote",
       "source": "upbit"
+    },
+    {
+      "symbol": "TSLA",
+      "label": "테슬라",
+      "kind": "quote"
+    },
+    {
+      "symbol": "SOXX",
+      "label": "iShares 반도체 (SOXL·SOXS 기초 지수 추종)",
+      "kind": "quote"
+    },
+    {
+      "symbol": "GDX",
+      "label": "VanEck 금광주 (GDXU 기초 대용)",
+      "kind": "quote"
+    },
+    {
+      "symbol": "BTC-USD",
+      "label": "비트코인 달러 (BITX 기초)",
+      "kind": "quote"
     }
   ]
 }
