@@ -739,3 +739,13 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 }
 .tbl .lnk{padding:0;min-height:0;border-radius:0;font-size:14px}
 @media (max-width:640px){.scr tbody tr:hover td{background:transparent}}
+.psrc{margin:-6px 0 12px;font-size:12.5px;color:var(--mute);max-width:80ch}
+.fchk{flex-direction:row!important;align-items:center;gap:8px!important;color:var(--ink)!important;font-size:14px!important}
+.fchk input{width:18px;height:18px;flex:none}
+.fhelp{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+.fhelp p{font-size:13px;color:#4b5260;margin:6px 0;max-width:90ch}
+.ngn{color:var(--warn)!important;display:inline!important}
+.auto{min-width:640px}.auto .apicks{max-width:320px;white-space:normal}.auto .apicks small{white-space:normal}
+@media (max-width:640px){.scr.auto td:first-child{grid-column:1/5}.scr.auto td.apicks{grid-column:1/5;max-width:none}.scr tr td:last-child:not([data-l]):empty{display:none}}
+@media (max-width:640px){.scr.auto{min-width:0}}
+@media (max-width:640px){.scr tr td{border:0!important}.scr.auto td.apicks{text-align:left!important}}
