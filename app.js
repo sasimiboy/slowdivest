@@ -120,7 +120,7 @@ async function copyText(t) {
 }
 
 // ---------- 라우팅 ----------
-const VIEWS = ['home', 'stock', 'mine', 'rules'];
+const VIEWS = ['home', 'stock', 'mine', 'rules', 'find'];
 const OLD = {market: 'home', signals: 'rules', portfolio: 'mine', check: 'rules', compare: 'rules', ours: 'rules', buffett: 'stock', judge: 'stock', gpt: 'stock'};
 let view = 'home';
 const curView = () => view;
@@ -131,6 +131,7 @@ function route() {
   VIEWS.forEach(id => { document.getElementById(id).hidden = id !== h; });
   $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + h));
   if (typeof mountBuy === 'function') mountBuy();
+  if (h === 'find' && typeof renderFind === 'function') renderFind();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -152,6 +153,7 @@ function renderAll() {
   renderHome(); renderStocks(); renderHolds();
   renderOurs(); renderBuffett(); renderCompare();
   renderBuyForms(); renderBuy(); renderStock();
+  if (curView() === 'find') renderFind();
 }
 
 // ---------- 차트 ----------
@@ -1814,6 +1816,161 @@ function renderCompare() {
   $('#ruleTable').innerHTML = '<div class="rt"><div class="h">주제</div><div class="h us">우리 규칙</div><div class="h bz">버핏</div><div class="h gp">매수 판단</div>'
     + RULES.map(([k, u, b, g]) => `<div class="k">${esc(k)}</div><div class="us">${esc(u)}</div><div class="bz">${esc(b)}</div><div class="gp">${esc(g)}</div>`).join('') + '</div>';
 }
+
+// =====================================================================
+// 발굴: 조건 검색 + 모의투자 (규칙 밖, 기능 점검용. 실매수는 12/31 안건으로만)
+// =====================================================================
+let SC = null, scLoading = false;
+const FIN_RE = /금융|은행|보험|증권|카드|창업투자|기타금융/;
+const isFin = r => r.s === '금융' || FIN_RE.test(r.s || '');
+// 필터 정의: k=데이터 키, op=min|max, 단위
+const FF = [
+  {id: 'perMin', k: 'per', op: 'min', lab: 'PER 이상', u: '배'},
+  {id: 'perMax', k: 'per', op: 'max', lab: 'PER 이하', u: '배'},
+  {id: 'pbrMax', k: 'pbr', op: 'max', lab: 'PBR 이하', u: '배'},
+  {id: 'roeMin', k: 'roe', op: 'min', lab: 'ROE 이상', u: '%'},
+  {id: 'nigMin', k: 'nig', op: 'min', lab: '순이익 연평균 증가 이상', u: '%'},
+  {id: 'revgMin', k: 'revg', op: 'min', lab: '매출 연평균 증가 이상', u: '%'},
+  {id: 'opmMin', k: 'opm', op: 'min', lab: '영업이익률 이상', u: '%'},
+  {id: 'debtMax', k: 'debt', op: 'max', lab: '부채비율 이하 (금융 제외)', u: '%'},
+  {id: 'dyMin', k: 'dy', op: 'min', lab: '배당수익률 이상', u: '%'},
+  {id: 'pegMax', k: 'peg', op: 'max', lab: 'PEG 이하 (PER÷순이익 증가)', u: ''},
+];
+const PRESETS = [
+  {id: 'toss', n: '기본 (PER·PBR 낮음)', d: 'PER 0~15배 · PBR 1.5배 이하 · 순이익 연평균 증가 0% 이상', f: {perMin: 0, perMax: 15, pbrMax: 1.5, nigMin: 0}},
+  {id: 'value', n: '저평가 우량', d: '싸게 거래되면서 돈을 잘 버는 회사. PER 0~15 · PBR 1.5 이하 · ROE 10% 이상 · 순이익 증가 0% 이상 · 부채비율 100% 이하', f: {perMin: 0, perMax: 15, pbrMax: 1.5, roeMin: 10, nigMin: 0, debtMax: 100}},
+  {id: 'growth', n: '성장', d: '매출·이익이 빠르게 느는 회사. 매출·순이익 연평균 15% 이상 · ROE 15% 이상 · PEG 1.5 이하', f: {revgMin: 15, nigMin: 15, roeMin: 15, pegMax: 1.5}},
+  {id: 'quality', n: '우량 (수익성)', d: '이익률과 자본 효율이 높고 빚이 적은 회사. ROE 15% 이상 · 영업이익률 15% 이상 · 부채비율 50% 이하 · 순이익 증가 5% 이상', f: {roeMin: 15, opmMin: 15, debtMax: 50, nigMin: 5}},
+  {id: 'div', n: '배당', d: '배당을 꾸준히 줄 체력이 있는 회사. 배당수익률 3% 이상 · PER 0~20 · 순이익 증가 0% 이상 · 부채비율 150% 이하', f: {dyMin: 3, perMin: 0, perMax: 20, nigMin: 0, debtMax: 150}},
+];
+let fst = store.get('sd.find', {mkt: 'US', preset: 'value', f: PRESETS[1].f, ind: '', sort: 'cap'});
+
+async function loadScreen() {
+  if (SC || scLoading) return;
+  scLoading = true;
+  try { SC = await getJSON('data/screen.json'); } catch (e) { SC = {us: [], kr: [], err: true}; }
+  scLoading = false;
+  renderFind();
+}
+function scRows(mkt) {
+  const a = (SC && SC[mkt === 'US' ? 'us' : 'kr']) || [];
+  return a.map(r => ({...r, peg: fin(r.per) && r.per > 0 && fin(r.nig) && r.nig > 0 ? +(r.per / r.nig).toFixed(2) : null}));
+}
+function pass(r, f) {
+  for (const d of FF) {
+    const lim = f[d.id];
+    if (!fin(lim)) continue;
+    if (d.k === 'debt' && isFin(r)) continue;
+    const v = r[d.k];
+    if (!fin(v)) return false;  // 값이 없으면 통과시키지 않는다
+    if (d.op === 'min' ? v < lim : v > lim) return false;
+  }
+  return true;
+}
+const capTxt = (r, mkt) => mkt === 'US' ? (r.cap >= 10000 ? num(r.cap / 10000, 2) + '조달러' : num(r.cap, 0) + '억달러') : (r.cap >= 10000 ? num(r.cap / 10000, 1) + '조원' : num(r.cap, 0) + '억원');
+const vtxt = (v, u, d = 1) => fin(v) ? num(v, d) + u : '—';
+const SORTS = {cap: ['시총 큰 순', r => -(r.cap || 0)], per: ['PER 낮은 순', r => fin(r.per) && r.per > 0 ? r.per : 1e9], roe: ['ROE 높은 순', r => -(fin(r.roe) ? r.roe : -1e9)], nig: ['순이익 증가 큰 순', r => -(fin(r.nig) ? r.nig : -1e9)], dy: ['배당 높은 순', r => -(fin(r.dy) ? r.dy : -1)], peg: ['PEG 낮은 순', r => fin(r.peg) ? r.peg : 1e9]};
+
+function renderFind() {
+  const box = $('#findBody'); if (!box) return;
+  if (!SC) { box.innerHTML = '<p class="sub">종목 데이터를 불러오는 중…</p>'; loadScreen(); return; }
+  const mkt = fst.mkt, all = scRows(mkt);
+  if (!all.length) { box.innerHTML = '<p class="sub">발굴 데이터가 아직 없습니다. 다음 시세 갱신(07:10·16:10) 뒤에 채워집니다.</p>'; return; }
+  const inds = [...new Set(all.map(r => r.s).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const rows = all.filter(r => (!fst.ind || r.s === fst.ind) && pass(r, fst.f));
+  const sk = SORTS[fst.sort] ? fst.sort : 'cap';
+  rows.sort((a, b) => SORTS[sk][1](a) - SORTS[sk][1](b));
+  const pre = PRESETS.find(p => p.id === fst.preset);
+  const made = SC.made ? new Date(SC.made).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  const held = new Set(paper().filter(p => !p.xd).map(p => p.mkt + ':' + p.c));
+  const cur = mkt === 'US' ? 'USD' : 'KRW';
+  box.innerHTML = `
+  <div class="fbar2">
+    <div class="seg" role="tablist" id="fMkt">${['US', 'KR'].map(m => `<button type="button" role="tab" data-mkt="${m}" aria-selected="${m === mkt}">${m === 'US' ? '미국' : '한국'}</button>`).join('')}</div>
+    <span class="sub">${mkt === 'US' ? '시총 100억달러 이상' : '코스피 시총 상위 200 · 코스닥 100'} ${all.length}종목 · ${esc(made)} 기준</span>
+  </div>
+  <div class="pchips" id="fPre">${PRESETS.map(p => `<button type="button" data-pre="${p.id}" aria-pressed="${p.id === fst.preset}">${esc(p.n)}</button>`).join('')}<button type="button" data-pre="" aria-pressed="${!fst.preset}">직접 설정</button></div>
+  ${pre ? `<p class="pdesc">${esc(pre.d)}</p>` : '<p class="pdesc">아래 칸을 직접 바꿔 보세요. 비운 칸은 조건에서 빠집니다.</p>'}
+  <details class="panel fpanel"${fst.open ? ' open' : ''}><summary>조건 ${FF.filter(d => fin(fst.f[d.id])).length}개${fst.ind ? ' · ' + esc(fst.ind) : ''} · 펼쳐서 바꾸기</summary>
+    <div class="fgrid">${FF.map(d => `<label>${esc(d.lab)}<span><input type="number" inputmode="decimal" step="any" data-ff="${d.id}" value="${fin(fst.f[d.id]) ? fst.f[d.id] : ''}" placeholder="제한 없음">${d.u ? `<i>${d.u}</i>` : ''}</span></label>`).join('')}
+      <label>산업<span><select data-ind><option value="">전체</option>${inds.map(s => `<option${s === fst.ind ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></span></label>
+    </div>
+    <p class="sub">순이익·매출 증가는 최근 ${mkt === 'US' ? '3' : '2'}년 결산 기준 연평균입니다. 시작·끝 중 적자가 있거나 시작값이 끝값의 10분의 1 미만(기저효과)이면 계산하지 않고, 그 항목에 조건을 걸면 제외됩니다. 금융업은 부채비율 조건을 적용하지 않습니다.</p>
+  </details>
+  <div class="fres"><b>${rows.length}개</b> <span class="sub">/ ${all.length}</span>
+    <select data-sort aria-label="정렬">${Object.entries(SORTS).map(([k, [n]]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+  <div class="ftbl"><table class="tbl stbl scr"><thead><tr><th>종목</th><th>현재가</th><th>PER</th><th>PBR</th><th>ROE</th><th>순이익↑</th><th>매출↑</th><th>부채</th><th>배당</th><th></th></tr></thead><tbody>
+  ${rows.slice(0, 150).map(r => `<tr>
+    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')} · ${capTxt(r, mkt)}</small></td>
+    <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
+    <td class="n" data-l="PER">${vtxt(r.per, '')}</td><td class="n" data-l="PBR">${vtxt(r.pbr, '', 2)}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
+    <td class="n" data-l="순이익↑">${vtxt(r.nig, '%')}</td><td class="n" data-l="매출↑">${vtxt(r.revg, '%')}</td><td class="n" data-l="부채">${isFin(r) ? '<small>금융</small>' : vtxt(r.debt, '%', 0)}</td><td class="n" data-l="배당">${vtxt(r.dy, '%')}</td>
+    <td>${held.has(mkt + ':' + r.c) ? '<small class="sub">모의 보유</small>' : `<button type="button" class="mini" data-pbuy="${esc(r.c)}">모의 매수</button>`}</td></tr>`).join('')}
+  </tbody></table></div>
+  ${rows.length > 150 ? '<p class="sub">상위 150개만 표시. 조건을 좁혀 보세요.</p>' : ''}
+  <p class="sub">출처: ${esc((SC.src || {})[mkt === 'US' ? 'us' : 'kr'] || '')}. PER·PBR은 직전 결산·최근 12개월 기준, 값은 수집 시점 기준이라 장중 가격과 다를 수 있습니다.</p>`;
+  renderPaper();
+}
+
+// ---------- 모의투자 (이 브라우저에만 저장) ----------
+const paper = () => store.get('sd.paper', []);
+const bmKey = mkt => mkt === 'US' ? '^GSPC' : '^KS11';
+const bmLast = mkt => { const a = M && M.symbols && M.symbols[bmKey(mkt)]; return a ? a.last : null; };
+function scFind(mkt, c) { return scRows(mkt).find(r => r.c === c); }
+function paperBuy(c) {
+  const mkt = fst.mkt, r = scFind(mkt, c); if (!r || !fin(r.p)) { toast('가격이 없어 기록할 수 없습니다.'); return; }
+  const a = paper();
+  a.unshift({mkt, c, n: r.n, d: (SC.made || new Date().toISOString()).slice(0, 10), p: r.p, bm: bmLast(mkt), pre: fst.preset || '직접'});
+  store.set('sd.paper', a); toast(`${r.n} 모의 매수 기록 · ${px(r.p, mkt === 'US' ? 'USD' : 'KRW')}`); renderFind();
+}
+function paperNow(p) {
+  if (p.xd) return {p: p.xp, bm: p.xbm};
+  const r = scFind(p.mkt, p.c);
+  return {p: r ? r.p : null, bm: bmLast(p.mkt)};
+}
+function renderPaper() {
+  const box = $('#paperBody'); if (!box) return;
+  const a = paper();
+  if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 목록에서 ‘모의 매수’를 누르면 그 시점 가격과 지수가 기록되고, 이후 수익률을 지수와 비교합니다.</p>'; return; }
+  let sR = 0, sB = 0, n = 0;
+  const tr = a.map((p, i) => {
+    const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW';
+    const r = fin(now.p) ? (now.p / p.p - 1) * 100 : null, b = fin(now.bm) && fin(p.bm) ? (now.bm / p.bm - 1) * 100 : null;
+    if (fin(r) && fin(b)) { sR += r; sB += b; n++; }
+    const ex = fin(r) && fin(b) ? r - b : null;
+    return `<tr><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${esc((PRESETS.find(x => x.id === p.pre) || {}).n || '직접 설정')} · ${esc(p.d)}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
+      <td class="n">${px(p.p, cur)}<small>${fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
+      <td class="n"><span class="pl ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${fin(r) ? pct(r) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
+      <td class="n"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${fin(ex) ? pct(ex) : '—'}</span></td>
+      <td>${p.xd ? '' : `<button type="button" class="mini" data-psell="${i}">청산</button>`} <button type="button" class="mini ghost" data-pdel="${i}" aria-label="삭제">삭제</button></td></tr>`;
+  }).join('');
+  box.innerHTML = `${n ? `<div class="kgrid"><div class="kcard"><div class="kl">평균 수익률 (${n}건)</div><div class="kv pl ${sR > 0 ? 'up' : sR < 0 ? 'dn' : ''}">${pct(sR / n)}</div></div><div class="kcard"><div class="kl">같은 기간 지수</div><div class="kv">${pct(sB / n)}</div></div><div class="kcard"><div class="kl">지수 대비</div><div class="kv pl ${sR - sB > 0 ? 'up' : sR - sB < 0 ? 'dn' : ''}">${pct((sR - sB) / n)}</div></div></div>` : ''}
+    <div class="ftbl"><table class="tbl stbl"><thead><tr><th>종목</th><th>기록가 → 현재</th><th>수익률</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
+    <p class="sub">동일 금액을 샀다고 가정한 단순 평균. 지수는 미국 S&amp;P 500, 한국 코스피. 현재가는 발굴 목록(하루 2번 갱신) 기준이며 목록에서 빠진 종목은 ‘현재가 없음’으로 표시됩니다.</p>`;
+}
+function bindFind() {
+  const root = $('#find'); if (!root) return;
+  const save = () => store.set('sd.find', fst);
+  root.addEventListener('click', e => {
+    const m = e.target.closest('[data-mkt]'); if (m) { fst.mkt = m.dataset.mkt; fst.ind = ''; save(); renderFind(); return; }
+    const pr = e.target.closest('[data-pre]');
+    if (pr) { const p = PRESETS.find(x => x.id === pr.dataset.pre); fst.preset = pr.dataset.pre; if (p) fst.f = {...p.f}; fst.open = !p; save(); renderFind(); return; }
+    const o = e.target.closest('[data-open]'); if (o) { const r = scFind(fst.mkt, o.dataset.open); if (r) openStock({mkt: fst.mkt, code: r.c, name: r.n}); return; }
+    const b = e.target.closest('[data-pbuy]'); if (b) { paperBuy(b.dataset.pbuy); return; }
+    const s = e.target.closest('[data-psell]');
+    if (s) { const a = paper(), p = a[+s.dataset.psell], now = paperNow(p); if (!fin(now.p)) { toast('현재가가 없어 청산할 수 없습니다.'); return; } if (!confirm(`${p.n}을(를) ${px(now.p, p.mkt === 'US' ? 'USD' : 'KRW')}에 모의 청산할까요?`)) return; Object.assign(p, {xd: (SC.made || '').slice(0, 10), xp: now.p, xbm: now.bm}); store.set('sd.paper', a); renderPaper(); return; }
+    const d = e.target.closest('[data-pdel]');
+    if (d) { const a = paper(); if (!confirm(`${a[+d.dataset.pdel].n} 기록을 지울까요?`)) return; a.splice(+d.dataset.pdel, 1); store.set('sd.paper', a); renderFind(); }
+  });
+  root.addEventListener('change', e => {
+    const i = e.target.closest('[data-ff]');
+    if (i) { const v = i.value.trim(); if (v === '') delete fst.f[i.dataset.ff]; else fst.f[i.dataset.ff] = +v; fst.preset = ''; fst.open = true; save(); renderFind(); return; }
+    if (e.target.matches('[data-ind]')) { fst.ind = e.target.value; fst.open = true; save(); renderFind(); return; }
+    if (e.target.matches('[data-sort]')) { fst.sort = e.target.value; save(); renderFind(); }
+  });
+  root.addEventListener('toggle', e => { if (e.target.matches('details.fpanel')) { fst.open = e.target.open; save(); } }, true);
+}
+bindFind();
 
 route();
 renderAll();

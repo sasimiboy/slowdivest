@@ -15,6 +15,7 @@ on:
       - "scripts/fund.py"
       - "scripts/symbols.py"
       - "scripts/fetch_flows.py"
+      - "scripts/fetch_screen.py"
   workflow_dispatch:
 
 permissions:
@@ -43,6 +44,7 @@ jobs:
           python3 scripts/symbols.py || echo "종목 목록 갱신 실패 (기존 목록 유지)"
           python3 scripts/fetch_market.py
           python3 scripts/fetch_flows.py || echo "투자자별 매매 수집 실패 (기존 값 유지)"
+          python3 scripts/fetch_screen.py || echo "발굴 데이터 수집 실패 (기존 값 유지)"
       - name: 변경 시 커밋
         run: |
           if git diff --quiet -- data/ && [ -z "$(git ls-files --others --exclude-standard data/)" ]; then
@@ -50,7 +52,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/market.json data/fund.json $(for f in data/symbols.json data/dart_cache.json data/flows.json; do [ -f "$f" ] && echo "$f"; done)
+          git add data/market.json data/fund.json $(for f in data/symbols.json data/dart_cache.json data/flows.json data/screen.json data/screen_cache.json; do [ -f "$f" ] && echo "$f"; done)
           git commit -m "시세 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"
           for i in 1 2 3; do
             git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
