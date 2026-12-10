@@ -21,6 +21,7 @@ const TYPES = {
   theme:     {l: '테마·섹터 ETF', eq: 1, sat: 1},
   lev:       {l: '레버리지·인버스', eq: 1, sat: 1, lev: 1},
   btc:       {l: '비트코인', eq: 0, np: 1},
+  alt:       {l: '알트코인 (이더리움 등)', eq: 0, np: 1},
   gold:      {l: '금·원자재', eq: 0, np: 1},
   bond:      {l: '채권', eq: 0},
   cash:      {l: '현금·예수금', eq: 0},
@@ -255,10 +256,10 @@ $('#stockTable').addEventListener('click', async e => {
 
 const ACCT_ORDER = ['IRP', '연금저축', 'ISA', '일반', '해외직투', '코인'];
 const ACCT_NOTE = {IRP: '퇴직연금', 연금저축: '연금저축·개인연금', ISA: '절세 계좌', 일반: '국내 일반 계좌', 해외직투: '미국 주식', 코인: '업비트'};
-const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], idx_kospi: ['코스피200', 'idx'], mix50: ['주식·채권 50', 'idx'], stock: ['개별주', 'sat'], theme: ['테마', 'sat'], lev: ['레버리지', 'lev'], btc: ['비트코인', 'alt'], gold: ['금', 'alt'], bond: ['채권', 'safe'], cash: ['현금', 'safe']};
+const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], idx_kospi: ['코스피200', 'idx'], mix50: ['주식·채권 50', 'idx'], stock: ['개별주', 'sat'], theme: ['테마', 'sat'], lev: ['레버리지', 'lev'], btc: ['비트코인', 'alt'], alt: ['알트코인', 'alt'], gold: ['금', 'alt'], bond: ['채권', 'safe'], cash: ['현금', 'safe']};
 // 이름 뒤 괄호에 계좌가 적혀 있으면 계좌별로 묶을 때는 뺀다
-const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/, '');
-const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
+const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/, '');
+const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
 // 수량·평균단가가 있으면 시세로 평가액과 손익을 계산한다. 달러 종목 손익률은 달러 기준(환율 효과 제외)
 const fxNow = () => { const a = M && M.symbols && M.symbols['KRW=X']; return a && fin(a.last) ? a.last : null; };
 function holdCalc(h) {
@@ -291,7 +292,7 @@ function plSum(list) {
 function renderHolds() {
   const holds = HL(); renderWho();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
-  const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['비트코인·금', h => h.type === 'btc' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
+  const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['코인·금', h => h.type === 'btc' || h.type === 'alt' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
   const accts = {};
   holds.forEach((h, i) => { const k = h.account || '일반'; (accts[k] = accts[k] || []).push(i); });
@@ -319,7 +320,7 @@ function renderHolds() {
       + rows.map(i => {
         const h = holds[i], r = holdCalc(h), v = r.v, w = total ? v / total * 100 : 0, tg = TYPE_TAG[h.type] || [(TYPES[h.type] || {}).l || h.type, 'safe'];
         const need = (TYPES[h.type] || {}).sat && !h.reason ? '<span class="hwarn">산 이유 미기록</span>' : '';
-        const qtxt = +h.qty > 0 ? `${num(+h.qty, 6)}${h.type === 'btc' ? '개' : '주'}` + (+h.avg > 0 ? ` · 평균 ${r.usd ? '$' + num(+h.avg, 2) : won(+h.avg)}` : '') : '';
+        const qtxt = +h.qty > 0 ? `${num(+h.qty, 6)}${h.type === 'btc' || h.type === 'alt' ? '개' : '주'}` + (+h.avg > 0 ? ` · 평균 ${r.usd ? '$' + num(+h.avg, 2) : won(+h.avg)}` : '') : '';
         const main = r.usd && r.vN != null ? '$' + num(r.vN, 2) : won(v);
         const plt = h.type === 'cash' ? '<span class="pl eq">현금</span>' : r.pct == null ? '<span class="pl eq">원금 미입력</span>'
           : `<span class="pl ${plCls(r.plN)}">${esc(r.usd ? plUsd(r.plN) : plWon(r.plN))} (${esc(plPct(r.pct))})</span>`;
