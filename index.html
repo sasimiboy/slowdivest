@@ -11,19 +11,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261210v">
+<link rel="stylesheet" href="style.css?v=20261210x">
 </head>
 <body>
 <header class="top">
   <div class="wrap bar">
     <a class="brand" href="#home">slowdivest</a>
     <nav id="tabs" aria-label="화면">
-      <a href="#home">오늘</a>
-      <a href="#stock">종목</a>
-      <a href="#mine">내 자산</a>
-      <a href="#rules">원칙</a>
-      <a href="#find">발굴</a>
-      <a href="#paper">모의투자</a>
+      <a href="#home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg><span>오늘</span></a>
+      <a href="#stock"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8M15 8h5v5"/></svg><span>종목</span></a>
+      <a href="#mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2M3 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7.5A2.5 2.5 0 0 0 5.5 10H20v6h-4a2 2 0 0 1 0-4h4"/></svg><span>내 자산</span></a>
+      <a href="#rules"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 19a2 2 0 0 1 2-2h13M8 7h7"/></svg><span>원칙</span></a>
+      <a href="#find"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM10.5 7.5v6M7.5 10.5h6"/></svg><span>발굴</span></a>
+      <a href="#paper"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></svg><span>모의투자</span></a>
     </nav>
     <div class="tools">
       <button id="jobPill" class="jobpill" type="button" hidden></button>
@@ -202,12 +202,12 @@
     <div class="sechead"><h2>내가 고른 종목</h2><span class="sub">내 자산과 별개 · 동기화를 켜면 다른 기기에도 따라감</span></div>
     <div class="minisearch psearch">
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m21 21-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
-      <input id="pq" type="text" autocomplete="off" spellcheck="false" placeholder="종목명·티커로 찾아 모의 매수 (예: 테슬라, 005930)" aria-label="모의 매수할 종목 찾기" aria-controls="pqList">
+      <input id="pq" type="text" autocomplete="off" spellcheck="false" placeholder="종목명·티커로 찾아 모의 매수" aria-label="모의 매수할 종목 찾기" aria-controls="pqList">
       <ul id="pqList" class="qlist" role="listbox" hidden></ul>
     </div>
     <div id="paperBody"></div>
-    <div class="sechead"><h2>발굴 필터 자동 검증</h2><span class="sub">프리셋마다 매달 상위 10종목을 자동으로 담아 지수와 비교 · 필터가 실제로 통하는지 보는 기록</span></div>
-    <div id="autoBody"></div>
+    <details class="autobox"><summary><span class="sechead"><h2>발굴 필터 자동 검증</h2><span class="sub">프리셋마다 매달 상위 10종목을 자동으로 담아 지수와 비교 · 필터가 실제로 통하는지 보는 기록</span></span></summary>
+    <div id="autoBody"></div></details>
   </div>
 </section>
 
@@ -300,6 +300,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261210v"></script>
+<script src="app.js?v=20261210x"></script>
 </body>
 </html>

@@ -856,3 +856,55 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .pfhead .mini:first-child{margin-left:0}
 @media (max-width:430px){.pftabs button{padding:6px 12px}}
 .pcmp+.sub{margin-top:10px}
+/* ===== 모바일: 하단 탭바 + 촘촘한 머리말 ===== */
+.ni{display:none}
+@media (max-width:640px){
+  .top{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(241,245,250,.96)}
+  .top .bar{flex-wrap:nowrap;padding-block:8px}
+  .top nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;order:0;width:auto;max-width:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);border-radius:0;background:rgba(255,255,255,.97);box-shadow:0 -6px 20px -14px rgba(16,24,40,.25);overflow:visible}
+  .top nav#tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;margin:0 1px;border-radius:12px;font-size:11px;line-height:1.2;color:#6b7280;background:transparent;white-space:nowrap;min-width:0}
+  .top nav#tabs a span{max-width:100%;overflow:hidden;text-overflow:clip}
+  .top nav#tabs a[aria-current]{background:transparent;color:var(--ink);font-weight:600}
+  .top nav#tabs a[aria-current] .ni{background:var(--ink);color:#fff}
+  .ni{display:block;width:40px;height:26px;padding:3px 0;border-radius:999px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+  /* 화면 머리말 */
+  .hello{margin:0 0 10px}
+  .hello h1{font-size:26px;margin-bottom:2px}
+  .hello .sub{font-size:14px;line-height:1.5}
+  .lensnote{font-size:12.5px;line-height:1.5;margin:6px 0 0}
+  .sechead{margin:22px 0 10px}
+  .sechead h2{font-size:18px}.sechead .sub{font-size:12.5px}
+}
+/* 묶음 머리 */
+.pfhead{display:block;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.pfh1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pfh1 b{font-size:17px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfact{display:flex;gap:4px;flex:none}.pfact .mini{margin:0}
+.pfh2{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:4px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.pfh2 b{color:var(--ink);font-weight:600;font-size:inherit}
+.pempty{display:grid;gap:4px;border:1.5px dashed var(--line);border-radius:16px;padding:18px 16px;text-align:center;font-size:13.5px;color:var(--mute);background:rgba(255,255,255,.5)}
+.pempty b{color:var(--ink);font-size:15px}
+/* 자동 검증 접기 */
+.autobox>summary{list-style:none;cursor:pointer;position:relative;padding-right:28px}
+.autobox>summary::-webkit-details-marker{display:none}
+.autobox>summary::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-50%) rotate(45deg)}
+.autobox[open]>summary::after{transform:translateY(-20%) rotate(-135deg)}
+.autobox>summary .sechead{display:flex}
+@media (max-width:640px){
+  .pftabs{margin:10px 0 8px}
+  .pftabs button{min-height:32px;font-size:13.5px}
+  .pcomp{padding:14px}.pcomp .kv{font-size:22px}
+  .pch{align-items:flex-start}
+}
+.pnote{margin-top:10px}.pnote>summary{cursor:pointer;font-size:13px;color:var(--mute);width:max-content}.pnote .sub{font-size:13px;margin-top:6px}
+@media (max-width:640px){
+  /* 종목 카드: 2열 (보유 | 평단→현재 / 손익 | 지수 대비) */
+  .scr.ptbl tr:not(.plot){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+  .scr.ptbl tr:not(.plot) td:first-child{grid-column:1/-1}
+  #paperBody .scr.ptbl tr:not(.plot) td:last-child{grid-column:1/-1}
+  .scr.ptbl td small{display:block}
+  .pcomp>.sub,.pperf .kl small{font-size:11.5px}
+  .psplit{font-size:12.5px}.psplit .kl{width:58px}
+}

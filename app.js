@@ -2291,14 +2291,16 @@ function paperComp(S) {
   const ord = pfColors(S.open), tot = S.V, pl = S.V - S.base;
   const pc = v => (tot ? v / tot * 100 : 0).toFixed(1) + '%';
   const byW = ord.slice().sort((a, b) => b.w - a.w), top3 = byW.slice(0, 3).reduce((s, x) => s + x.w, 0);
-  const grp = f => { const g = {}; ord.forEach(x => { const k = f(x); g[k] = (g[k] || 0) + x.w; }); if (fin(S.cash) && S.cash > 0) g['현금'] = S.cash; return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<span><b>${esc(n)}</b> ${pc(v)}</span>`).join(''); };
+  // 나라·고른 방법은 주식에 들어간 돈끼리만 나눈다(현금 제외)
+  const inv = ord.reduce((s, x) => s + x.w, 0);
+  const grp = f => { const g = {}; ord.forEach(x => { const k = f(x); g[k] = (g[k] || 0) + x.w; }); return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<span><b>${esc(n)}</b> ${(inv ? v / inv * 100 : 0).toFixed(1)}%</span>`).join(''); };
   const B = fin(S.cash);
   return `<div class="pcomp">
     <div class="pch"><div><div class="kl">${B ? '지금 가치 (현금 포함)' : '평가액'}</div><div class="kv">${won(tot)}</div>${B ? `<div class="ks">예산 ${won(S.base)}</div>` : ''}</div>
       <div class="pcr"><div class="kl">손익</div><div class="kv pl ${clsS(pl)}">${sgnW(pl)}</div><div class="ks">${fin(S.ret) ? pct(S.ret) : ''}${B ? ' · 예산 대비' : ' · 투자금 ' + won(S.base)}</div></div></div>
     ${pfBar(S)}
     <ul class="pleg">${byW.map(x => `<li><i style="background:${x.col}"></i><span class="pn">${esc(x.p.n)}</span><b>${pc(x.w)}</b><span class="pv">${won(x.w)}</span><span class="pl ${clsS(x.pl)}">${fin(x.r) ? pct(x.r) : ''}</span></li>`).join('')}${B ? `<li><i style="background:${CASH_COL}"></i><span class="pn">현금</span><b>${pc(Math.max(S.cash, 0))}</b><span class="pv">${won(S.cash)}</span><span></span></li>` : ''}</ul>
-    <div class="psplit"><div><span class="kl">나라</span>${grp(x => x.p.mkt === 'US' ? '미국' : '한국')}</div><div><span class="kl">고른 방법</span>${grp(x => x.p.pre === 'search' || !x.p.pre ? '직접 검색' : preName(x.p.pre))}</div>
+    <div class="psplit">${ord.length ? `<div><span class="kl">나라</span>${grp(x => x.p.mkt === 'US' ? '미국' : '한국')}</div><div><span class="kl">고른 방법</span>${grp(x => x.p.pre === 'search' || !x.p.pre ? '직접 검색' : preName(x.p.pre))}</div>` : ''}
       ${ord.length ? `<div><span class="kl">쏠림</span><span>${ord.length}종목</span><span>최대 <b>${esc(byW[0].p.n)}</b> ${pc(byW[0].w)}</span>${ord.length > 3 ? `<span>상위 3개 ${pc(top3)}</span>` : ''}</div>` : ''}
       <div><span class="kl">지수였다면</span><span>${fin(S.iret) ? pct(S.iret) : '—'}</span><span>지수 대비 <b class="pl ${clsS(S.ret - S.iret)}">${fin(S.ret) && fin(S.iret) ? pct(S.ret - S.iret) : '—'}</b></span></div></div>
     <p class="sub">원화 환산: 산 돈은 산 날 환율, 지금 가치는 현재 원/달러${fin(fx) ? ` ${num(fx, 1)}원` : ''}${S.R.some(x => x.cur === 'USD') ? '(환율 변화도 손익에 포함)' : ''}. 청산한 종목은 판 돈이 현금으로 돌아옵니다.${S.miss ? ` 현재가·지수가 없는 ${S.miss}종목은 산 값으로 계산.` : ''}</p>
@@ -2323,10 +2325,11 @@ function renderPaper() {
   const tabs = `<div class="pftabs" role="tablist">${L.length > 1 ? `<button type="button" role="tab" data-pftab="cmp" aria-selected="${cur0 === 'cmp'}">비교</button>` : ''}${L.map(x => `<button type="button" role="tab" data-pftab="${esc(x.id)}" aria-selected="${cur0 === x.id}">${esc(x.n)}</button>`).join('')}<button type="button" class="padd" data-pfnew>+ 새 묶음</button></div>`;
   if (cur0 === 'cmp') { box.innerHTML = tabs + pfCompare(L, all); return; }
   const S = pfStats(cur0, all), pf = S.pf;
-  const head = `<div class="pfhead"><div><b>${esc(pf.n)}</b><span class="sub">${fin(pf.b) ? `예산 ${won(pf.b)} · 현금 ${won(S.cash)}${fin(S.cashW) ? ` (${S.cashW.toFixed(0)}%)` : ''}` : '예산 없음 · 예산을 정하면 현금까지 넣어 계산합니다'}</span></div><div><button type="button" class="mini" data-pfedit>이름·예산</button>${L.length > 1 || a.some(p => pfOf(p) === pf.id) ? '<button type="button" class="mini ghost" data-pfdel>묶음 삭제</button>' : ''}</div></div>`;
+  const head = `<div class="pfhead"><div class="pfh1"><b>${esc(pf.n)}</b><span class="pfact"><button type="button" class="mini" data-pfedit>이름·예산</button>${L.length > 1 || a.some(p => pfOf(p) === pf.id) ? '<button type="button" class="mini ghost" data-pfdel>삭제</button>' : ''}</span></div>
+    ${fin(pf.b) ? `<div class="pfh2"><span>예산 <b>${won(pf.b)}</b></span><span>현금 <b>${won(S.cash)}</b>${fin(S.cashW) ? ` · ${S.cashW.toFixed(0)}%` : ''}</span></div>` : '<div class="pfh2"><span>예산 없음 · ‘이름·예산’에서 정하면 현금까지 넣어 계산합니다</span></div>'}</div>`;
   const idx = new Map(all.map((x, i) => [x, i]));
   const R = all.filter(x => pfOf(x.p) === cur0);
-  if (!R.length) { box.innerHTML = tabs + head + '<p class="sub">이 묶음은 비어 있습니다. 위 검색칸이나 발굴 목록의 ‘모의 매수’로 종목과 수량을 정하면, 이 묶음에 그 시점 가격과 지수가 기록되고 이후 손익을 지수와 비교합니다.</p>'; return; }
+  if (!R.length) { box.innerHTML = tabs + head + '<div class="pempty"><b>아직 담은 종목이 없습니다</b><span>위 검색칸에서 종목을 찾거나, 발굴 탭에서 ‘모의 매수’를 누르세요. 산 날의 가격과 지수가 기록되고 이후 지수와 비교합니다.</span></div>'; return; }
   const T = {USD: {c: 0, v: 0, b: 0}, KRW: {c: 0, v: 0, b: 0}};
   const sgn = (v, cur) => (v > 0 ? '+' : v < 0 ? '−' : '') + px(Math.abs(v), cur);
   const tr = R.map(x => {
@@ -2347,7 +2350,7 @@ function renderPaper() {
   const perf = cs.length ? `<div class="pperf"><div class="kl">통화별 성적 <small>청산 포함 · 환율 변화 제외</small></div><table><thead><tr><th></th><th>투자금</th><th>평가액</th><th>손익</th><th>지수였다면</th><th>지수 대비</th></tr></thead><tbody>${cs.map(c => { const t = T[c], pl = t.v - t.c, r = pl / t.c * 100, bm = t.b / t.c * 100;
     return `<tr><th>${c === 'USD' ? '미국' : '한국'}</th><td data-l="투자금">${px(t.c, c)}</td><td data-l="평가액">${px(t.v, c)}</td><td data-l="손익"><span class="pl ${clsS(pl)}">${sgn(pl, c)}</span> <small>${pct(r)}</small></td><td data-l="지수였다면">${pct(bm)}</td><td data-l="지수 대비"><b class="pl ${clsS(r - bm)}">${pct(r - bm)}</b></td></tr>`; }).join('')}</tbody></table></div>` : '';
   box.innerHTML = tabs + head + paperComp(S) + perf + `<div class="ftbl"><table class="tbl stbl scr ptbl"><thead><tr><th>종목</th><th>보유</th><th>평단 → 현재</th><th>손익</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
-    <p class="sub">한 종목은 한 줄로 합쳐 보여주고(평단 = 총 투자금 ÷ 총 수량), 나눠 산 기록은 그 아래에 남습니다. 수량은 고칠 수 없고 추가 매수만 됩니다. 표의 손익은 각 종목 통화 기준(미국은 달러, 환율 변화 제외)입니다. ‘지수 대비’는 매수할 때마다 같은 금액을 지수(미국 S&amp;P 500, 한국 코스피)에 넣었을 때보다 얼마나 앞섰는지입니다. 청산한 종목은 청산 가격으로 계산합니다.</p>`;
+    <details class="pnote"><summary>계산 방법</summary><p class="sub">한 종목은 한 줄로 합쳐 보여주고(평단 = 총 투자금 ÷ 총 수량), 나눠 산 기록은 그 아래에 남습니다. 수량은 고칠 수 없고 추가 매수만 됩니다. 표의 손익은 각 종목 통화 기준(미국은 달러, 환율 변화 제외)입니다. ‘지수 대비’는 매수할 때마다 같은 금액을 지수(미국 S&amp;P 500, 한국 코스피)에 넣었을 때보다 얼마나 앞섰는지입니다. 청산한 종목은 청산 가격으로 계산합니다. ${fin(S.pf.b) ? '위 ‘나라·고른 방법’은 현금을 뺀 주식 금액 기준입니다.' : ''}</p></details>`;
 }
 // 묶음 만들기·고치기 창
 let pfEditId = null;
