@@ -1256,7 +1256,7 @@ const jobOf = n => JOBS.find(j => j.n === n);
 const runJobs = () => JOBS.filter(j => j.state === 'run');
 const symMatch = (a, b) => !!a && !!b && (a === b || a.startsWith(b + '.') || b.startsWith(a + '.'));
 const researchJob = sym => JOBS.find(j => j.kind === 'research' && j.state === 'run' && symMatch(j.sym, sym));
-const PHASE = {queued: '접수됨 · 차례를 기다리는 중', working: 'Claude가 조사하고 쓰는 중', done: '답변 완료', fail: '실패'};
+const PHASE = {queued: '접수됨 · 차례를 기다리는 중', working: 'Claude가 조사하고 쓰는 중', done: '답변 완료', fail: '실패', cancel: '취소함'};
 
 function jobAdd(n, title, kind, sym) {
   JOBS = JOBS.filter(j => j.n !== n);
@@ -1269,7 +1269,8 @@ async function issueThread(n) {
   const msgs = [{who: 'me', body: is.body || is.title, at: is.created_at}]
     .concat(cs.map(c => ({who: c.user.login === BOT_LOGIN ? 'bot' : 'me', body: c.body || '', at: c.created_at})));
   const last = msgs[msgs.length - 1], working = (is.labels || []).some(l => l.name === 'working');
-  const state = last.who === 'bot' ? (/^(실행 실패|실행 중 오류|구독 토큰)/.test(last.body.trim()) ? 'fail' : 'done') : 'run';
+  // 마지막 글이 내 글인데 이슈가 닫혀 있으면 = 내가 취소한 질문
+  const state = last.who === 'bot' ? (/^(실행 실패|실행 중 오류|구독 토큰)/.test(last.body.trim()) ? 'fail' : 'done') : is.state === 'closed' ? 'cancel' : 'run';
   const lastMe = msgs.filter(m => m.who === 'me').pop();
   return {is, msgs, state, phase: state !== 'run' ? state : working ? 'working' : 'queued', since: Date.parse(lastMe.at)};
 }
@@ -1282,7 +1283,7 @@ async function jobTick() {
       j.phase = t.phase; j.since = t.since;
       if (t.state !== 'run') {
         j.state = t.state; j.done_at = Date.now();
-        toast(t.state === 'done' ? `답변 도착 · ${j.title}` : `실패 · ${j.title}`, {label: '보기', fn: () => openChat(j.n)});
+        if (t.state !== 'cancel') toast(t.state === 'done' ? `답변 도착 · ${j.title}` : `실패 · ${j.title}`, {label: '보기', fn: () => openChat(j.n)});
         if (j.kind === 'research' && j.sym) { Object.keys(QL).forEach(k => { if (symMatch(k, j.sym)) delete QL[k]; }); load(); setTimeout(load, 4 * 60 * 1000); }
         if (j.sym) { const drop = () => { Object.keys(RP).forEach(k => { if (symMatch(k, j.sym)) delete RP[k]; }); renderStock(); }; drop(); setTimeout(drop, 90 * 1000); setTimeout(drop, 4 * 60 * 1000); }
         renderFeed();
@@ -1357,7 +1358,7 @@ async function collectStart(r) {
 }
 
 // ---------- 답변 패널 ----------
-let chatN = null;
+let chatN = null, chatT = null;
 async function openChat(n) {
   chatN = n;
   $('#chatTitle').textContent = '#' + n; $('#chatSteps').innerHTML = ''; $('#chatBody').innerHTML = `<p class="sub">${SPIN} 불러오는 중…</p>`;
@@ -1368,32 +1369,49 @@ $('#chat').addEventListener('close', () => { chatN = null; });
 $('#chatClose').addEventListener('click', () => $('#chat').close());
 $('#chat').addEventListener('click', e => { if (e.target === $('#chat')) $('#chat').close(); });
 function renderChat(t) {
+  chatT = t;
   $('#chatTitle').textContent = t.is.title;
   $('#chatLink').href = t.is.html_url;
-  const ix = {queued: 0, working: 1, done: 2, fail: 2}[t.phase];
-  $('#chatSteps').innerHTML = [['접수', 0], ['Claude 작업', 1], [t.phase === 'fail' ? '실패' : '답변', 2]].map(([l, i]) => {
-    const cls = i < ix ? 'ok' : i > ix ? '' : t.phase === 'fail' ? 'fail' : t.state === 'run' ? 'now' : 'ok';
+  const ix = {queued: 0, working: 1, done: 2, fail: 2, cancel: 2}[t.phase];
+  $('#chatSteps').innerHTML = [['접수', 0], ['Claude 작업', 1], [t.phase === 'fail' ? '실패' : t.phase === 'cancel' ? '취소' : '답변', 2]].map(([l, i]) => {
+    const cls = i < ix ? 'ok' : i > ix ? '' : t.phase === 'fail' || t.phase === 'cancel' ? 'fail' : t.state === 'run' ? 'now' : 'ok';
     return `<li class="${cls}">${cls === 'now' ? SPIN : '<i class="dot" aria-hidden="true"></i>'}${l}${cls === 'now' ? ` <span data-since="${t.since}">${clock(Date.now() - t.since)}</span>` : ''}</li>`;
   }).join('');
   const body = $('#chatBody'), atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
   body.innerHTML = t.msgs.map(m => m.who === 'bot'
     ? `<article class="bmsg bot"><span class="who">Claude · ${esc(rel(m.at))}</span>${md(m.body)}</article>`
     : `<article class="bmsg me"><span class="who">나 · ${esc(rel(m.at))}</span><p>${esc(m.body.split('\n\n관련 종목 데이터:')[0]).replace(/\n/g, '<br>')}</p></article>`).join('')
-    + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 질문은 2~10분, 종목 분석은 15~40분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p></article>` : '');
+    + (t.state === 'run' ? `<article class="bmsg bot pending"><span class="who">${SPIN} ${t.phase === 'working' ? 'Claude가 자료를 찾고 쓰는 중입니다' : '접수됨 · 곧 시작합니다'}</span><i class="sk"></i><i class="sk"></i><i class="sk short"></i><p class="sub">보통 질문은 2~10분, 종목 분석은 15~40분 걸립니다. 창을 닫아도 계속 진행되고, 끝나면 알려 드립니다.</p>${GH.ok() ? '<button type="button" class="mini ghost ccancel" data-ccancel>잘못 보냈어요 · 취소</button>' : ''}</article>` : '')
+    + (t.state === 'cancel' ? '<article class="bmsg bot pending"><span class="who">취소한 질문입니다</span><p class="sub">Claude 작업을 멈췄습니다. 아래에 이어서 물으면 다시 진행됩니다.</p></article>' : '');
   body.querySelectorAll('.bmsg.bot').forEach(decorateReport);
   if (atEnd || t.state === 'run') body.scrollTop = body.scrollHeight;
   $('#chatMore').disabled = $('#chatSend').disabled = !GH.ok() || t.state === 'run';
-  $('#chatMore').placeholder = !GH.ok() ? 'GitHub 연결 후 이어서 물을 수 있습니다' : t.state === 'run' ? '답이 끝나면 이어서 물을 수 있습니다' : '이어서 묻기';
+  $('#chatMore').placeholder = !GH.ok() ? 'GitHub 연결 후 이어서 물을 수 있습니다' : t.state === 'run' ? '답이 끝나면 이어서 물을 수 있습니다' : t.state === 'cancel' ? '다시 물어보기' : '이어서 묻기';
 }
+// 질문 취소: 이슈를 닫으면 Actions 쪽이 닫힘을 보고 실행을 멈춘다(시작 전이면 시작하자마자 멈춤)
+async function chatCancel(btn) {
+  const n = chatN; if (!n || !confirm('이 질문을 취소할까요? 진행 중인 Claude 작업을 멈춥니다.')) return;
+  btn.disabled = true; btn.textContent = '취소하는 중…';
+  try {
+    await GH.api(`repos/${REPO}/issues/${n}`, {method: 'PATCH', body: {state: 'closed', state_reason: 'not_planned'}});
+    try { await GH.api(`repos/${REPO}/issues/${n}/labels/working`, {method: 'DELETE'}); } catch (e) { /* 라벨이 없으면 그만 */ }
+    const j = jobOf(n); if (j) Object.assign(j, {state: 'cancel', phase: 'cancel', done_at: Date.now()});
+    jobSave(); renderJobs(); renderFeed(); toast('질문을 취소했습니다');
+    if (chatN === n) renderChat(await issueThread(n));
+  } catch (e) { toast(ghErr(e)); btn.disabled = false; btn.textContent = '잘못 보냈어요 · 취소'; }
+}
+$('#chatBody').addEventListener('click', e => { const b = e.target.closest('[data-ccancel]'); if (b) chatCancel(b); });
 async function chatSend() {
   const q = $('#chatMore').value.trim(); if (!q || !chatN) return;
   $('#chatSend').disabled = true;
   try {
+    // 취소(닫힘)한 질문에 다시 물으면 먼저 다시 연다(닫힌 이슈의 댓글은 실행되지 않음)
+    if (chatT && chatT.is.number === chatN && chatT.is.state === 'closed') await GH.api(`repos/${REPO}/issues/${chatN}`, {method: 'PATCH', body: {state: 'open'}});
     await GH.api(`repos/${REPO}/issues/${chatN}/comments`, {method: 'POST', body: {body: q}});
     $('#chatMore').value = '';
     const j = jobOf(chatN);
     if (j) Object.assign(j, {state: 'run', phase: 'queued', since: Date.now()}); else jobAdd(chatN, q.slice(0, 60), 'ask', '');
-    jobSave(); renderJobs(); jobTick(); openChat(chatN);
+    jobSave(); renderJobs(); jobTick(); openChat(chatN); renderFeed();
   } catch (e) { toast(ghErr(e)); $('#chatSend').disabled = false; }
 }
 $('#chatSend').addEventListener('click', chatSend);
@@ -1498,7 +1516,8 @@ async function renderFeed() {
     const list = await GH.api(`repos/${REPO}/issues?labels=ask&state=all&per_page=8&sort=updated&direction=desc`, GH.ok() ? {} : {auth: false});
     box.innerHTML = list.length ? list.map(i => {
       const j = jobOf(i.number), run = (i.labels || []).some(l => l.name === 'working') || (j && j.state === 'run');
-      const st = run ? `<span class="fst live">${SPIN}작업 중</span>` : i.comments ? '<span class="fst ok">답변</span>' : '<span class="fst">대기</span>';
+      const cxl = i.state === 'closed' && i.state_reason === 'not_planned';
+      const st = cxl ? '<span class="fst">취소</span>' : run ? `<span class="fst live">${SPIN}작업 중</span>` : i.comments ? '<span class="fst ok">답변</span>' : '<span class="fst">대기</span>';
       return `<button class="fitem" data-chat="${i.number}"><span class="ft">${esc(i.title.replace(/^\[조사\]\s*/, '조사 · '))}</span><span class="fm">${esc(rel(i.updated_at))}</span>${st}</button>`;
     }).join('') : '<p class="sub">아직 질문이 없습니다. 위 입력칸에 물어보세요.</p>';
   } catch (e) { box.innerHTML = `<p class="sub">질문 목록을 불러오지 못했습니다.</p>`; }

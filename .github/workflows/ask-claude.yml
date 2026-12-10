@@ -24,6 +24,7 @@ jobs:
   ask:
     if: >-
       github.event.sender.login == github.repository_owner &&
+      github.event.issue.state == 'open' &&
       contains(github.event.issue.labels.*.name, 'ask') &&
       !github.event.issue.pull_request
     runs-on: ubuntu-latest
@@ -33,6 +34,13 @@ jobs:
       N: ${{ github.event.issue.number }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      # 사이트에서 '취소'하면 이슈가 닫힌다. 차례를 기다리는 사이 취소됐으면 여기서 멈춘다
+      - name: 취소 확인
+        run: |
+          st=$(gh issue view "$N" --repo "$GITHUB_REPOSITORY" --json state -q .state)
+          if [ "$st" = "CLOSED" ]; then
+            echo "취소된 질문 (#$N)"; gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; sleep 120; exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -58,6 +66,12 @@ jobs:
           # 복사할 때 섞인 줄바꿈·공백 제거 (터미널 폭에서 토큰이 두 줄로 잘려 복사되는 경우)
           CLAUDE_CODE_OAUTH_TOKEN=$(printf %s "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')
           export CLAUDE_CODE_OAUTH_TOKEN
+          # 실행 중 취소 감시: 20초마다 이슈가 닫혔는지 보고, 닫혔으면 이 실행을 취소한다
+          ( while sleep 20; do
+              s=$(gh issue view "$N" --repo "$GITHUB_REPOSITORY" --json state -q .state 2>/dev/null || true)
+              if [ "$s" = "CLOSED" ]; then echo "사용자가 취소함"; gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; break; fi
+            done ) &
+          WATCH=$!
           DENY='{"permissions":{"deny":["Read(//proc/**)","Read(//sys/**)","Read(//etc/**)","Read(//home/runner/work/_temp/**)","Read(~/.claude/**)","Read(./.git/**)","Read(./data/**)","Bash"]}}'
           set +e
           claude -p \
@@ -69,6 +83,7 @@ jobs:
             --settings "$DENY" \
             < "$RUNNER_TEMP/prompt.md" > "$RUNNER_TEMP/out.json" 2> "$RUNNER_TEMP/err.txt"
           code=$?
+          kill "$WATCH" 2>/dev/null || true
           # JSON 결과에서 답과 사용 모델·시간을 꺼낸다 (형식이 다르면 원문 그대로)
           python3 - "$RUNNER_TEMP/out.json" "$RUNNER_TEMP/answer.md" <<'PY'
           import json, sys
@@ -126,7 +141,7 @@ jobs:
             printf '\n\n---\n파일 반영 실패. 로그: %s\n' "$RUN_URL" >> "$RUNNER_TEMP/answer.md"
           fi
       - name: 답변 게시
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           f="$RUNNER_TEMP/answer.md"
           [ -s "$f" ] || printf '실행 중 오류. 로그: %s\n' "$RUN_URL" > "$f"
@@ -152,3 +167,6 @@ jobs:
           PY
           for p in "$RUNNER_TEMP"/part*.md; do gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file "$p"; done
           gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --remove-label working || true
+      - name: 취소 정리
+        if: ${{ cancelled() }}
+        run: gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --remove-label working || true
