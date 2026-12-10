@@ -1682,6 +1682,12 @@ function sigSrc(h) {
   if (L && M && M.symbols[L.u] && M.symbols[L.u].sig) return {src: L.u, inv: L.inv ? -1 : 1, via: L};
   return {src: h.symbol, inv: 1, via: null};
 }
+// 종류별로 최근 5거래일 안의 마지막 확정 신호만. 그 안에서 반대 신호가 있었으면 '뒤집힘'으로 표시
+function sigLatest(sg) {
+  const by = {};
+  (sg.events || []).filter(e => e.ago < SIG_DAYS).forEach(e => { const b = by[e.k]; if (!b) by[e.k] = {...e, flips: 0}; else if (e.ago < b.ago) by[e.k] = {...e, flips: b.flips + 1}; else b.flips++; });
+  return Object.values(by).sort((x, y) => y.lv - x.lv || x.ago - y.ago);
+}
 function sigBadge(h) {
   if (!M || !h.symbol) return '';
   const S = sigSrc(h), a = M.symbols[S.src], ev = a && a.sig && sigLatest(a.sig);
