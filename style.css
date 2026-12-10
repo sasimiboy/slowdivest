@@ -762,3 +762,4 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .vform{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .vform input{flex:1 1 200px;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
 .vchg{margin-top:10px}.vchg summary{cursor:pointer;font-size:14px;color:var(--mute)}
+.brand::before{background:#000 url(logo.jpg?v=1) center/cover no-repeat;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
