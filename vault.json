@@ -1,0 +1,1 @@
+{"v":1,"note":"암호화된 개인 데이터. 암호 없이는 읽을 수 없음.","kdf":{"alg":"PBKDF2-SHA256","iter":600000,"salt":"SpInC7DK+fpWo7Ds02kvxA=="},"iv":"KSWa+E3XnIg7fxF1","ct":"vomoibtJWm9y2VDJ1ZbD7T8YsfepZYTfOONj1uKZHsCpG4iueNmy1B0WNnE1q5lMidgZtzsUqbAA8G0VTzl+6Vqq4wWztU7EGrLHdzOqMZ99gBlwJzm66QwaHAKCic+hiJJL76j9+5m+DhrLOh6i47R1OUbljqs7md+wjlDyt6Uz6t9yQFckG+hw9w==","at":"2026-12-10T04:37:35.291Z"}
