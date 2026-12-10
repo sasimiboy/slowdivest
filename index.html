@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261210z">
+<link rel="stylesheet" href="style.css?v=20261211a">
 </head>
 <body>
 <header class="top">
@@ -20,7 +20,7 @@
     <nav id="tabs" aria-label="화면">
       <a href="#home"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg><span>오늘</span></a>
       <a href="#stock"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8M15 8h5v5"/></svg><span>종목</span></a>
-      <a href="#mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2M3 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7.5A2.5 2.5 0 0 0 5.5 10H20v6h-4a2 2 0 0 1 0-4h4"/></svg><span>내 자산</span></a>
+      <a href="#mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2M3 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7.5A2.5 2.5 0 0 0 5.5 10H20v6h-4a2 2 0 0 1 0-4h4"/></svg><span>자산</span></a>
       <a href="#rules"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 19a2 2 0 0 1 2-2h13M8 7h7"/></svg><span>원칙</span></a>
       <a href="#find"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM10.5 7.5v6M7.5 10.5h6"/></svg><span>발굴</span></a>
       <a href="#paper"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></svg><span>모의투자</span></a>
@@ -116,7 +116,8 @@
 <!-- 내 자산 -->
 <section id="mine" class="band view" hidden>
   <div class="wrap">
-    <div class="hello"><h1>내 자산</h1><p class="sub">금액은 이 브라우저에만 저장됩니다. 공개 저장소에는 티커만 올라갑니다.</p></div>
+    <div class="hello"><h1 id="mineTitle">내 자산</h1><p class="sub" id="mineSub">금액은 이 브라우저에만 저장됩니다. 공개 저장소에는 티커만 올라갑니다.</p></div>
+    <div class="seg whoseg" id="whoSeg" role="tablist" aria-label="누구의 자산"><button type="button" role="tab" data-who="me" aria-selected="true">내 자산</button><button type="button" role="tab" data-who="her" aria-selected="false">그분 자산</button></div>
     <div class="panel">
       <div id="pfMix"></div>
       <div id="holdTable" class="acctlist"></div>
@@ -129,13 +130,13 @@
       <p class="msg" id="pfMsg" role="status"></p>
     </div>
 
-    <div class="sechead"><h2>규칙 점검</h2></div>
-    <div class="seg" id="mineTabs" role="tablist">
+    <div class="sechead mineRules"><h2>규칙 점검</h2></div>
+    <div class="seg mineRules" id="mineTabs" role="tablist">
       <button type="button" role="tab" data-tab="mUs"><i class="ld us"></i>우리 규칙</button>
       <button type="button" role="tab" data-tab="mBz"><i class="ld bz"></i>버핏</button>
     </div>
-    <div id="mUs" class="lens lens-us"><div class="scorebar" id="usPfScore"></div><div id="usPf"></div></div>
-    <div id="mBz" class="lens lens-bz" hidden><div class="scorebar" id="bzPfScore"></div><div id="bzPf"></div></div>
+    <div class="mineRules"><div id="mUs" class="lens lens-us"><div class="scorebar" id="usPfScore"></div><div id="usPf"></div></div>
+    <div id="mBz" class="lens lens-bz" hidden><div class="scorebar" id="bzPfScore"></div><div id="bzPf"></div></div></div>
 
     <details class="panel fold">
       <summary><b>종목 목록 관리</b><span class="sub">사이트가 시세·재무를 모으는 보유 종목 (티커만 공개)</span></summary>
@@ -300,6 +301,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261210z"></script>
+<script src="app.js?v=20261211a"></script>
 </body>
 </html>

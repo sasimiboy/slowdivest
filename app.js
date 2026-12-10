@@ -46,7 +46,7 @@ const pct = (n, d = 1) => (n > 0 ? '+' : '') + Number(n).toFixed(d) + '%';
 const fin = v => v !== null && v !== undefined && isFinite(v);
 const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.holds2' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
 };
 // ---------- GitHub 연결 (토큰은 이 브라우저에만 저장) ----------
 const GH = {
@@ -94,6 +94,12 @@ function monthsBetween(a, b) { const d1 = new Date(a), d2 = new Date(b); return 
 // ---------- 상태 ----------
 let M = null, F = null, FL = null;
 let holds = store.get('sd.holds', []);
+// 그분 자산: 따로 저장(sd.holds2). 규칙 점검·신호는 내 자산(holds)만 쓴다
+let holds2 = store.get('sd.holds2', []);
+let who = store.get('sd.who', 'me') === 'her' ? 'her' : 'me';
+const HL = () => who === 'her' ? holds2 : holds;
+const setHL = a => { if (who === 'her') holds2 = a; else holds = a; };
+const HKEY = () => who === 'her' ? 'sd.holds2' : 'sd.holds';
 let tr = store.get('sd.tr', {});
 const DRAFT0 = {pick: '', type: 'idx_sp', amt: 500000, why: 'monthly', theme: '', sidecar: false, event: true, cyclical: false, reason: false, hold10: true, forecast: false, sellwin: false};
 let draft = Object.assign({}, DRAFT0, store.get('sd.draft', {}));
@@ -266,9 +272,11 @@ function holdCalc(h) {
   return r;
 }
 function syncHoldValues() {
-  let ch = false;
-  holds.forEach(h => { const c = holdCalc(h); if (c.live && Math.round(c.v) !== +h.value) { h.value = Math.round(c.v); ch = true; } });
-  if (ch) store.set('sd.holds', holds);
+  for (const [k, list] of [['sd.holds', holds], ['sd.holds2', holds2]]) {
+    let ch = false;
+    list.forEach(h => { const c = holdCalc(h); if (c.live && Math.round(c.v) !== +h.value) { h.value = Math.round(c.v); ch = true; } });
+    if (ch) store.set(k, list);
+  }
 }
 const plCls = x => x > 0 ? 'up' : x < 0 ? 'dn' : 'eq';
 const sgn = x => x > 0 ? '+' : x < 0 ? '−' : '';
@@ -281,6 +289,7 @@ function plSum(list) {
   return {c, pl, pct: c ? pl / c * 100 : null, miss};
 }
 function renderHolds() {
+  const holds = HL(); renderWho();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['비트코인·금', h => h.type === 'btc' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
@@ -321,12 +330,21 @@ function renderHolds() {
 }
 $('#pfMix').addEventListener('click', e => { const a = e.target.closest('[data-acct]'); if (!a) return; e.preventDefault(); const t = document.getElementById('acct-' + a.dataset.acct); if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'}); });
 
+// 내 자산 / 그분 자산 전환
+function renderWho() {
+  const her = who === 'her';
+  $$('#whoSeg [data-who]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.who === who)));
+  $('#mineTitle').textContent = her ? '그분 자산' : '내 자산';
+  $('#mineSub').textContent = her ? '현황만 봅니다. 우리 규칙 점검은 적용하지 않습니다. 동기화를 켜면 같은 암호로 함께 암호화됩니다.' : '금액은 이 브라우저(동기화를 켜면 암호화해 저장소)에만 저장됩니다. 공개되는 건 티커뿐입니다.';
+  $$('.mineRules').forEach(el => { el.hidden = her; });
+}
+$('#whoSeg').addEventListener('click', e => { const b = e.target.closest('[data-who]'); if (!b || b.dataset.who === who) return; who = b.dataset.who; store.set('sd.who', who); $('#pfMsg').textContent = ''; renderHolds(); });
 const dlg = $('#holdDlg');
 let editIdx = -1;
 $('#f_type').innerHTML = Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${esc(v.l)}</option>`).join('');
 function openEdit(i) {
   editIdx = i;
-  const h = i >= 0 ? holds[i] : {type: 'idx_sp', account: '일반', hold10: true};
+  const h = i >= 0 ? HL()[i] : {type: 'idx_sp', account: '일반', hold10: true};
   $('#dlgTitle').textContent = i >= 0 ? '보유 수정' : '보유 추가';
   $('#f_name').value = h.name || ''; $('#f_type').value = h.type; $('#f_value').value = h.value ?? '';
   $('#f_symbol').value = h.symbol || ''; $('#f_qty').value = h.qty ?? ''; $('#f_avg').value = h.avg ?? ''; $('#f_cur').value = h.cur || 'KRW'; $('#f_cost').value = h.cost ?? ''; $('#f_theme').value = h.theme || ''; $('#f_account').value = h.account || '일반';
@@ -344,22 +362,22 @@ dlg.addEventListener('close', () => {
       reason: $('#f_reason').value.trim(), exit: $('#f_exit').value.trim(), cyclical: $('#f_cyclical').checked, hold10: $('#f_hold10').checked, understand: $('#f_understand').checked};
     if (!h.name) return;
     { const c = holdCalc(h); if (c.live) h.value = Math.round(c.v); }
-    if (editIdx >= 0) holds[editIdx] = h; else holds.push(h);
+    if (editIdx >= 0) HL()[editIdx] = h; else HL().push(h);
     saveHolds('저장했습니다.');
   } else if (v === 'delete' && editIdx >= 0) {
-    const n = holds[editIdx].name; holds.splice(editIdx, 1); saveHolds(`${n}을(를) 삭제했습니다.`);
+    const n = HL()[editIdx].name; HL().splice(editIdx, 1); saveHolds(`${n}을(를) 삭제했습니다.`);
   }
 });
 function saveHolds(msg) {
-  const ok = store.set('sd.holds', holds);
+  const ok = store.set(HKEY(), HL());
   $('#pfMsg').textContent = ok ? msg : '이 브라우저에 저장하지 못했습니다(비공개 모드일 수 있음). 내보내기로 파일을 남겨 두세요.';
   renderHolds(); renderOurs(); renderBuffett(); renderBuyForms(); renderBuy();
 }
 $('#addHold').addEventListener('click', () => openEdit(-1));
 $('#holdTable').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEdit(+b.dataset.edit); });
 $('#exportBtn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({app: 'slowdivest', v: 1, saved: new Date().toLocaleString('ko-KR'), holds, tr}, null, 2)], {type: 'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'slowdivest-보유내역.json'; a.click();
+  const blob = new Blob([JSON.stringify({app: 'slowdivest', v: 1, saved: new Date().toLocaleString('ko-KR'), owner: who, holds: HL(), ...(who === 'me' ? {tr} : {})}, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = who === 'her' ? 'slowdivest-그분자산.json' : 'slowdivest-보유내역.json'; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   $('#pfMsg').textContent = '파일로 내보냈습니다. 이 파일에는 보유 금액이 들어 있으니 공유하지 마세요.';
 });
@@ -368,16 +386,16 @@ $('#importFile').addEventListener('change', async e => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.holds)) throw new Error('형식');
-    holds = d.holds.filter(h => h && typeof h.name === 'string' && TYPES[h.type]).map(h => ({...h, value: Math.max(0, +h.value || 0)}));
-    if (d.tr && typeof d.tr === 'object') { tr = d.tr; store.set('sd.tr', tr); }
+    setHL(d.holds.filter(h => h && typeof h.name === 'string' && TYPES[h.type]).map(h => ({...h, value: Math.max(0, +h.value || 0)})));
+    if (who === 'me' && d.tr && typeof d.tr === 'object') { tr = d.tr; store.set('sd.tr', tr); }
     syncHoldValues();
-    saveHolds(`${holds.length}개 종목을 불러왔습니다.`);
+    saveHolds(`${HL().length}개 종목을 불러왔습니다.`);
   } catch (err) { $('#pfMsg').textContent = '불러오지 못했습니다. slowdivest에서 내보낸 파일인지 확인하세요.'; }
   e.target.value = '';
 });
 $('#clearBtn').addEventListener('click', () => {
   const b = $('#clearBtn');
-  if (b.dataset.armed) { holds = []; saveHolds('전체 삭제했습니다.'); delete b.dataset.armed; b.textContent = '전체 삭제'; return; }
+  if (b.dataset.armed) { setHL([]); saveHolds('전체 삭제했습니다.'); delete b.dataset.armed; b.textContent = '전체 삭제'; return; }
   b.dataset.armed = '1'; b.textContent = '한 번 더 누르면 삭제';
   setTimeout(() => { delete b.dataset.armed; b.textContent = '전체 삭제'; }, 4000);
 });
@@ -1842,7 +1860,7 @@ function renderCompare() {
 // 내 자산·하락장 1차 기록·모의투자·GitHub 토큰을 이 브라우저에서 AES-256-GCM으로 암호화해 vault.json에 저장한다.
 // 키는 암호에서 PBKDF2-SHA256 60만 회(OWASP Password Storage Cheat Sheet 권고값)로 만든다. 암호 원문은 어디에도 저장하지 않는다.
 const VAULT_PATH = 'vault.json', VAULT_ITER = 600000;
-const VAULT_KEYS = ['sd.holds', 'sd.tr', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
+const VAULT_KEYS = ['sd.holds', 'sd.holds2', 'sd.tr', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
 const b64 = u8 => btoa(Array.from(u8, c => String.fromCharCode(c)).join(''));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const Vault = {
