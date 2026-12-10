@@ -17,6 +17,7 @@ on:
       - "scripts/fetch_flows.py"
       - "scripts/fetch_screen.py"
       - "screen_presets.json"
+      - "paper_watch.json"     # 모의투자로 직접 검색한 종목 → 바로 가격 수집
       - "scripts/backtest.py"
   workflow_dispatch:
 

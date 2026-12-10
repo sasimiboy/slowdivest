@@ -306,6 +306,11 @@ def auto_baskets(out):
     price = {m: {r["c"]: r.get("p") for r in rows[m]} for m in rows}
     def px(m, c):
         v = price[m].get(c)
+        if v is None and m == "KR":
+            try:  # 한국은 네이버(지연 없음)가 우선
+                v = num(get(f"https://m.stock.naver.com/api/stock/{c}/basic", tries=2).get("closePrice"))
+            except Exception:
+                v = None
         if v is None:
             for sym in ([c] if m == "US" else [c + ".KS", c + ".KQ"]):
                 v = yahoo_last(sym)
@@ -327,6 +332,23 @@ def auto_baskets(out):
             A["baskets"].append({"m": month, "d": today, "mkt": mkt, "pre": pid, "bm": bm[mkt], "picks": picks})
     A["now"] = {"d": today, "bm": bm,
                 "px": {f"{b['mkt']}:{p['c']}": px(b["mkt"], p["c"]) for b in A["baskets"] if not b.get("x") for p in b["picks"]}}
+    # 사이트에서 직접 검색해 모의 매수한 종목(paper_watch.json): 현재가를 받고, 요청일 이후 첫 가격을 기록해 둔다
+    try:
+        watch = json.load(open(os.path.join(ROOT, "paper_watch.json"), encoding="utf-8")).get("items", [])
+    except Exception:
+        watch = []
+    fills = A.setdefault("watch", {})
+    for it in watch:
+        m, c = it.get("mkt"), str(it.get("c", ""))
+        if m not in ("US", "KR") or not c:
+            continue
+        v = px(m, c)
+        if v is None:
+            continue
+        key = f"{m}:{c}"
+        A["now"]["px"][key] = v
+        if key not in fills or fills[key]["d"] < it.get("since", ""):
+            fills[key] = {"d": today, "p": v, "bm": bm}
     A["note"] = "프리셋별 자동 모의 바스켓(같은 금액, 매달 교체). 규칙 밖 전진 검증용."
     json.dump(A, open(AUTO, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 

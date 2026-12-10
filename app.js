@@ -1400,7 +1400,7 @@ $('#chatSend').addEventListener('click', chatSend);
 $('#chatMore').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) chatSend(); });
 
 // ---------- 검색 + 질문 입력칸 ----------
-function bindSearch(inp, ul, withAsk) {
+function bindSearch(inp, ul, withAsk, onPick) {
   let items = [], idx = -1;
   const isQ = v => { v = v.trim(); return v.length > 14 || (/[?？]|\s/.test(v) && v.length > 4); };
   const draw = () => {
@@ -1413,7 +1413,7 @@ function bindSearch(inp, ul, withAsk) {
   const fire = r => {
     items = []; draw();
     if (r.ask) askSubmit(r.q).then(ok => { if (ok) inp.value = ''; });
-    else { inp.value = ''; inp.blur(); openStock(cleanR(r)); }
+    else { inp.value = ''; inp.blur(); (onPick || openStock)(cleanR(r)); }
   };
   inp.addEventListener('input', async () => {
     const v = inp.value;
@@ -2108,23 +2108,60 @@ function paperBuy(c) {
   a.unshift({mkt, c, n: r.n, d: (SC.made || new Date().toISOString()).slice(0, 10), p: r.p, bm: bmLast(mkt), pre: fst.preset || ''});
   store.set('sd.paper', a); toast(`${r.n} 모의 매수 기록 · ${px(r.p, mkt === 'US' ? 'USD' : 'KRW')}`); renderFind();
 }
+// 현재가: 발굴 목록 → 추적 중인 종목 시세 → 모의투자용 수집값 순서로 찾는다
+function anyPrice(mkt, c) {
+  const r = scFind(mkt, c); if (r && fin(r.p)) return r.p;
+  const k = keyOf({mkt, code: c}), a = k && mk(k); if (a && fin(a.last)) return a.last;
+  const v = PA && PA.now && PA.now.px && PA.now.px[mkt + ':' + c]; return fin(v) ? v : null;
+}
 function paperNow(p) {
   if (p.xd) return {p: p.xp, bm: p.xbm};
-  const r = scFind(p.mkt, p.c);
-  return {p: r ? r.p : (PA && PA.now && PA.now.px[p.mkt + ':' + p.c]) || null, bm: bmLast(p.mkt)};
+  return {p: p.pend ? null : anyPrice(p.mkt, p.c), bm: bmLast(p.mkt)};
+}
+// 대기 주문 채우기: 요청일 이후 첫 수집 가격(수집 스크립트가 기록한 값)으로
+function fillPending() {
+  const a = paper(); let ch = false;
+  for (const p of a) {
+    if (!p.pend) continue;
+    const f = PA && PA.watch && PA.watch[p.mkt + ':' + p.c];
+    if (f && f.d >= p.d && fin(f.p)) { Object.assign(p, {p: f.p, bm: f.bm[p.mkt] || bmLast(p.mkt), d: f.d}); delete p.pend; ch = true; }
+  }
+  if (ch) store.set('sd.paper', a);
+}
+async function paperBuyAny(r) {
+  const mkt = r.mkt, c = r.code, a = paper(), today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  if (a.some(p => p.mkt === mkt && p.c === c && !p.xd)) { toast(`${r.name}은(는) 이미 모의 보유 중입니다.`); return; }
+  const px0 = anyPrice(mkt, c), cur = mkt === 'US' ? 'USD' : 'KRW';
+  if (fin(px0)) {
+    a.unshift({mkt, c, n: r.name, d: (SC && SC.made || new Date().toISOString()).slice(0, 10), p: px0, bm: bmLast(mkt), pre: 'search'});
+    store.set('sd.paper', a); toast(`${r.name} 모의 매수 기록 · ${px(px0, cur)}`); renderPaper(); return;
+  }
+  // 가격이 없는 종목: 수집 목록(paper_watch.json)에 넣고, 다음 수집 가격으로 채운다
+  if (!GH.ok()) { toast('이 종목은 가격을 새로 받아야 해서 GitHub 연결이 필요합니다(⚙ 설정).'); return; }
+  try {
+    let cur0 = {items: []};
+    try { const f = await GH.api(`repos/${REPO}/contents/paper_watch.json?t=${Date.now()}`); cur0 = JSON.parse(new TextDecoder().decode(unb64(f.content.replace(/\s/g, '')))); } catch (e) { if (e.status !== 404) throw e; }
+    cur0.items = (cur0.items || []).filter(x => !(x.mkt === mkt && x.c === c));
+    cur0.items.push({mkt, c, n: r.name, since: today});
+    await GH.put('paper_watch.json', cur0, `모의투자 가격 수집 추가: ${r.name}`);
+    a.unshift({mkt, c, n: r.name, d: today, p: null, bm: null, pend: 1, pre: 'search'});
+    store.set('sd.paper', a); renderPaper();
+    toast(`${r.name} 모의 매수 대기 · 몇 분 뒤 수집이 끝나면 그 가격으로 기록됩니다`);
+  } catch (e) { toast(ghErr(e)); }
 }
 function renderPaper() {
   const box = $('#paperBody'); if (!box) return;
+  fillPending();
   const a = paper();
-  if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 목록에서 ‘모의 매수’를 누르면 그 시점 가격과 지수가 기록되고, 이후 수익률을 지수와 비교합니다.</p>'; return; }
+  if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 검색칸이나 발굴 목록의 ‘모의 매수’로 담으면 그 시점 가격과 지수가 기록되고, 이후 수익률을 지수와 비교합니다.</p>'; return; }
   let sR = 0, sB = 0, n = 0;
   const tr = a.map((p, i) => {
     const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW';
     const r = fin(now.p) ? (now.p / p.p - 1) * 100 : null, b = fin(now.bm) && fin(p.bm) ? (now.bm / p.bm - 1) * 100 : null;
     if (fin(r) && fin(b)) { sR += r; sB += b; n++; }
     const ex = fin(r) && fin(b) ? r - b : null;
-    return `<tr><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${esc(preName(p.pre))} · ${esc(p.d)}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
-      <td class="n" data-l="기록가 → 현재">${px(p.p, cur)}<small>${fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
+    return `<tr><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${p.pre === 'search' ? '직접 검색' : esc(preName(p.pre))} · ${esc(p.d)}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
+      <td class="n" data-l="기록가 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(p.p, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
       <td class="n" data-l="수익률"><span class="pl ${r > 0 ? 'up' : r < 0 ? 'dn' : ''}">${fin(r) ? pct(r) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
       <td class="n" data-l="지수 대비"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${fin(ex) ? pct(ex) : '—'}</span></td>
       <td>${p.xd ? '' : `<button type="button" class="mini" data-psell="${i}">청산</button>`} <button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>`;
@@ -2160,6 +2197,7 @@ function bindFind() {
   root.addEventListener('toggle', e => { if (e.target.matches('details.fpanel')) { fst.open = e.target.open; save(); } }, true);
 }
 bindFind();
+bindSearch($('#pq'), $('#pqList'), false, paperBuyAny);
 
 route();
 renderAll();
