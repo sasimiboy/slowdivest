@@ -2112,11 +2112,11 @@ function paperBuy(c) {
 let qtyCtx = null;
 function openQty(ctx) {
   qtyCtx = ctx; const cur = ctx.mkt === 'US' ? 'USD' : 'KRW';
-  $('#pbTitle').textContent = ctx.edit != null ? `${ctx.n} 수량 고치기` : ctx.add != null ? `${ctx.n} 추가 매수` : `${ctx.n} 모의 매수`;
-  $('#pbInfo').innerHTML = `${ctx.mkt === 'US' ? '미국' : '한국'} · ${fin(ctx.p) ? `${ctx.edit != null ? '기록가' : '현재가'} <b>${px(ctx.p, cur)}</b>` : '가격은 다음 수집(보통 몇 분 뒤) 값으로 기록됩니다'}`
+  $('#pbTitle').textContent = ctx.add != null ? `${ctx.n} 추가 매수` : `${ctx.n} 모의 매수`;
+  $('#pbInfo').innerHTML = `${ctx.mkt === 'US' ? '미국' : '한국'} · ${fin(ctx.p) ? `현재가 <b>${px(ctx.p, cur)}</b>` : '가격은 다음 수집(보통 몇 분 뒤) 값으로 기록됩니다'}`
     + (ctx.add != null ? `<br>지금 ${num(ctx.hq, 4)}주 · 평단 ${px(ctx.hp, cur)}` : '');
-  $('#pbQty').value = ctx.q || ''; $('#pbQty').step = ctx.mkt === 'US' ? 'any' : '1';
-  $('#pbOk').textContent = ctx.edit != null ? '바꾸기' : ctx.add != null ? '추가 매수' : '모의 매수';
+  $('#pbQty').value = ''; $('#pbQty').step = ctx.mkt === 'US' ? 'any' : '1';
+  $('#pbOk').textContent = ctx.add != null ? '추가 매수' : '모의 매수';
   pbSum(); $('#pbDlg').showModal(); setTimeout(() => $('#pbQty').focus(), 50);
 }
 function openAdd(i) {
@@ -2139,7 +2139,6 @@ $('#pbOk').addEventListener('click', async () => {
   if (!(q > 0)) { $('#pbSum').textContent = '수량을 0보다 크게 넣으세요.'; return; }
   if (c.mkt === 'KR' && !Number.isInteger(q)) { $('#pbSum').textContent = '한국 종목은 1주 단위입니다.'; return; }
   $('#pbDlg').close();
-  if (c.edit != null) { const a = paper(), p = a[c.edit]; if (p) { const L = lotsOf(p); if (L.length) { L[0].q = q; p.lots = L; syncLots(p); } else p.q = q; store.set('sd.paper', a); renderPaper(); } return; }
   if (c.add != null) {
     const a = paper(), p = a[c.add]; if (!p) return;
     const L = lotsOf(p); L.push({d: (SC && SC.made || new Date().toISOString()).slice(0, 10), q, p: c.p, bm: bmLast(c.mkt)}); p.lots = L; syncLots(p);
@@ -2148,7 +2147,8 @@ $('#pbOk').addEventListener('click', async () => {
   }
   const a = paper();
   if (fin(c.p)) {
-    a.unshift({mkt: c.mkt, c: c.c, n: c.n, q, d: (SC && SC.made || new Date().toISOString()).slice(0, 10), p: c.p, bm: bmLast(c.mkt), pre: c.pre});
+    const d = (SC && SC.made || new Date().toISOString()).slice(0, 10), bm = bmLast(c.mkt);
+    a.unshift({mkt: c.mkt, c: c.c, n: c.n, q, d, p: c.p, bm, pre: c.pre, lots: [{d, q, p: c.p, bm}]});
     store.set('sd.paper', a); renderPaper(); if (curView() === 'find') renderFind();
     toast(`${c.n} ${num(q, 4)}주 모의 매수 · ${px(q * c.p, c.mkt === 'US' ? 'USD' : 'KRW')}`, curView() === 'paper' ? undefined : {label: '모의투자 보기', fn: () => { location.hash = '#paper'; }});
   } else await paperQueue(c, q);
@@ -2198,35 +2198,72 @@ async function paperQueue(c0, q) {
     toast(`${c0.n} 모의 매수 대기 · 몇 분 뒤 수집이 끝나면 그 가격으로 기록됩니다`);
   } catch (e) { toast(ghErr(e)); }
 }
+// 모의 포트폴리오 색: 같은 종목은 늘 같은 색(산 순서로 고정), 9번째부터는 회색 '기타'
+const PCOL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+function paperRow(p) {
+  const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW', L = lotsOf(p);
+  const q = L.length ? L.reduce((s, l) => s + l.q, 0) : (fin(p.q) ? p.q : 1);
+  const cost = L.length ? L.reduce((s, l) => s + l.q * l.p, 0) : null, avg = cost != null ? cost / q : null;
+  const val = fin(now.p) ? q * now.p : null, pl = fin(cost) && fin(val) ? val - cost : null, r = fin(pl) ? pl / cost * 100 : null;
+  // 같은 날 같은 금액을 지수에 넣었다면: 매수 건마다 금액 × 지수 수익률
+  const bgain = fin(now.bm) && L.length && L.every(l => fin(l.bm)) ? L.reduce((s, l) => s + l.q * l.p * (now.bm / l.bm - 1), 0) : null;
+  const b = fin(bgain) ? bgain / cost * 100 : null;
+  return {p, now, cur, L, q, cost, avg, val, pl, r, bgain, b, ex: fin(r) && fin(b) ? r - b : null};
+}
+function paperComp(R) {
+  const fx = fxNow(), open = R.filter(x => !x.p.xd && fin(x.val));
+  const k = x => x.cur === 'USD' ? fx : 1;
+  if (!open.length) return '';
+  if (open.some(x => x.cur === 'USD') && !fin(fx)) return '<p class="sub">원/달러 환율을 아직 못 받아 구성 비율을 계산하지 못했습니다.</p>';
+  // 색 고정: 먼저 산 종목부터 1번 색
+  const ord = open.slice().sort((a, b) => (a.L[0] || a.p).d < (b.L[0] || b.p).d ? -1 : (a.L[0] || a.p).d > (b.L[0] || b.p).d ? 1 : 0);
+  const many = ord.length > PCOL.length;
+  ord.forEach((x, i) => { x.col = many && i >= PCOL.length - 1 ? '#9aa1ab' : PCOL[i]; x.oth = many && i >= PCOL.length - 1; x.w = x.val * k(x); x.wc = x.cost * k(x); });
+  const tot = ord.reduce((s, x) => s + x.w, 0), cst = ord.reduce((s, x) => s + x.wc, 0), pl = tot - cst;
+  const segs = ord.filter(x => !x.oth).map(x => ({n: x.p.n, w: x.w, col: x.col}));
+  if (many) segs.push({oth: 1, n: `기타 ${ord.length - PCOL.length + 1}종목`, w: ord.filter(x => x.oth).reduce((s, x) => s + x.w, 0), col: '#9aa1ab'});
+  const pc = v => (v / tot * 100).toFixed(1) + '%';
+  const grp = f => { const g = {}; ord.forEach(x => { const key = f(x); g[key] = (g[key] || 0) + x.w; }); return Object.entries(g).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<span><b>${esc(n)}</b> ${pc(v)}</span>`).join(''); };
+  const byW = ord.slice().sort((a, b) => b.w - a.w), top3 = byW.slice(0, 3).reduce((s, x) => s + x.w, 0);
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+  return `<div class="pcomp">
+    <div class="pch"><div><div class="kl">모의 포트폴리오 평가액</div><div class="kv">${won(tot)}</div></div>
+      <div class="pcr"><div class="kl">손익</div><div class="kv pl ${cls(pl)}">${(pl > 0 ? '+' : pl < 0 ? '−' : '') + won(Math.abs(pl))}</div><div class="ks">${pct(pl / cst * 100)} · 투자금 ${won(cst)}</div></div></div>
+    <div class="pbar" role="img" aria-label="종목별 비중">${segs.sort((a, b) => (a.oth ? 1 : 0) - (b.oth ? 1 : 0) || b.w - a.w).map(g => `<i style="flex-grow:${g.w};background:${g.col}" title="${esc(g.n)} ${pc(g.w)}"></i>`).join('')}</div>
+    <ul class="pleg">${byW.map(x => `<li><i style="background:${x.col}"></i><span class="pn">${esc(x.p.n)}</span><b>${pc(x.w)}</b><span class="pv">${won(x.w)}</span><span class="pl ${cls(x.pl)}">${fin(x.r) ? pct(x.r) : ''}</span></li>`).join('')}</ul>
+    <div class="psplit"><div><span class="kl">나라</span>${grp(x => x.p.mkt === 'US' ? '미국' : '한국')}</div><div><span class="kl">고른 방법</span>${grp(x => x.p.pre === 'search' || !x.p.pre ? '직접 검색' : preName(x.p.pre))}</div>
+      <div><span class="kl">쏠림</span><span>${ord.length}종목</span><span>최대 <b>${esc(byW[0].p.n)}</b> ${pc(byW[0].w)}</span>${ord.length > 3 ? `<span>상위 3개 ${pc(top3)}</span>` : ''}</div></div>
+    ${ord.some(x => x.cur === 'USD') ? `<p class="sub">미국 종목은 원/달러 ${num(fx, 1)}원으로 환산(매수 시점 환율이 아니라 현재 환율 하나로 계산). 청산한 종목은 빠집니다.</p>` : '<p class="sub">청산한 종목은 빠집니다.</p>'}
+  </div>`;
+}
 function renderPaper() {
   const box = $('#paperBody'); if (!box) return;
   fillPending();
   const a = paper();
   if (!a.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 위 검색칸이나 발굴 목록의 ‘모의 매수’로 종목과 수량을 정하면 그 시점 가격과 지수가 기록되고, 이후 손익을 지수와 비교합니다.</p>'; return; }
   const T = {USD: {c: 0, v: 0, b: 0}, KRW: {c: 0, v: 0, b: 0}};
-  const tr = a.map((p, i) => {
-    const now = paperNow(p), cur = p.mkt === 'US' ? 'USD' : 'KRW', L = lotsOf(p);
-    const q = L.length ? L.reduce((s, l) => s + l.q, 0) : (fin(p.q) ? p.q : 1);
-    const cost = L.length ? L.reduce((s, l) => s + l.q * l.p, 0) : null, avg = cost != null ? cost / q : null;
-    const val = fin(now.p) ? q * now.p : null, pl = fin(cost) && fin(val) ? val - cost : null, r = fin(pl) ? pl / cost * 100 : null;
-    // 같은 날 같은 금액을 지수에 넣었다면: 매수 건마다 금액 × 지수 수익률
-    const bgain = fin(now.bm) && L.length && L.every(l => fin(l.bm)) ? L.reduce((s, l) => s + l.q * l.p * (now.bm / l.bm - 1), 0) : null;
-    const b = fin(bgain) ? bgain / cost * 100 : null;
-    if (fin(cost) && fin(val) && fin(bgain)) { T[cur].c += cost; T[cur].v += val; T[cur].b += bgain; }
-    const ex = fin(r) && fin(b) ? r - b : null;
-    return `<tr><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${p.pre === 'search' ? '직접 검색' : esc(preName(p.pre))} · ${esc(p.d)}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
-      <td class="n" data-l="수량">${num(q, 4)}주${fin(p.q) ? '' : '<small>미지정(1주로 계산)</small>'}<small>${fin(cost) ? px(cost, cur) : ''}${L.length > 1 ? ` · ${L.length}번 매수` : ''}</small></td>
-      <td class="n" data-l="평단 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(avg, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
-      <td class="n" data-l="손익"><span class="pl ${pl > 0 ? 'up' : pl < 0 ? 'dn' : ''}">${fin(pl) ? (pl > 0 ? '+' : pl < 0 ? '−' : '') + px(Math.abs(pl), cur) : '—'}</span><small>${fin(r) ? pct(r) : ''}</small></td>
-      <td class="n" data-l="지수 대비"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${fin(ex) ? pct(ex) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
-      <td>${p.xd ? '' : `<button type="button" class="mini" data-padd="${i}">추가 매수</button>${lotsOf(p).length > 1 ? '' : `<button type="button" class="mini" data-pqty="${i}">수량</button>`}<button type="button" class="mini" data-psell="${i}">청산</button>`}<button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>`;
-  }).join('');
+  const R = a.map(paperRow);
   const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
   const sgn = (v, cur) => (v > 0 ? '+' : v < 0 ? '−' : '') + px(Math.abs(v), cur);
-  const kp = cur => { const t = T[cur]; if (!t.c) return ''; const pl = t.v - t.c, r = pl / t.c * 100, bm = t.b / t.c * 100;
-    return `<div class="kgrid pk"><div class="kcard"><div class="kl">${cur === 'USD' ? '미국' : '한국'} 투자금</div><div class="kv">${px(t.c, cur)}</div></div><div class="kcard"><div class="kl">평가액</div><div class="kv">${px(t.v, cur)}</div></div><div class="kcard"><div class="kl">손익</div><div class="kv pl ${cls(pl)}">${sgn(pl, cur)}</div><div class="ks">${pct(r)}</div></div><div class="kcard"><div class="kl">같은 돈을 지수에</div><div class="kv pl ${cls(r - bm)}">${pct(r - bm)}</div><div class="ks">지수 ${pct(bm)}</div></div></div>`; };
-  box.innerHTML = kp('KRW') + kp('USD') + `<div class="ftbl"><table class="tbl stbl scr ptbl"><thead><tr><th>종목</th><th>수량</th><th>평단 → 현재</th><th>손익</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
-    <p class="sub">손익은 각 종목 통화 기준(미국은 달러, 환율 변화 제외). ‘같은 돈을 지수에’는 같은 날 같은 금액을 지수(미국 S&amp;P 500, 한국 코스피)에 넣었을 때보다 얼마나 앞섰는지입니다. 청산한 종목은 청산 가격으로 계산합니다.</p>`;
+  const tr = R.map((x, i) => {
+    const {p, now, cur, L, q, cost, avg, pl, r, b, ex} = x;
+    if (fin(cost) && fin(x.val) && fin(x.bgain)) { T[cur].c += cost; T[cur].v += x.val; T[cur].b += x.bgain; }
+    const multi = L.length > 1;
+    const lots = multi ? `<tr class="plot"><td colspan="6"><ol>${L.map((l, j) => { const lr = fin(now.p) ? (now.p / l.p - 1) * 100 : null, lb = fin(now.bm) && fin(l.bm) ? (now.bm / l.bm - 1) * 100 : null;
+      return `<li><span class="lk">${j ? `추매 ${j}` : '첫 매수'}</span><span>${esc(l.d)}</span><span class="n">${num(l.q, 4)}주 × ${px(l.p, cur)}</span><span class="n">${px(l.q * l.p, cur)}</span><span class="n pl ${cls(lr)}">${fin(lr) ? pct(lr) : '—'}</span><span class="n lb">지수 ${fin(lb) ? pct(lb) : '—'}</span></li>`; }).join('')}</ol></td></tr>` : '';
+    return `<tr class="${multi ? 'hasl' : ''}${p.xd ? ' px' : ''}"><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${p.pre === 'search' ? '직접 검색' : esc(preName(p.pre))} · ${esc(p.d)}${multi ? ` 외 ${L.length - 1}회 추매` : ''}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
+      <td class="n" data-l="보유">${num(q, 4)}주${fin(p.q) || L.length ? '' : '<small>미지정(1주로 계산)</small>'}<small>${fin(cost) ? '투자 ' + px(cost, cur) : ''}</small></td>
+      <td class="n" data-l="평단 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(avg, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
+      <td class="n" data-l="손익"><span class="pl ${cls(pl)}">${fin(pl) ? sgn(pl, cur) : '—'}</span><small>${fin(r) ? pct(r) : ''}</small></td>
+      <td class="n" data-l="지수 대비"><span class="pl ${cls(ex)}">${fin(ex) ? pct(ex) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
+      <td>${p.xd ? '' : `<button type="button" class="mini" data-padd="${i}">추가 매수</button><button type="button" class="mini" data-psell="${i}">청산</button>`}<button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>${lots}`;
+  }).join('');
+  // 통화별 성적(청산 포함): 카드 8장 대신 한 표로
+  const cs = ['KRW', 'USD'].filter(c => T[c].c);
+  const perf = cs.length ? `<div class="pperf"><div class="kl">통화별 성적 <small>청산 포함 · 환율 변화 제외</small></div><table><thead><tr><th></th><th>투자금</th><th>평가액</th><th>손익</th><th>지수였다면</th><th>지수 대비</th></tr></thead><tbody>${cs.map(c => { const t = T[c], pl = t.v - t.c, r = pl / t.c * 100, bm = t.b / t.c * 100;
+    return `<tr><th>${c === 'USD' ? '미국' : '한국'}</th><td data-l="투자금">${px(t.c, c)}</td><td data-l="평가액">${px(t.v, c)}</td><td data-l="손익"><span class="pl ${cls(pl)}">${sgn(pl, c)}</span> <small>${pct(r)}</small></td><td data-l="지수였다면">${pct(bm)}</td><td data-l="지수 대비"><b class="pl ${cls(r - bm)}">${pct(r - bm)}</b></td></tr>`; }).join('')}</tbody></table></div>` : '';
+  box.innerHTML = paperComp(R) + perf + `<div class="ftbl"><table class="tbl stbl scr ptbl"><thead><tr><th>종목</th><th>보유</th><th>평단 → 현재</th><th>손익</th><th>지수 대비</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>
+    <p class="sub">한 종목은 한 줄로 합쳐 보여주고(평단 = 총 투자금 ÷ 총 수량), 나눠 산 기록은 그 아래에 남습니다. 수량은 고칠 수 없고 추가 매수만 됩니다. 손익은 각 종목 통화 기준(미국은 달러, 환율 변화 제외). ‘같은 돈을 지수에’는 매수할 때마다 같은 금액을 지수(미국 S&amp;P 500, 한국 코스피)에 넣었을 때보다 얼마나 앞섰는지입니다. 청산한 종목은 청산 가격으로 계산합니다.</p>`;
 }
 function bindFind() {
   const root = $('#find'); if (!root) return;
@@ -2252,8 +2289,6 @@ function bindFind() {
 bindFind();
 $('#paper').addEventListener('click', e => {
   const ab = e.target.closest('[data-padd]'); if (ab) { openAdd(+ab.dataset.padd); return; }
-  const qb = e.target.closest('[data-pqty]');
-  if (qb) { const p = paper()[+qb.dataset.pqty]; if (p) openQty({mkt: p.mkt, c: p.c, n: p.n, p: p.p, q: p.q, edit: +qb.dataset.pqty}); return; }
   const s = e.target.closest('[data-psell]');
   if (s) { const a = paper(), p = a[+s.dataset.psell], now = paperNow(p); if (!fin(now.p)) { toast('현재가가 없어 청산할 수 없습니다.'); return; } if (!confirm(`${p.n} ${num(fin(p.q) ? p.q : 1, 4)}주를 ${px(now.p, p.mkt === 'US' ? 'USD' : 'KRW')}에 모의 청산할까요?`)) return; Object.assign(p, {xd: ((SC && SC.made) || new Date().toISOString()).slice(0, 10), xp: now.p, xbm: now.bm}); store.set('sd.paper', a); renderPaper(); return; }
   const d = e.target.closest('[data-pdel]');
