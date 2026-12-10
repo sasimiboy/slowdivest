@@ -271,6 +271,82 @@ def tech(rows):
     }
 
 
+# ---------- 추세 신호 (보유 종목 알림용) ----------
+# k: 신호 종류, 확인일수, 중요도(3 강 · 2 중 · 1 초기)
+SIG_KINDS = {"gc": (3, 3), "p200": (3, 3), "p50": (3, 2), "macd": (1, 1)}
+SIG_FWD = 20      # 적중 기록: 신호 확정 뒤 20거래일
+SIG_RECENT = 60   # 사이트로 보내는 최근 이벤트 범위(거래일)
+
+
+def _sma_series(c, n):
+    out, s = [None] * len(c), 0.0
+    for i, v in enumerate(c):
+        s += v
+        if i >= n:
+            s -= c[i - n]
+        if i >= n - 1:
+            out[i] = s / n
+    return out
+
+
+def signals(rows):
+    """보유 종목 추세 신호. 상태가 바뀐 뒤 정해진 일수만큼 유지되면 확정(오신호 줄이기).
+    전체 기간으로 적중 기록(20거래일 뒤 같은 방향 비율, 20일 안에 뒤집힌 비율)을 함께 낸다."""
+    c = [r["c"] for r in rows]
+    d = [r["d"] for r in rows]
+    N = len(c)
+    if N < 60:
+        return None
+    m50, m200 = _sma_series(c, 50), _sma_series(c, 200)
+    macd = [a - b for a, b in zip(_ema(c, 12), _ema(c, 26))]
+    hist = [a - b for a, b in zip(macd, _ema(macd, 9))]
+    st = {
+        "gc": [None if m200[i] is None else m50[i] > m200[i] for i in range(N)],
+        "p200": [None if m200[i] is None else c[i] > m200[i] for i in range(N)],
+        "p50": [None if m50[i] is None else c[i] > m50[i] for i in range(N)],
+        "macd": [None if i < 34 else hist[i] > 0 for i in range(N)],
+    }
+    fwd = [c[i + SIG_FWD] / c[i] - 1 if i + SIG_FWD < N else None for i in range(N)]
+    fv = [x for x in fwd if x is not None]
+    base = {"avg20": round(sum(fv) / len(fv) * 100, 2), "up20": round(sum(1 for x in fv if x > 0) / len(fv) * 100)} if fv else None
+    events, stats, pending, state = [], {}, [], {}
+    for k, (need, lv) in SIG_KINDS.items():
+        s = st[k]
+        conf, run, raw, start, ev = None, 0, None, None, []
+        for i in range(N):
+            if s[i] is None:
+                continue
+            if s[i] == raw:
+                run += 1
+            else:
+                raw, run, start = s[i], 1, i
+            if run == need:
+                if conf is None:
+                    conf = raw
+                elif raw != conf:
+                    conf = raw
+                    ev.append((i, 1 if raw else -1, start))
+        state[k] = None if conf is None else (1 if conf else -1)
+        if raw is not None and conf is not None and raw != conf:
+            pending.append({"k": k, "dir": 1 if raw else -1, "x": d[start], "run": run, "need": need, "lv": lv})
+        S = {}
+        for dr, key in ((1, "up"), (-1, "dn")):
+            idx = [j for j, (i, v, _) in enumerate(ev) if v == dr and fwd[i] is not None]
+            if not idx:
+                S[key] = {"n": 0}
+                continue
+            f = [fwd[ev[j][0]] for j in idx]
+            flip = sum(1 for j in idx if j + 1 < len(ev) and ev[j + 1][0] - ev[j][0] <= SIG_FWD)
+            S[key] = {"n": len(idx), "hit": round(sum(1 for x in f if x * dr > 0) / len(f) * 100),
+                      "avg": round(sum(f) / len(f) * 100, 2), "flip": round(flip / len(idx) * 100)}
+        stats[k] = S
+        for i, v, x in ev:
+            if N - 1 - i < SIG_RECENT:
+                events.append({"d": d[i], "k": k, "dir": v, "lv": lv, "x": d[x], "ago": N - 1 - i})
+    events.sort(key=lambda e: (e["ago"], -e["lv"]))
+    return {"asof": d[-1], "from": d[0], "days": N, "events": events, "pending": pending, "state": state, "stats": stats, "base": base}
+
+
 def analyze(rows):
     closes = [r["c"] for r in rows]
     last, prev = rows[-1], rows[-2]
@@ -314,6 +390,7 @@ def analyze(rows):
         "history_from": rows[0]["d"],
         "spark": [[r["d"], round(r["c"], 4)] for r in rows[-260:]],
         "tech": tech(rows),
+        "sig": signals(rows),
     }
 
 

@@ -292,7 +292,7 @@ function plSum(list) {
   return {c, pl, pct: c ? pl / c * 100 : null, miss};
 }
 function renderHolds() {
-  const holds = HL(); renderWho(); renderHerPlan();
+  const holds = HL(); renderWho(); renderHerPlan(); renderSig();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['코인·금', h => h.type === 'btc' || h.type === 'alt' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
@@ -326,7 +326,7 @@ function renderHolds() {
         const main = r.usd && r.vN != null ? '$' + num(r.vN, 2) : won(v);
         const plt = h.type === 'cash' ? '<span class="pl eq">현금</span>' : r.pct == null ? '<span class="pl eq">원금 미입력</span>'
           : `<span class="pl ${plCls(r.plN)}">${esc(r.usd ? plUsd(r.plN) : plWon(r.plN))} (${esc(plPct(r.pct))})</span>`;
-        return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${qtxt ? `<span>${esc(qtxt)}</span>` : h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}<span>비중 ${w.toFixed(1)}%</span>${need}</span></span>`
+        return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${sigBadge(h)}${qtxt ? `<span>${esc(qtxt)}</span>` : h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}<span>비중 ${w.toFixed(1)}%</span>${need}</span></span>`
           + `<span class="hval"><b>${esc(main)}</b>${plt}${r.usd ? `<span class="hsub">${esc(won(v))}</span>` : ''}</span></button>`;
       }).join('') + '</section>';
   }).join('');
@@ -1667,7 +1667,76 @@ async function renderFeed() {
     }).join('') : '<p class="sub">아직 질문이 없습니다. 위 입력칸에 물어보세요.</p>';
   } catch (e) { box.innerHTML = `<p class="sub">질문 목록을 불러오지 못했습니다.</p>`; }
 }
-function renderHome() { if (!$('#home')) return; renderToday(); renderWatch(); renderJobs(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
+// ---------- 보유 종목 추세 알림 ----------
+// 수집 스크립트가 만든 sig(확정 이벤트·확인 중·적중 기록)를 보유 종목(내 자산 + 그분 자산)에만 보여 준다. 매수·매도 지시가 아니라 점검 알림
+const SIG_TXT = {gc: ['골든크로스', '데드크로스', '50일선이 200일선 위로', '50일선이 200일선 아래로'], p200: ['200일선 돌파', '200일선 이탈', '3일 유지 확인', '3일 유지 확인'],
+  p50: ['50일선 회복', '50일선 이탈', '3일 유지 확인', '3일 유지 확인'], macd: ['상승 쪽으로 꺾이기 시작', '하락 쪽으로 꺾이기 시작', 'MACD 상향 교차', 'MACD 하향 교차']};
+const SIG_LV = {3: '강', 2: '중', 1: '초기'};
+const SIG_DAYS = 5;  // 최근 5거래일 안의 확정 신호만 알림
+function sigBadge(h) {
+  const a = M && h.symbol && M.symbols[h.symbol], ev = a && a.sig && sigLatest(a.sig);
+  if (!ev || !ev.length) return '';
+  const e = ev[0];
+  return `<span class="sigbadge lv${e.lv}" title="${esc(SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${e.d} 확정">${e.dir > 0 ? '▲' : '▼'} ${esc(sigName(e))}</span>`;
+}
+// 종류별로 최근 5거래일 안의 마지막 확정 신호만. 그 안에서 반대 신호가 있었으면 '뒤집힘'으로 표시
+function sigLatest(sg) {
+  const by = {};
+  (sg.events || []).filter(e => e.ago < SIG_DAYS).forEach(e => { const b = by[e.k]; if (!b) by[e.k] = {...e, flips: 0}; else if (e.ago < b.ago) by[e.k] = {...e, flips: b.flips + 1}; else b.flips++; });
+  return Object.values(by).sort((x, y) => y.lv - x.lv || x.ago - y.ago);
+}
+function heldSymbols() {
+  const m = new Map();
+  [['me', holds], ['her', holds2]].forEach(([w, list]) => list.forEach(h => {
+    if (!h.symbol || h.type === 'cash' || !(M && M.symbols[h.symbol])) return;
+    const g = m.get(h.symbol) || {sym: h.symbol, name: holdLabel(h), who: new Set()};
+    g.who.add(w); m.set(h.symbol, g);
+  }));
+  return [...m.values()];
+}
+const sigName = e => SIG_TXT[e.k][e.dir > 0 ? 0 : 1];
+function sigRec(a, e) {
+  const S = a.sig && a.sig.stats && a.sig.stats[e.k] && a.sig.stats[e.k][e.dir > 0 ? 'up' : 'dn'], B = a.sig && a.sig.base;
+  if (!S || !S.n) return '과거 기록 없음';
+  const yrs = a.sig.from ? a.sig.from.slice(0, 4) : '';
+  const bh = B ? (e.dir > 0 ? B.up20 : 100 - B.up20) : null;
+  return `${yrs}년 이후 ${S.n}번 · 20거래일 뒤 같은 방향 ${S.hit}%${bh != null ? ` (평소 ${bh}%)` : ''} · 20일 안에 뒤집힘 ${S.flip}%${S.n < 5 ? ' · 표본 적음' : ''}`;
+}
+function sigAlerts() {
+  const out = [];
+  heldSymbols().forEach(g => {
+    const a = M.symbols[g.sym], sg = a.sig; if (!sg) return;
+    const ev = sigLatest(sg);
+    const pend = (sg.pending || []).filter(p => p.lv >= 2);
+    if (!ev.length && !pend.length) return;
+    out.push({g, a, ev, pend, lv: Math.max(0, ...ev.map(e => e.lv)), ago: Math.min(99, ...ev.map(e => e.ago))});
+  });
+  return out.sort((x, y) => y.lv - x.lv || x.ago - y.ago || x.g.name.localeCompare(y.g.name, 'ko'));
+}
+function renderSig() {
+  const box = $('#sigBox'); if (!box) return;
+  if (!M || (!holds.length && !holds2.length)) { box.innerHTML = ''; return; }
+  const A = sigAlerts(), withSig = heldSymbols().filter(g => M.symbols[g.sym].sig).length;
+  if (!withSig) { box.innerHTML = '<div class="sechead"><h2>보유 종목 추세 알림</h2><span class="sub">다음 시세 갱신(07:10·16:10) 뒤에 채워집니다</span></div>'; return; }
+  const cnt = lv => A.reduce((n, x) => n + x.ev.filter(e => e.lv === lv).length, 0);
+  const whoTag = g => [...g.who].map(w => `<span class="sigwho">${w === 'me' ? '내' : '그분'}</span>`).join('');
+  const agoTxt = e => `${e.d} 확정` + (e.ago ? ` (${e.ago}거래일 전)` : ' (최근 거래일)') + (e.flips ? ` · 5거래일 안에 방향이 ${e.flips}번 바뀜` : '');
+  const row = x => `<li class="sigi lv${x.lv || 0}"><div class="sigh"><b>${esc(x.g.name)}</b>${whoTag(x.g)}<span class="sub">${esc(x.a.asof)} 종가</span></div>`
+    + x.ev.map(e => `<div class="sige lv${e.lv}"><span class="siglv">${SIG_LV[e.lv]}</span><span class="${e.dir > 0 ? 'up' : 'dn'}">${e.dir > 0 ? '▲' : '▼'} ${esc(sigName(e))}</span><span class="sub">${esc(SIG_TXT[e.k][e.dir > 0 ? 2 : 3])} · ${esc(agoTxt(e))}</span><span class="sigrec">${esc(sigRec(x.a, e))}</span></div>`).join('')
+    + x.pend.map(p => `<div class="sige pend"><span class="siglv">확인 중</span><span class="${p.dir > 0 ? 'up' : 'dn'}">${p.dir > 0 ? '△' : '▽'} ${esc(SIG_TXT[p.k][p.dir > 0 ? 0 : 1])}</span><span class="sub">${p.x}부터 ${p.run}/${p.need}일 · 유지되면 확정</span></div>`).join('') + '</li>';
+  box.innerHTML = `<div class="sechead"><h2>보유 종목 추세 알림</h2><span class="sub">최근 ${SIG_DAYS}거래일 · 매수·매도 지시가 아니라 산 이유와 정리 조건을 다시 볼 때</span></div>`
+    + `<div class="panel sigpanel"><div class="siglegend"><span class="lv3"><i></i>강 ${cnt(3)}</span><span class="lv2"><i></i>중 ${cnt(2)}</span><span class="lv1"><i></i>초기 ${cnt(1)}</span><span class="sub">보유 ${withSig}종목 감시</span></div>`
+    + (() => { const main = A.filter(x => x.lv >= 2), minor = A.filter(x => x.lv < 2);
+      return (main.length ? `<ul class="siglist">${main.map(row).join('')}</ul>` : '<p class="sub">최근 5거래일 동안 확정된 강·중 신호가 없습니다.</p>')
+        + (minor.length ? `<details class="sigminor"><summary>초기 신호·확인 중만 있는 종목 ${minor.length}개</summary><ul class="siglist">${minor.map(row).join('')}</ul></details>` : ''); })()
+    + `<details class="sighelp"><summary>신호 기준과 읽는 법</summary><ul>`
+    + `<li><b class="lv3c">강</b> 골든·데드크로스(50일선과 200일선 교차), 200일선 돌파·이탈. 상태가 3거래일 유지되어야 확정.</li>`
+    + `<li><b class="lv2c">중</b> 50일선 회복·이탈. 3거래일 유지되어야 확정.</li>`
+    + `<li><b class="lv1c">초기</b> MACD(12·26·9) 교차. 추세가 꺾이기 시작하는 첫 신호라 빠르지만 자주 뒤집힘.</li>`
+    + `<li>적중 기록: 그 종목의 전체 기간에서 같은 신호가 확정된 뒤 20거래일 수익률의 방향이 맞은 비율. '평소'는 아무 날이나 샀을 때 20거래일 뒤 오른(내린) 비율이라, 이보다 높아야 의미가 있음.</li>`
+    + `<li>연구 결과는 엇갈림: 이동평균 신호가 효과가 있었다는 연구(Brock·Lakonishok·LeBaron 1992)와, 데이터 맞춤을 걸러내면 1987년 이후 효과가 사라졌다는 연구(Sullivan·Timmermann·White 1999). 우리 규칙은 바꾸지 않음(12/31 점검 안건).</li></ul></details></div>`;
+}
+function renderHome() { if (!$('#home')) return; renderToday(); renderSig(); renderWatch(); renderJobs(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
 
 // ---------- 종목 ----------
 let lens = store.get('sd.lens2', 'rep');
