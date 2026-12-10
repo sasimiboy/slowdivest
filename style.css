@@ -765,3 +765,5 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .brand::before{background:#000 url(logo.jpg?v=1) center/cover no-repeat;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
 .psearch{max-width:520px;margin:0 0 14px;flex:none}.psearch .qlist{width:100%}
 @media (max-width:640px){#paperBody .scr td:last-child{grid-column:1/5;grid-row:auto;display:flex;gap:6px;justify-content:flex-end}}
+#pq{border:0;background:transparent;font:inherit;font-size:16px;padding:10px 0;width:100%;color:var(--ink);outline:none;min-width:0}
+@media (max-width:430px){nav a{padding:7px 9px;font-size:13.5px}}

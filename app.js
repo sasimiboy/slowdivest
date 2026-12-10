@@ -120,7 +120,7 @@ async function copyText(t) {
 }
 
 // ---------- 라우팅 ----------
-const VIEWS = ['home', 'stock', 'mine', 'rules', 'find'];
+const VIEWS = ['home', 'stock', 'mine', 'rules', 'find', 'paper'];
 const OLD = {market: 'home', signals: 'rules', portfolio: 'mine', check: 'rules', compare: 'rules', ours: 'rules', buffett: 'stock', judge: 'stock', gpt: 'stock'};
 let view = 'home';
 const curView = () => view;
@@ -131,7 +131,7 @@ function route() {
   VIEWS.forEach(id => { document.getElementById(id).hidden = id !== h; });
   $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + h));
   if (typeof mountBuy === 'function') mountBuy();
-  if (h === 'find' && typeof renderFind === 'function') renderFind();
+  if ((h === 'find' || h === 'paper') && typeof renderFind === 'function') renderFind();
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -153,7 +153,7 @@ function renderAll() {
   renderHome(); renderStocks(); renderHolds();
   renderOurs(); renderBuffett(); renderCompare();
   renderBuyForms(); renderBuy(); renderStock();
-  if (curView() === 'find') renderFind();
+  if (curView() === 'find' || curView() === 'paper') renderFind();
 }
 
 // ---------- 차트 ----------
@@ -2081,7 +2081,7 @@ function basketRet(b, now) {
 function renderAuto() {
   const box = $('#autoBody'); if (!box) return;
   if (!PA || !PA.baskets || !PA.baskets.length) { box.innerHTML = '<p class="sub">아직 기록이 없습니다. 다음 수집부터 쌓입니다.</p>'; return; }
-  const mkt = fst.mkt, ids = [...new Set(PA.baskets.filter(b => b.mkt === mkt).map(b => b.pre))];
+  const one = mkt => { const ids = [...new Set(PA.baskets.filter(b => b.mkt === mkt).map(b => b.pre))];
   const rowsH = ids.map(id => {
     const bs = PA.baskets.filter(b => b.mkt === mkt && b.pre === id).sort((a, b) => a.d.localeCompare(b.d));
     let R = 1, B = 1, months = 0;
@@ -2093,8 +2093,8 @@ function renderAuto() {
       <td class="n" data-l="지수 대비"><span class="pl ${ex > 0 ? 'up' : ex < 0 ? 'dn' : ''}">${months ? pct(ex) : '—'}</span></td>
       <td class="apicks"><small>${open.picks.length ? esc(open.picks.map(p => p.n).join(', ')) : '이번 달 조건에 맞는 종목 없음'}</small></td></tr>`;
   }).join('');
-  box.innerHTML = `<div class="ftbl"><table class="tbl stbl scr auto"><thead><tr><th>프리셋</th><th>수익률</th><th>지수</th><th>지수 대비</th><th>이번 달 담은 종목</th></tr></thead><tbody>${rowsH}</tbody></table></div>
-    <p class="sub">매달 첫 수집 때 프리셋마다 정렬 상위 10종목을 같은 금액으로 담고, 다음 달 첫 수집 때 그 가격으로 정리해 새로 담습니다(월별 수익률을 이어 붙임). 지수는 ${mkt === 'US' ? 'S&amp;P 500' : '코스피'}, 배당·세금·수수료는 빠져 있습니다. 최근 갱신 ${esc(PA.now ? PA.now.d : '')}.</p>`;
+  return `<h3 class="bth">${mkt === 'US' ? '미국 · 지수 S&amp;P 500' : '한국 · 지수 코스피'}</h3><div class="ftbl"><table class="tbl stbl scr auto"><thead><tr><th>프리셋</th><th>수익률</th><th>지수</th><th>지수 대비</th><th>이번 달 담은 종목</th></tr></thead><tbody>${rowsH}</tbody></table></div>`; };
+  box.innerHTML = one('US') + one('KR') + `<p class="sub">발굴 탭의 프리셋마다 매달 첫 수집 때 정렬 상위 10종목을 같은 금액으로 담고, 다음 달 첫 수집 때 그 가격으로 정리해 새로 담습니다(월별 수익률을 이어 붙임). 배당·세금·수수료는 빠져 있습니다. 최근 갱신 ${esc(PA.now ? PA.now.d : '')}.</p>`;
 }
 
 // ---------- 내가 고른 모의투자 (이 브라우저에만 저장) ----------
@@ -2106,7 +2106,7 @@ function paperBuy(c) {
   const mkt = fst.mkt, r = scFind(mkt, c); if (!r || !fin(r.p)) { toast('가격이 없어 기록할 수 없습니다.'); return; }
   const a = paper();
   a.unshift({mkt, c, n: r.n, d: (SC.made || new Date().toISOString()).slice(0, 10), p: r.p, bm: bmLast(mkt), pre: fst.preset || ''});
-  store.set('sd.paper', a); toast(`${r.n} 모의 매수 기록 · ${px(r.p, mkt === 'US' ? 'USD' : 'KRW')}`); renderFind();
+  store.set('sd.paper', a); toast(`${r.n} 모의 매수 기록 · ${px(r.p, mkt === 'US' ? 'USD' : 'KRW')}`, {label: '모의투자 보기', fn: () => { location.hash = '#paper'; }}); renderFind();
 }
 // 현재가: 발굴 목록 → 추적 중인 종목 시세 → 모의투자용 수집값 순서로 찾는다
 function anyPrice(mkt, c) {
