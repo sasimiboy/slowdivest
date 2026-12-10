@@ -46,7 +46,7 @@ const pct = (n, d = 1) => (n > 0 ? '+' : '') + Number(n).toFixed(d) + '%';
 const fin = v => v !== null && v !== undefined && isFinite(v);
 const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
 };
 // ---------- GitHub 연결 (토큰은 이 브라우저에만 저장) ----------
 const GH = {
@@ -1242,7 +1242,8 @@ let pendingAsk = '';
 function openSettings(note) {
   $('#setNote').textContent = note || ''; $('#setNote').hidden = !note;
   $('#setCopy').hidden = !pendingAsk;
-  renderGh(); if (!$('#setDlg').open) $('#setDlg').showModal();
+  renderGh(); renderVault(); if (!$('#setDlg').open) $('#setDlg').showModal();
+  if (Vault.remote === undefined) Vault.fetch().then(renderVault);
 }
 $('#setBtn').addEventListener('click', () => { pendingAsk = ''; openSettings(); });
 $('#setCopy').addEventListener('click', async () => { const ok = await copyText(`[slowdivest 질문]\n${pendingAsk}\n사이트: ${SITE}`); $('#setCopy').textContent = ok ? '복사했습니다 · Claude 앱에 붙여넣기' : '복사하지 못했습니다'; });
@@ -1818,6 +1819,116 @@ function renderCompare() {
     + RULES.map(([k, u, b, g]) => `<div class="k">${esc(k)}</div><div class="us">${esc(u)}</div><div class="bz">${esc(b)}</div><div class="gp">${esc(g)}</div>`).join('') + '</div>';
 }
 
+// ---------- 기기 간 동기화: 암호 하나로 잠금 ----------
+// 내 자산·하락장 1차 기록·모의투자·GitHub 토큰을 이 브라우저에서 AES-256-GCM으로 암호화해 vault.json에 저장한다.
+// 키는 암호에서 PBKDF2-SHA256 60만 회(OWASP Password Storage Cheat Sheet 권고값)로 만든다. 암호 원문은 어디에도 저장하지 않는다.
+const VAULT_PATH = 'vault.json', VAULT_ITER = 600000;
+const VAULT_KEYS = ['sd.holds', 'sd.tr', 'sd.paper', 'sd.ghtok', 'sd.ghok'];
+const b64 = u8 => btoa(Array.from(u8, c => String.fromCharCode(c)).join(''));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const Vault = {
+  remote: undefined, applying: false, timer: null,
+  hasKey: () => !!store.get('sd.vkey', ''),
+  async derive(pass, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({name: 'PBKDF2', salt, iterations: VAULT_ITER, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, true, ['encrypt', 'decrypt']);
+  },
+  async key() { const raw = store.get('sd.vkey', ''); return raw ? crypto.subtle.importKey('raw', unb64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']) : null; },
+  async fetch() {
+    try {
+      const r = await GH.api(`repos/${REPO}/contents/${VAULT_PATH}?t=${Date.now()}`, {auth: !!GH.tok()});
+      const txt = new TextDecoder().decode(unb64(r.content.replace(/\s/g, '')));
+      this.remote = JSON.parse(txt);
+    } catch (e) { this.remote = e.status === 404 ? null : undefined; }
+    return this.remote;
+  },
+  async decrypt(v, key) {
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(v.iv)}, key, unb64(v.ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  },
+  apply(data, at) {
+    this.applying = true;
+    for (const k of VAULT_KEYS) { if (k in data) store.set(k, data[k]); else try { localStorage.removeItem(k); } catch (e) {} }
+    store.set('sd.vat', at); this.applying = false;
+  },
+  async push() {
+    const key = await this.key(); if (!key || !GH.ok()) return false;
+    const data = {}; for (const k of VAULT_KEYS) { const v = store.get(k, undefined); if (v !== undefined) data[k] = v; }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(data))));
+    const at = new Date().toISOString();
+    const body = {v: 1, note: '암호화된 개인 데이터. 암호 없이는 읽을 수 없음.', kdf: {alg: 'PBKDF2-SHA256', iter: VAULT_ITER, salt: store.get('sd.vsalt', '')}, iv: b64(iv), ct: b64(ct), at};
+    await GH.put(VAULT_PATH, body, '기기 간 동기화 (암호화됨)');
+    store.set('sd.vat', at); this.remote = body; renderVault();
+    return true;
+  },
+  dirty() {
+    if (this.applying || !this.hasKey()) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(async () => { try { await this.push(); } catch (e) { toast('동기화 실패: ' + ghErr(e)); } }, 3000);
+  },
+  async create(pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await this.derive(pass, salt);
+    store.set('sd.vsalt', b64(salt)); store.set('sd.vkey', b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))));
+    return this.push();
+  },
+  async unlock(pass) {
+    const v = this.remote || await this.fetch(); if (!v) throw new Error('저장된 데이터가 없습니다');
+    const key = await this.derive(pass, unb64(v.kdf.salt));
+    let data; try { data = await this.decrypt(v, key); } catch (e) { throw new Error('암호가 맞지 않습니다'); }
+    store.set('sd.vsalt', v.kdf.salt); store.set('sd.vkey', b64(new Uint8Array(await crypto.subtle.exportKey('raw', key))));
+    this.apply(data, v.at);
+  },
+  // 다른 기기에서 더 최근에 저장했으면 받아온다 (마지막에 저장한 쪽이 이김)
+  async sync() {
+    const v = await this.fetch(); renderVault();
+    if (!v) return;
+    if (!this.hasKey()) { if (!store.get('sd.holds', []).length) toast('다른 기기에서 저장한 내 자산이 있습니다.', {label: '암호로 불러오기', fn: () => openSettings()}); return; }
+    if (v.at && v.at > store.get('sd.vat', '')) {
+      try { this.apply(await this.decrypt(v, await this.key()), v.at); location.reload(); }
+      catch (e) { toast('다른 기기에서 암호를 바꿨습니다. 설정에서 새 암호로 다시 불러오세요.', {label: '설정 열기', fn: () => openSettings()}); try { localStorage.removeItem('sd.vkey'); } catch (x) {} renderVault(); }
+    }
+  },
+  forget() { for (const k of [...VAULT_KEYS, 'sd.vkey', 'sd.vsalt', 'sd.vat']) try { localStorage.removeItem(k); } catch (e) {} },
+};
+function renderVault() {
+  const box = $('#vaultBox'); if (!box) return;
+  const v = Vault.remote, has = Vault.hasKey();
+  const when = v && v.at ? new Date(v.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  const passRow = (id, ph) => `<input id="${id}" type="password" autocomplete="new-password" spellcheck="false" placeholder="${ph}" minlength="12">`;
+  if (has) box.innerHTML = `<p class="sub">켜짐 · 이 기기에서 바꾼 내 자산·1차 기록·모의투자는 몇 초 뒤 자동 저장되고, 다른 기기에서 열 때 최신 것으로 맞춰집니다.${when ? ` 마지막 저장 ${esc(when)}.` : ''}</p>
+    <div class="actions"><button id="vPush" type="button">지금 저장</button><button id="vOut" class="ghost danger" type="button">이 기기에서 로그아웃</button></div>
+    <details class="vchg"><summary>암호 바꾸기</summary><div class="vform">${passRow('vP1', '새 암호 (12자 이상)')}${passRow('vP2', '한 번 더')}<button id="vSet" class="primary" type="button">바꾸기</button></div></details>`;
+  else if (v) box.innerHTML = `<p class="sub">저장된 데이터가 있습니다${when ? ` (${esc(when)})` : ''}. 암호를 넣으면 내 자산과 GitHub 연결이 이 기기에 그대로 들어옵니다.</p>
+    <div class="vform">${passRow('vP1', '암호')}<button id="vOpen" class="primary" type="button">불러오기</button></div>
+    <p class="sub small">이 기기의 기존 내 자산은 저장된 것으로 바뀝니다. 회사·공용 PC에서는 불러오지 마세요.</p>`;
+  else if (v === undefined) box.innerHTML = '<p class="sub">저장소 상태를 확인하지 못했습니다. 잠시 뒤 다시 열어 보세요.</p>';
+  else box.innerHTML = GH.ok() ? `<p class="sub">아직 꺼져 있습니다. 암호를 정하면 이 기기의 내 자산·1차 기록·모의투자·GitHub 연결을 암호화해 저장하고, 다른 기기에서는 암호만 넣으면 됩니다.</p>
+    <div class="vform">${passRow('vP1', '암호 (12자 이상, 다른 곳에 안 쓰는 긴 문장 권장)')}${passRow('vP2', '한 번 더')}<button id="vSet" class="primary" type="button">켜기</button></div>
+    <p class="sub small">암호화된 파일(vault.json)은 공개 저장소에 올라가지만 암호 없이는 읽을 수 없습니다. 암호를 잊으면 복구할 수 없으니(이 기기 데이터는 남음) 따로 적어 두세요.</p>`
+    : '<p class="sub">먼저 위에서 GitHub를 연결해야 켤 수 있습니다(처음 한 번).</p>';
+}
+$('#vaultBox').addEventListener('click', async e => {
+  const id = e.target.id, msg = t => { let p = $('#vMsg'); if (!p) { p = document.createElement('p'); p.id = 'vMsg'; p.className = 'note-hl'; $('#vaultBox').appendChild(p); } p.textContent = t; };
+  if (id === 'vSet') {
+    const a = $('#vP1').value, b = $('#vP2').value;
+    if (a.length < 12) return msg('암호는 12자 이상이어야 합니다.');
+    if (a !== b) return msg('두 암호가 다릅니다.');
+    e.target.disabled = true; msg('암호화해서 저장하는 중… (몇 초 걸립니다)');
+    try { await Vault.create(a); renderVault(); toast('동기화를 켰습니다. 다른 기기에서는 설정 → 암호로 불러오기.'); } catch (err) { e.target.disabled = false; msg('실패: ' + (err.status ? ghErr(err) : err.message)); }
+  } else if (id === 'vOpen') {
+    const a = $('#vP1').value; if (!a) return msg('암호를 넣으세요.');
+    e.target.disabled = true; msg('여는 중…');
+    try { await Vault.unlock(a); toast('불러왔습니다.'); setTimeout(() => location.reload(), 600); } catch (err) { e.target.disabled = false; msg(err.message); }
+  } else if (id === 'vPush') {
+    try { await Vault.push(); toast('저장했습니다.'); } catch (err) { msg('실패: ' + ghErr(err)); }
+  } else if (id === 'vOut') {
+    if (!confirm('이 기기에서 내 자산·GitHub 토큰·동기화 키를 지웁니다. 저장된 데이터(vault.json)는 남아 있어 암호로 다시 불러올 수 있습니다. 진행할까요?')) return;
+    Vault.forget(); location.reload();
+  }
+});
+
 // ---------- 신호 검증 (과거 데이터 백테스트, 규칙 변경 없음. 12/31 점검 근거) ----------
 let BT = null, btLoading = false;
 async function renderBacktest() {
@@ -2054,4 +2165,5 @@ renderFeed();
 if (runJobs().length) jobTick();
 if (PEND.length) pendTick.h = setTimeout(pendTick, 20000);
 load();
+Vault.sync();
 }

@@ -758,3 +758,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .btnote{margin-top:22px}.btnote p{font-size:13.5px;color:#4b5260;margin:6px 0}
 @media (max-width:640px){.scr.bt{min-width:0}.scr.bt td:first-child{grid-column:1/5}.scr.bt td.n{grid-column:auto;text-align:left!important}.scr.bt td:last-child{grid-row:auto;grid-column:auto;align-self:start}}
 @media (max-width:640px){.scr.bt td.bti{grid-column:1/5!important;text-align:left!important}}
+/* 동기화 */
+.vform{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.vform input{flex:1 1 200px;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+.vchg{margin-top:10px}.vchg summary{cursor:pointer;font-size:14px;color:var(--mute)}
