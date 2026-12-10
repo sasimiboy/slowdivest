@@ -831,3 +831,28 @@ nav a[aria-current]{background:var(--ink);color:#fff}
   #paperBody .scr.ptbl tr.plot td{display:block;grid-column:auto}
   .scr.ptbl td small{white-space:normal;overflow-wrap:anywhere}
 }
+/* 모의 포트폴리오 묶음 */
+.pftabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:14px 0 10px;padding-bottom:2px}
+.pftabs::-webkit-scrollbar{display:none}
+.pftabs button{flex:none;min-height:34px;padding:6px 14px;font-size:14px;border-radius:999px;background:#fff;border:1px solid var(--line);color:#3d434c}
+.pftabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pftabs .padd{border-style:dashed;color:var(--mute);background:transparent}
+.pfhead{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px}
+.pfhead b{font-size:17px;margin-right:8px}.pfhead .sub{font-size:13px}
+.pfhead .mini{margin-left:4px}
+.pcmp{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.pcard{all:unset;box-sizing:border-box;cursor:pointer;display:block;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow)}
+.pcard:hover{border-color:#c9ced6}.pcard:focus-visible{outline:2px solid var(--dusk);outline-offset:2px}
+.pct{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.pct b{font-size:16px}.pct small{flex-basis:100%;color:var(--mute);font-size:12.5px}
+.tagb{font-size:11px;padding:2px 7px;border-radius:999px;background:var(--lime);color:var(--lime-ink)}
+.pcv{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:8px}
+.pcv .kv{font:600 22px/1.2 "Inter Tight","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.pcv .pl{font-size:16px;font-weight:600}
+.pbar.sm{height:10px;margin:10px 0}
+.pcard dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0}
+.pcard dt{font-size:11.5px;color:var(--mute)}.pcard dd{margin:2px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+.pbq select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+#pbSum.bad{color:var(--bad)}
+.pfhead .mini:first-child{margin-left:0}
+@media (max-width:430px){.pftabs button{padding:6px 12px}}
+.pcmp+.sub{margin-top:10px}
