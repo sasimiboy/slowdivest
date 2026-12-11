@@ -2369,7 +2369,7 @@ function csMarket(mkt) {
   if (st.p50 > 0 && st.p200 > 0) return {ok: true, t: `${name} 50일선·200일선 위`, d: '상승 추세'};
   return {ok: false, t: `${name} 조정 중`, d: `50일선 ${st.p50 > 0 ? '위' : '아래'} · 200일선 ${st.p200 > 0 ? '위' : '아래'} · 반등 확인일(FTD) ${ftd.status || '없음'}. 오닐은 이때 새로 사지 않고 기다림`};
 }
-const SORTF = {rs: r => -(fin(r.rs) ? r.rs : -1), cap: r => -(r.cap || 0), per: r => fin(r.per) && r.per > 0 ? r.per : 1e9, roe: r => -(fin(r.roe) ? r.roe : -1e9), nig: r => -(fin(r.nig) ? r.nig : -1e9), revg: r => -(fin(r.revg) ? r.revg : -1e9), dy: r => -(fin(r.dy) ? r.dy : -1), peg: r => fin(r.peg) ? r.peg : 1e9};
+const SORTF = {rs: r => -(fin(r.rs) ? r.rs : -1), bcap: r => fin(r.bcap) ? r.bcap : 1e9, cap: r => -(r.cap || 0), per: r => fin(r.per) && r.per > 0 ? r.per : 1e9, roe: r => -(fin(r.roe) ? r.roe : -1e9), nig: r => -(fin(r.nig) ? r.nig : -1e9), revg: r => -(fin(r.revg) ? r.revg : -1e9), dy: r => -(fin(r.dy) ? r.dy : -1), peg: r => fin(r.peg) ? r.peg : 1e9};
 const capTxt = (r, mkt) => mkt === 'US' ? (r.cap >= 10000 ? num(r.cap / 10000, 2) + '조달러' : num(r.cap, 0) + '억달러') : (r.cap >= 10000 ? num(r.cap / 10000, 1) + '조원' : num(r.cap, 0) + '억원');
 const vtxt = (v, u, d = 1) => fin(v) ? num(v, d) + u : '—';
 const NGN = {loss: '최근 적자', turn: '흑자 전환', base: '급증(기저)'};
@@ -2419,6 +2419,24 @@ function csTable(rows, mkt, cur, held, all) {
       <p><b>M</b> 종목이 아니라 시장 전체. 지수가 반등 확인일(FTD) 뒤이거나 50·200일선 위면 상승, 아니면 조정 중. 오닐은 조정 중엔 새로 사지 않음.</p>
       <p>오닐의 매도 규칙(산 값에서 7~8% 빠지면 손절)과 신고가 매수는 우리 규칙·버핏 원칙과 다릅니다. 이 프리셋은 후보를 보는 용도이고, 실제 매수는 12/31 안건으로만 다룹니다.</p></details>`;
 }
+function bearTable(rows, mkt, cur, held) {
+  const B = (SC.bear || {})[mkt === 'US' ? 'us' : 'kr'];
+  const eps = B ? B.eps : [];
+  const row = r => `<tr>
+    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small>${r.beps ? `<small class="bepsl">하락장별 ${r.beps.map((v, i) => `<span>${eps[i] ? eps[i].from.slice(0, 4) : ''} <b class="${v > eps[i].idx ? 'up' : 'dn'}">${pct(v)}</b></span>`).join(' · ')}</small>` : ''}</td>
+    <td class="n cp">${px(r.p, cur)}</td>
+    <td class="n" data-l="평균 낙폭">${fin(r.bavg) ? pct(r.bavg) : '—'}<small>지수 ${fin(r.bidx) ? pct(r.bidx) : '—'}</small></td>
+    <td class="n" data-l="지수 대비">${!fin(r.bcap) ? '—' : r.bavg >= 0 ? '<small>평균은 오름</small>' : r.bcap + '%'}</td>
+    <td class="n" data-l="덜 빠짐">${fin(r.bn) ? `${r.bwin}/${r.bn}번` : '—'}</td>
+    <td class="n" data-l="최악">${fin(r.bworst) ? pct(r.bworst) : '—'}<small>지수 ${fin(r.biworst) ? pct(r.biworst) : '—'}</small></td>
+    <td class="n" data-l="배당">${vtxt(r.dy, '%')}</td>
+    <td>${pbuyCell(r, mkt, held)}</td></tr>`;
+  return (rows.length ? `<div class="ftbl"><table class="tbl stbl scr bear"><thead><tr><th>종목</th><th>현재가</th><th>하락장 평균 낙폭</th><th>지수 대비</th><th>덜 빠진 횟수</th><th>가장 크게 빠졌을 때</th><th>배당</th><th></th></tr></thead><tbody>${rows.slice(0, 150).map(row).join('')}</tbody></table></div>` : '<p class="panel csnone">조건을 모두 맞춘 종목이 없습니다.</p>')
+    + (eps.length ? `<details class="fhelp" open><summary>${esc(B.index)} 하락장 ${eps.length}번 (2005년 이후, 고점 대비 ${B.down}% 이상 하락)</summary>
+      <table class="ftab"><thead><tr><th>고점 주</th><th>저점 주</th><th>지수</th></tr></thead><tbody>${eps.map(e => `<tr><td>${e.from}</td><td>${e.to}</td><td class="dn">${pct(e.idx)}</td></tr>`).join('')}</tbody></table>
+      <p><b>읽는 법</b> 평균 낙폭은 그 종목이 겪은 하락장마다 지수 고점 주 → 저점 주 동안의 수익률(배당 포함)을 평균한 값. 지수 대비 70% = 지수가 10% 빠질 때 평균 7% 빠짐. 구간별 숫자에서 초록 = 그 하락장에서 지수보다 덜 빠짐, 빨강 = 지수보다 더 빠짐.</p>
+      <p><b>한계</b> 저점에서 ${B.up}% 넘게 반등해야 하락장이 끝난 것으로 봄. 마지막 구간이 아직 반등 전이면 진행 중인 하락장. 상장한 지 오래되지 않은 종목은 겪은 하락장이 적어 빠집니다. 지금 시총 상위에 살아남은 종목만 보므로 실제보다 좋게 보입니다. 덜 빠지는 종목은 반등장에서도 덜 오르는 경우가 많습니다.</p></details>` : '');
+}
 function renderFind() {
   const box = $('#findBody'); if (!box) return;
   if (!SC) { box.innerHTML = '<p class="sub">종목 데이터를 불러오는 중…</p>'; loadScreen(); return; }
@@ -2454,7 +2472,7 @@ function renderFind() {
   </details>
   <div class="fres"><b>${rows.length}개</b> <span class="sub">/ ${all.length}</span>
     <select data-sort aria-label="정렬">${Object.entries(SP.sorts).map(([k, n]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-  ${isCS ? csTable(rows, mkt, cur, held, all) : stdTable(rows, mkt, cur, held)}
+  ${isCS ? csTable(rows, mkt, cur, held, all) : fst.preset === 'bear' ? bearTable(rows, mkt, cur, held) : stdTable(rows, mkt, cur, held)}
   ${rows.length > 150 ? '<p class="sub">상위 150개만 표시. 조건을 좁혀 보세요.</p>' : ''}
   <p class="sub">출처: ${esc((SC.src || {})[mkt === 'US' ? 'us' : 'kr'] || '')}. 하루 2번(07:10·16:10) 갱신, 재무는 7일마다 새로 받습니다.</p>`;
   renderAuto(); renderPaper();

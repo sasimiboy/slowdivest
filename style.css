@@ -1019,3 +1019,4 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .vixtab thead tr:last-child th{font-size:11px;font-weight:500}
 .vixworst{margin:8px 0 6px;font-size:13px;color:var(--mute)}
 .vixtab thead th{text-align:center}.vixtab thead th:first-child{text-align:left}
+.scr small.bepsl{display:block;white-space:normal;line-height:1.6;margin-top:4px;max-width:320px}.bepsl span{white-space:nowrap}

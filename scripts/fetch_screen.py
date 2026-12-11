@@ -292,6 +292,92 @@ def rank_rs(rows):
         r["rs"] = max(1, min(99, round(bisect.bisect_left(vals, x) / (n - 1) * 98 + 1))) if x is not None and n > 1 else None
 
 
+# ---------------- 하락장 방어 (과거 하락장에서 지수보다 덜 빠졌는가) ----------------
+BEAR = {"us": ("^GSPC", 0.15, 0.25, "S&P 500"), "kr": ("^KS11", 0.20, 0.30, "코스피")}  # 지수, 하락 기준, 반등 기준
+BEAR_DAYS = 30  # 종목별 결과 캐시(과거 구간은 바뀌지 않음. 하락장 구간이 바뀌면 다시 계산)
+
+
+def weekly(ysym):
+    d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ysym}?period1=1104537600&period2={int(NOW.timestamp())}&interval=1wk", tries=2)["chart"]["result"][0]
+    adj = (d.get("indicators", {}).get("adjclose") or [{}])[0].get("adjclose") or []
+    return {datetime.fromtimestamp(t, timezone.utc).date().isoformat(): x for t, x in zip(d.get("timestamp") or [], adj) if x}
+
+
+def bear_episodes(series, down, up):
+    """지수 주봉(수정주가)에서 고점 대비 down 이상 빠진 구간을 찾는다. 저점에서 up 이상 반등해야 그 하락장이 끝난 것으로 봄."""
+    s = sorted(series.items())
+    eps, pk, tr, falling = [], s[0], None, False
+    for d, x in s:
+        if not falling:
+            if x > pk[1]:
+                pk = (d, x)
+            elif x <= pk[1] * (1 - down):
+                falling, tr = True, (d, x)
+        else:
+            if x < tr[1]:
+                tr = (d, x)
+            elif x >= tr[1] * (1 + up):
+                eps.append((pk, tr)); falling, pk = False, (d, x)
+    if falling:
+        eps.append((pk, tr))  # 진행 중인 하락장도 포함(저점은 지금까지의 최저)
+    return [{"from": p[0], "to": t[0], "idx": rnd((t[1] / p[1] - 1) * 100, 1)} for p, t in eps]
+
+
+def near(series, keys, d, days=6):
+    """주봉 날짜 기준이 종목마다 다를 수 있어(상장일 요일 기준) 가장 가까운 주의 값을 쓴다. 상장 전이면 None."""
+    import bisect
+    i = bisect.bisect_left(keys, d)
+    best = None
+    for j in (i - 1, i):
+        if 0 <= j < len(keys):
+            gap = abs((datetime.fromisoformat(keys[j]) - datetime.fromisoformat(d)).days)
+            if gap <= days and (best is None or gap < best[0]):
+                best = (gap, series[keys[j]])
+    return best[1] if best else None
+
+
+def bear_metrics(series, eps):
+    keys = sorted(series)
+    got = []
+    for e in eps:
+        a, b = near(series, keys, e["from"]), near(series, keys, e["to"])
+        if a and b:
+            got.append(((b / a - 1) * 100, e["idx"]))
+    if not got:
+        return {"bn": 0}
+    n = len(got)
+    sm, im = sum(a for a, _ in got) / n, sum(b for _, b in got) / n
+    worst, iworst = min(a for a, _ in got), min(b for _, b in got)
+    return {"bn": n, "bavg": rnd(sm, 1), "bidx": rnd(im, 1), "bcap": rnd(sm / im * 100, 0) if im < 0 else None,
+            "bwin": sum(1 for a, b in got if a > b), "bwr": rnd(sum(1 for a, b in got if a > b) / n * 100, 0),
+            "bworst": rnd(worst, 1), "biworst": rnd(iworst, 1), "bwd": rnd(worst - iworst, 1),
+            "beps": [rnd(a, 1) for a, _ in got] if n == len(eps) else None, "bv": 2}
+
+
+def add_bear(side, rows, cache, errors):
+    idx, down, up, name = BEAR[side]
+    eps = bear_episodes(weekly(idx), down, up)
+    sig = "|".join(f"{e['from']}>{e['to']}" for e in eps)
+    bc = cache.setdefault("bear_" + side, {})
+    ysym = (lambda r: r["c"]) if side == "us" else (lambda r: r["c"] + (".KS" if r.get("m") == "KOSPI" else ".KQ"))
+    need = [r for r in rows if bc.get(r["c"], {}).get("sig") != sig or bc.get(r["c"], {}).get("bv") != 2 or not fresh(bc.get(r["c"], {}), BEAR_DAYS * 24)]
+    def job(r):
+        try:
+            m = bear_metrics(weekly(ysym(r)), eps)
+            with lock:
+                bc[r["c"]] = {"at": NOW.isoformat(timespec="seconds"), "sig": sig, **m}
+        except Exception as e:
+            with lock:
+                errors.append(f"{side} {r['c']} 하락장: {e}"[:120])
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        list(ex.map(job, need))
+    for r in rows:
+        h = bc.get(r["c"], {})
+        for k in ("bn", "bavg", "bidx", "bcap", "bwin", "bwr", "bworst", "biworst", "bwd", "beps"):
+            r[k] = h.get(k)
+    return {"index": name, "down": int(down * 100), "up": int(up * 100), "eps": eps}, len(need)
+
+
 # ---------------- 한국 ----------------
 def kr_list():
     rows = []
@@ -405,6 +491,7 @@ SORT_KEY = {
     "revg": lambda r: -(r["revg"] if r.get("revg") is not None else -1e9), "dy": lambda r: -(r.get("dy") or -1),
     "peg": lambda r: r["peg"] if r.get("peg") is not None else 1e9,
     "rs": lambda r: -(r["rs"] if r.get("rs") is not None else -1),
+    "bcap": lambda r: r["bcap"] if r.get("bcap") is not None else 1e9,
 }
 
 
@@ -562,12 +649,21 @@ def main():
     except Exception as e:
         out["errors"].append(f"kr list: {e}"[:200])
 
+    out["bear"] = {}
+    for side in ("us", "kr"):
+        if not out[side]:
+            continue
+        try:
+            out["bear"][side], nb = add_bear(side, out[side], cache, out["errors"])
+            print(f"screen {side} 하락장: 구간 {len(out['bear'][side]['eps'])}개, 새로 계산 {nb}건", file=sys.stderr)
+        except Exception as e:
+            out["errors"].append(f"{side} 하락장: {e}"[:200])
     for side in ("us", "kr"):
         for r in out[side]:
             derive(r)
         rank_rs(out[side])
-    out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·분기·최근 12개월) · Yahoo Finance 일봉 1년(상대강도·거래량)",
-                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일)"}
+    out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·분기·최근 12개월) · Yahoo Finance 일봉 1년(상대강도·거래량) · Yahoo Finance 주봉 2005년~(하락장 성적)",
+                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일) · Yahoo Finance 주봉 2005년~(하락장 성적)"}
     if not out["us"] and not out["kr"]:
         print("screen: 수집 실패, 기존 파일 유지", file=sys.stderr)
         sys.exit(1)
