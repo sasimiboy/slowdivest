@@ -772,6 +772,19 @@ function flowSentence(f) {
   if (buyer && F0.v < 0) s.push(`판 물량은 주로 ${buyer.n}이 받았습니다.`);
   return s.join(' ');
 }
+// VIX(미국 공포 지수): 참고 정보. 1990년 이후 같은 구간에서 S&P 500이 이후 어땠는지 함께 보여 줌. 판정에 안 씀
+function vixCard() {
+  const X = M && M.vix; if (!X || !X.bands) return '';
+  const b = X.bands.find(b => X.last >= b.lo && (b.hi == null || X.last < b.hi)); if (!b) return '';
+  const tone = X.last >= 20 ? 'warn' : X.last < 15 ? 'mute' : 'info';
+  const st = (k, lab) => b[k] ? `<tr><td>${lab}</td><td class="${b[k].avg >= 0 ? 'up' : 'dn'}">${pct(b[k].avg)}</td><td>${b[k].up}%</td><td class="dn">${pct(b[k].min)}</td><td class="sub">${pct(X.all[k].avg)} · ${X.all[k].up}%</td></tr>` : '';
+  const range = b.hi == null ? `${b.lo} 이상` : `${b.lo}~${b.hi}`;
+  return `<article class="mcard vixcard"><header><b>VIX 공포 지수</b><span class="${X.chg > 0 ? 'dn' : 'up'}">${num(X.last, 2)} <small>${X.chg > 0 ? '+' : ''}${num(X.chg, 2)} · ${esc(X.asof.slice(5).replace('-', '/'))}</small></span></header>`
+    + `<div class="mvol"><span>수준</span><span class="vact ${tone}">${esc(b.w)}</span><small>${X.from.slice(0, 4)}년 이후 ${X.n.toLocaleString()}거래일 중 상위 ${num(100 - X.pctl, 1)}%</small></div>`
+    + `<p class="msent">VIX ${range} 구간이었던 날(${b.days.toLocaleString()}일), S&P 500의 이후 수익률</p>`
+    + `<table class="ftab"><thead><tr><th></th><th>평균</th><th>오른 비율</th><th>최악</th><th>전체 평균·비율</th></tr></thead><tbody>${st('m1', '1개월 뒤')}${st('m3', '3개월 뒤')}${st('m12', '12개월 뒤')}</tbody></table>`
+    + `<small class="msrc">S&P 500 옵션으로 본 앞으로 30일 예상 변동성. 공포가 클 때 1년 뒤 평균은 좋았지만 바닥을 알려 주지는 않음(2008년엔 VIX 40을 넘은 뒤 −39% 더 하락). 기간이 겹치는 표본이라 독립적인 공포 국면은 10번 남짓. 판정에는 쓰지 않음 · ${esc(X.src)}</small></article>`;
+}
 function moodHTML() {
   if (!M) return '';
   const k = KST();
@@ -784,7 +797,7 @@ function moodHTML() {
       + (v ? `<div class="mvol"><span>거래량</span><span class="vact ${v.tone}">${esc(v.word)}</span><small>20일 평균의 ${v.r.toFixed(2)}배 · ${esc(v.d)}</small></div>` : '')
       + (f ? `<p class="msent">${esc(flowSentence(f))}</p>${rows}<small class="msrc">투자자별 순매수(억원) · 평소 대비 = 오늘 규모 ÷ 최근 20거래일 평균 규모 · ${esc(f.date)}${flive ? ' 장중 잠정' : ''} · 네이버 증권</small>` : (us ? '<p class="msent sub">미국은 투자자별 일일 매매가 공개되지 않아 거래량만 봅니다.</p>' : ''))
       + '</article>';
-  }).join('');
+  }).join('') + vixCard();
   return `<section class="mood"><div class="sechead"><h2>오늘 장 분위기</h2><span class="sub">참고용. 매수 규칙에는 넣지 않습니다(넣을지는 12/31 검토 안건).</span></div><div class="mgrid">${cards}</div></section>`;
 }
 

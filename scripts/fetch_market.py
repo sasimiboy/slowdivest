@@ -473,6 +473,37 @@ def fetch_rows(item):
     return sym, yahoo_daily(sym)
 
 
+VIX_BANDS = [(0, 15, "낮음"), (15, 20, "보통"), (20, 25, "다소 높음"), (25, 30, "높음"), (30, 40, "공포"), (40, 999, "극단적 공포")]
+
+
+def vix_stats():
+    """VIX(미국 공포 지수) 참고 정보. 판정에는 쓰지 않음.
+    1990년 이후 일별 VIX 구간마다 S&P 500의 1·3·12개월(21·63·252거래일) 뒤 수익률 평균·중앙값·상승 비율·최악값,
+    그리고 오늘 VIX가 1990년 이후 몇 % 위치인지."""
+    vr, _ = yahoo_daily("^VIX")
+    sr, _ = yahoo_daily("^GSPC")
+    V = {r["d"]: r["c"] for r in vr if r["d"] >= "1990-01-01"}
+    S = {r["d"]: r["c"] for r in sr}
+    days = sorted(set(V) & set(S))
+    last, prev = V[days[-1]], V[days[-2]]
+    pctl = sum(1 for d in days if V[d] < last) / len(days) * 100
+    bands = []
+    for lo, hi, word in VIX_BANDS:
+        b = {"lo": lo, "hi": hi if hi < 999 else None, "w": word, "days": sum(1 for d in days if lo <= V[d] < hi)}
+        for n, k in ((21, "m1"), (63, "m3"), (252, "m12")):
+            r = sorted(S[days[i + n]] / S[days[i]] - 1 for i in range(len(days) - n) if lo <= V[days[i]] < hi)
+            if r:
+                b[k] = {"avg": round(sum(r) / len(r) * 100, 1), "med": round(r[len(r) // 2] * 100, 1),
+                        "up": round(sum(1 for x in r if x > 0) / len(r) * 100), "min": round(r[0] * 100, 1)}
+        bands.append(b)
+    allr = {}
+    for n, k in ((21, "m1"), (63, "m3"), (252, "m12")):
+        r = [S[days[i + n]] / S[days[i]] - 1 for i in range(len(days) - n)]
+        allr[k] = {"avg": round(sum(r) / len(r) * 100, 1), "up": round(sum(1 for x in r if x > 0) / len(r) * 100)}
+    return {"asof": days[-1], "last": round(last, 2), "chg": round(last - prev, 2), "pctl": round(pctl, 1),
+            "from": days[0], "n": len(days), "bands": bands, "all": allr, "src": "Yahoo Finance ^VIX, ^GSPC 일봉"}
+
+
 def main():
     items, mine, track = load_list()
     kst = datetime.now(timezone(timedelta(hours=9)))
@@ -507,6 +538,11 @@ def main():
         fund.save_dart_cache()
     except Exception as e:
         print(f"DART 캐시 저장 실패: {e}", file=sys.stderr)
+    try:
+        out["vix"] = vix_stats()
+        print(f"ok VIX {out['vix']['asof']} {out['vix']['last']}", file=sys.stderr)
+    except Exception as e:
+        out["errors"].append({"symbol": "^VIX", "error": str(e)[:300]})
     out["qual"] = qual_index()
     path = os.path.join(ROOT, "data", "market.json")
     with open(path, "w", encoding="utf-8") as f:
