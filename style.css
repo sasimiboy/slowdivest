@@ -1015,3 +1015,7 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .csnear{margin-top:14px}.csnear summary{cursor:pointer;font-size:14px;padding:6px 0}
 .cshelp{margin-top:12px}.cshelp summary{cursor:pointer;font-size:14px;padding:6px 0}
 .csnone{margin:0;font-size:14.5px;line-height:1.6}
+.vixtab th,.vixtab td{white-space:nowrap}
+.vixtab thead tr:last-child th{font-size:11px;font-weight:500}
+.vixworst{margin:8px 0 6px;font-size:13px;color:var(--mute)}
+.vixtab thead th{text-align:center}.vixtab thead th:first-child{text-align:left}

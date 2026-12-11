@@ -775,15 +775,19 @@ function flowSentence(f) {
 // VIX(미국 공포 지수): 참고 정보. 1990년 이후 같은 구간에서 S&P 500이 이후 어땠는지 함께 보여 줌. 판정에 안 씀
 function vixCard() {
   const X = M && M.vix; if (!X || !X.bands) return '';
-  const b = X.bands.find(b => X.last >= b.lo && (b.hi == null || X.last < b.hi)); if (!b) return '';
+  const b = X.bands.find(b => X.last >= b.lo && (b.hi == null || X.last < b.hi)); if (!b || !b.m12) return '';
   const tone = X.last >= 20 ? 'warn' : X.last < 15 ? 'mute' : 'info';
-  const st = (k, lab) => b[k] ? `<tr><td>${lab}</td><td class="${b[k].avg >= 0 ? 'up' : 'dn'}">${pct(b[k].avg)}</td><td>${b[k].up}%</td><td class="dn">${pct(b[k].min)}</td><td class="sub">${pct(X.all[k].avg)} · ${X.all[k].up}%</td></tr>` : '';
   const range = b.hi == null ? `${b.lo} 이상` : `${b.lo}~${b.hi}`;
+  const cmp = (v, w, u) => { const d = v - w; return Math.abs(d) < 1.5 ? `평소(${u(w)})와 비슷했` : `평소(${u(w)})보다 ${d > 0 ? '높았' : '낮았'}`; };
+  const pc = v => pct(v), pp = v => v + '%';
+  const one = `과거 VIX ${range}일 때 S&P 500을 샀다면 1년 뒤 평균 ${pct(b.m12.avg)}로 ${cmp(b.m12.avg, X.all.m12.avg, pc)}고, 오른 확률은 ${b.m12.up}%로 ${cmp(b.m12.up, X.all.m12.up, pp)}습니다. 1년 뒤 수익이 가장 나빴던 경우는 ${pct(b.m12.min)}.`;
+  const row = (k, lab) => b[k] ? `<tr><td>${lab}</td><td class="${b[k].avg >= 0 ? 'up' : 'dn'}">${pct(b[k].avg)}</td><td class="sub">${pct(X.all[k].avg)}</td><td>${b[k].up}%</td><td class="sub">${X.all[k].up}%</td></tr>` : '';
   return `<article class="mcard vixcard"><header><b>VIX 공포 지수</b><span class="${X.chg > 0 ? 'dn' : 'up'}">${num(X.last, 2)} <small>${X.chg > 0 ? '+' : ''}${num(X.chg, 2)} · ${esc(X.asof.slice(5).replace('-', '/'))}</small></span></header>`
-    + `<div class="mvol"><span>수준</span><span class="vact ${tone}">${esc(b.w)}</span><small>${X.from.slice(0, 4)}년 이후 ${X.n.toLocaleString()}거래일 중 상위 ${num(100 - X.pctl, 1)}%</small></div>`
-    + `<p class="msent">VIX ${range} 구간이었던 날(${b.days.toLocaleString()}일), S&P 500의 이후 수익률</p>`
-    + `<table class="ftab"><thead><tr><th></th><th>평균</th><th>오른 비율</th><th>최악</th><th>전체 평균·비율</th></tr></thead><tbody>${st('m1', '1개월 뒤')}${st('m3', '3개월 뒤')}${st('m12', '12개월 뒤')}</tbody></table>`
-    + `<small class="msrc">S&P 500 옵션으로 본 앞으로 30일 예상 변동성. 공포가 클 때 1년 뒤 평균은 좋았지만 바닥을 알려 주지는 않음(2008년엔 VIX 40을 넘은 뒤 −39% 더 하락). 기간이 겹치는 표본이라 독립적인 공포 국면은 10번 남짓. 판정에는 쓰지 않음 · ${esc(X.src)}</small></article>`;
+    + `<div class="mvol"><span>수준</span><span class="vact ${tone}">${esc(b.w)}</span><small>${X.from.slice(0, 4)}년 이후 ${X.n.toLocaleString()}거래일 중 이보다 높았던 날은 ${num(100 - X.pctl, 1)}%뿐</small></div>`
+    + `<p class="msent">${esc(one)} <b>매매 신호로 쓰지 않습니다.</b></p>`
+    + `<table class="ftab vixtab"><thead><tr><th rowspan="2">산 뒤</th><th colspan="2">평균 수익</th><th colspan="2">오른 확률</th></tr><tr><th>이 구간</th><th>평소</th><th>이 구간</th><th>평소</th></tr></thead><tbody>${row('m1', '1개월')}${row('m3', '3개월')}${row('m12', '1년')}</tbody></table>`
+    + `<p class="vixworst">최악 (VIX ${range}일 때 산 경우) · 1개월 <b class="dn">${pct(b.m1.min)}</b> · 3개월 <b class="dn">${pct(b.m3.min)}</b> · 1년 <b class="dn">${pct(b.m12.min)}</b></p>`
+    + `<small class="msrc">VIX = S&P 500 옵션 가격에 담긴 앞으로 30일 예상 변동성. 평소 = 1990년 이후 아무 날에나 샀을 때. 기간이 겹치는 날들이라 표본 수(${b.days.toLocaleString()}일)만큼 믿을 만하지는 않음 · ${esc(X.src)}</small></article>`;
 }
 function moodHTML() {
   if (!M) return '';
