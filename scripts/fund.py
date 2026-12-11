@@ -13,6 +13,7 @@
 """
 import io
 import json
+import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -487,8 +488,10 @@ def fetch_dart(stock_code, rows, splits, years=6):
             if end <= date.today().isoformat():
                 jobs.append((y, code, mmdd, qn, end))
     # 지난 보고서는 캐시에서, 없는 것과 최근 것만 병렬로 받음
+    t0 = time.time()
     with ThreadPoolExecutor(max_workers=4) as ex:
         got = list(ex.map(lambda j: _dart_report(key, corp, j[0], j[1], j[4]), jobs))
+    print(f"DART {stock_code}: 보고서 {len(jobs)}건, {time.time() - t0:.0f}초", file=sys.stderr)
     for (y, code, mmdd, qn, end), d in zip(jobs, got):
             if not d:
                 continue

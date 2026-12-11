@@ -26,6 +26,7 @@ TS_TYPES = ["annualOperatingRevenue", "annualTotalRevenue", "annualNetIncomeComm
             "quarterlyNetIncomeCommonStockholders", "quarterlyOperatingRevenue", "quarterlyTotalRevenue"]
 FUND_VER = 2  # 재무 캐시 형식 버전. 올리면 다음 수집 때 전부 새로 받음
 HIST_HOURS = 20  # 주가·거래량 지표 캐시 시간
+HIST_VER = 2      # 주가 지표 항목이 바뀌면 올림 (2 = 한국 기관·외국인 순매수 추가)
 PRESETS = os.path.join(ROOT, "screen_presets.json")
 AUTO = os.path.join(ROOT, "data", "paper_auto.json")
 MARKET = os.path.join(ROOT, "data", "market.json")
@@ -236,18 +237,36 @@ def kr_hist(code):
         if len(d) < 60:
             break
     rows = sorted(rows, key=lambda x: x["localTradedAt"])
-    return hist_metrics([num(x.get("closePrice")) for x in rows], [x.get("accumulatedTradingVolume") for x in rows])
+    out = hist_metrics([num(x.get("closePrice")) for x in rows], [x.get("accumulatedTradingVolume") for x in rows])
+    out.update(kr_inst(code))
+    return out
+
+
+def kr_inst(code):
+    """CAN SLIM I (한국): 최근 60거래일(약 한 분기) 기관+외국인 순매수 합 ÷ 같은 기간 거래량 (%).
+    오닐의 I는 '최근 분기에 기관 보유가 늘었는가'. 네이버 종목별 매매 동향은 한 번에 60거래일까지 준다.
+    inst > 0 = 그 기간 기관·외국인이 순매수. instf = 외국인 보유 비율 변화(%p, 참고)."""
+    t = get(f"https://m.stock.naver.com/api/stock/{code}/trend?pageSize=60", tries=2) or []
+    t = [x for x in t if x.get("bizdate")]
+    if len(t) < 40:
+        return {}
+    t.sort(key=lambda x: x["bizdate"])
+    nb = sum((num(x.get("organPureBuyQuant")) or 0) + (num(x.get("foreignerPureBuyQuant")) or 0) for x in t)
+    vol = sum(num(x.get("accumulatedTradingVolume")) or 0 for x in t)
+    f0, f1 = num(t[0].get("foreignerHoldRatio")), num(t[-1].get("foreignerHoldRatio"))
+    return {"inst": rnd(nb / vol * 100, 1) if vol else None, "instd": len(t),
+            "instf": rnd(f1 - f0, 2) if f0 is not None and f1 is not None else None}
 
 
 def add_hist(side, rows, key, fn, cache, errors):
     """주가·거래량 지표를 붙임. 20시간 캐시."""
     hc = cache.setdefault("hist_" + side, {})
-    need = [r[key] for r in rows if not fresh(hc.get(r[key], {}), HIST_HOURS)]
+    need = [r[key] for r in rows if not fresh(hc.get(r[key], {}), HIST_HOURS) or hc.get(r[key], {}).get("hv") != HIST_VER]
     def job(k):
         try:
             m = fn(k)
             with lock:
-                hc[k] = {"at": NOW.isoformat(timespec="seconds"), **m}
+                hc[k] = {"at": NOW.isoformat(timespec="seconds"), "hv": HIST_VER, **m}
         except Exception as e:
             with lock:
                 errors.append(f"{side} {k} 주가: {e}"[:120])
@@ -255,8 +274,9 @@ def add_hist(side, rows, key, fn, cache, errors):
         list(ex.map(job, need))
     for r in rows:
         h = hc.get(r[key], {})
-        for k in ("rsr", "vr", "ud"):
-            r[k] = h.get(k)
+        for k in ("rsr", "vr", "ud", "inst", "instf", "instd"):
+            if k in h or k in ("rsr", "vr", "ud"):
+                r[k] = h.get(k)
         if r.get("w52") is None:
             r["w52"] = h.get("w52")
     return len(need)
@@ -367,6 +387,8 @@ def passes(r, f, fields):
             continue
         if d.get("nofin") and is_fin(r):
             continue
+        if d.get("kronly") and not r.get("m"):
+            continue  # 한국에만 있는 데이터(기관·외국인 순매수): 미국 종목은 판정에서 뺌
         if v is None:
             # 기저효과(10배 넘게 급증)는 크기를 믿을 수 없어 성장률 조건에선 빼지만, '줄지 않음(0% 이상)'은 통과
             if d["k"] == "nig" and r.get("ngn") == "base" and d["op"] == "min" and lim <= 0:

@@ -504,6 +504,47 @@ def vix_stats():
             "from": days[0], "n": len(days), "bands": bands, "all": allr, "src": "Yahoo Finance ^VIX, ^GSPC 일봉"}
 
 
+def new_only():
+    """새로 추적한 종목만 시세를 받아 기존 market.json에 끼워 넣는다 (재무·지표는 뒤의 전체 수집이 채움).
+    한국 신규 종목의 DART 첫 수집이 Actions에서 4분 이상 걸려, 사이트가 시세를 먼저 볼 수 있게 한다."""
+    path = os.path.join(ROOT, "data", "market.json")
+    try:
+        out = json.load(open(path, encoding="utf-8"))
+    except Exception:
+        return 0
+    items, mine, track = load_list()
+    have = set(out.get("symbols", {}))
+    known = lambda s: s in have or s + ".KS" in have or s + ".KQ" in have
+    todo = [it for it in items if not known(it["symbol"])]
+    added = 0
+    for item in todo:
+        try:
+            sym, (rows, meta) = fetch_rows(item)
+            if len(rows) < (2 if item.get("kind") == "quote" else 30):
+                raise RuntimeError("데이터가 30일 미만")
+            a = analyze(rows)
+            a.update({"symbol": sym, "label": item.get("label") or meta["name"], "kind": item.get("kind"),
+                      "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
+                      "tracked": bool(item.get("tracked")), "market": item.get("market"), "splits": meta.get("splits", [])})
+            out["symbols"][sym] = a
+            for lst in (mine, track):
+                for m in lst:
+                    if m["symbol"] == item["symbol"]:
+                        m["symbol"] = sym
+                        if sym.endswith((".KS", ".KQ")):
+                            m["market"] = sym[-2:]
+            added += 1
+            print(f"new ok {sym} {a['asof']} {a['last']}", file=sys.stderr)
+        except Exception as e:
+            print(f"new ERR {item['symbol']} {e}", file=sys.stderr)
+    if added:
+        out["mine"], out["track"] = mine, track
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"새 종목 시세 먼저: {added}/{len(todo)}건", file=sys.stderr)
+    return added
+
+
 def main():
     items, mine, track = load_list()
     kst = datetime.now(timezone(timedelta(hours=9)))
@@ -575,4 +616,7 @@ def fund_one(item, rows, meta):
 
 
 if __name__ == "__main__":
-    main()
+    if "--new-only" in sys.argv:
+        new_only()
+    else:
+        main()

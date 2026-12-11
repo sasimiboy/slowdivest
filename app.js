@@ -247,7 +247,7 @@ $('#s_go').addEventListener('click', async e => {
   go.setAttribute('aria-disabled', 'true');
   try {
     await GH.put('stocks/' + go.dataset.file, JSON.parse(go.dataset.body), `종목 추가: ${go.dataset.file}`);
-    $('#s_preview').textContent = `stocks/${go.dataset.file}를 추가했습니다. 3~5분 뒤 새로고침하면 시세와 재무가 붙습니다.`;
+    $('#s_preview').textContent = `stocks/${go.dataset.file}를 추가했습니다. 1~2분 뒤 시세, 몇 분 더 지나면 재무가 붙습니다.`;
   } catch (err) { $('#s_preview').textContent = ghErr(err); go.removeAttribute('aria-disabled'); }
 });
 $('#stockTable').addEventListener('click', async e => {
@@ -1493,7 +1493,7 @@ async function pendTick() {
   if (!PEND.length) return;
   await load();
   PEND = PEND.filter(p => {
-    if (keyOf(p)) { toast(`${p.name} 숫자가 들어왔습니다`, {label: '보기', fn: () => openStock(p)}); return false; }
+    if (keyOf(p)) { toast(`${p.name} 시세가 들어왔습니다 · 재무는 몇 분 뒤 채워집니다`, {label: '보기', fn: () => openStock(p)}); setTimeout(load, 4 * 60 * 1000); setTimeout(load, 9 * 60 * 1000); return false; }
     return Date.now() - p.at < 20 * 60 * 1000;
   });
   store.set('sd.pend', PEND); renderJobs(); renderStock(); renderWatch();
@@ -1510,7 +1510,7 @@ function renderJobs() {
   if (busy) pill.innerHTML = `${SPIN}<span>${run.length ? `Claude 작업 ${run.length}` : ''}${run.length && PEND.length ? ' · ' : ''}${PEND.length ? `수집 ${PEND.length}` : ''}</span>`;
   const box = $('#jobs'); if (!box) return;
   const items = run.map(j => `<button class="job run" data-chat="${j.n}">${SPIN}<span class="jt"><b>${esc(j.title)}</b><span>${PHASE[j.phase] || PHASE.queued}</span></span><span class="jclock" data-since="${j.since || j.at}">${clock(Date.now() - (j.since || j.at))}</span></button>`)
-    .concat(PEND.map(p => `<button class="job run" data-open-code="${esc(p.code)}" data-mkt="${esc(p.mkt)}" data-name="${esc(p.name)}">${SPIN}<span class="jt"><b>${esc(p.name)} 숫자 수집</b><span>시세·재무를 모으는 중 · 보통 3~5분</span></span><span class="jclock" data-since="${p.at}">${clock(Date.now() - p.at)}</span></button>`))
+    .concat(PEND.map(p => `<button class="job run" data-open-code="${esc(p.code)}" data-mkt="${esc(p.mkt)}" data-name="${esc(p.name)}">${SPIN}<span class="jt"><b>${esc(p.name)} 숫자 수집</b><span>시세를 먼저 받는 중 · 보통 1~2분, 재무는 그 뒤</span></span><span class="jclock" data-since="${p.at}">${clock(Date.now() - p.at)}</span></button>`))
     .concat(recent.map(j => `<button class="job ${j.state}" data-chat="${j.n}"><i class="dot" aria-hidden="true"></i><span class="jt"><b>${esc(j.title)}</b><span>${PHASE[j.state]} · ${rel(new Date(j.done_at).toISOString())}</span></span><span class="jgo">보기</span></button>`));
   box.innerHTML = items.length ? `<div class="sechead"><h2>진행 중인 작업</h2></div><div class="joblist">${items.join('')}</div>` : '';
   if (curView() === 'stock') renderStockStatus();
@@ -1544,7 +1544,7 @@ async function collectStart(r) {
   try {
     await GH.put('track/' + trackFile(r), trackObj(r), `추적 추가: ${r.name}`);
     PEND = PEND.filter(p => p.code !== r.code); PEND.unshift({mkt: r.mkt, code: r.code, name: r.name, at: Date.now()}); store.set('sd.pend', PEND);
-    toast(`${r.name} 숫자 수집을 시작했습니다 · 3~5분`);
+    toast(`${r.name} 숫자 수집을 시작했습니다 · 시세 1~2분, 재무는 그 뒤`);
     renderJobs(); renderStock(); renderWatch();
     pendTick.h = setTimeout(pendTick, 60000);
     return true;
@@ -2024,7 +2024,7 @@ function renderStock() {
   h += `<button data-act="ask">이 종목 묻기</button>`;
   if (tf && tf.file) h += `<button class="ghost" data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>`;
   h += `</div><div class="sask" id="sAskBox" hidden><textarea id="sAsk" rows="2" maxlength="2000" placeholder="${esc(r.name)}에 대해 물어볼 것 · 예: 지금 사도 돼? 경쟁사 대비 어때?"></textarea><button class="primary" data-act="asksend">보내기</button></div></div>`;
-  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 3~5분 뒤 시세·재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 분석 보고서를 함께 받으면 Claude가 재무부터 거시까지 종합 분석을 써 둡니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 1~2분 뒤 시세, 몇 분 뒤 재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 분석 보고서를 함께 받으면 Claude가 재무부터 거시까지 종합 분석을 써 둡니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
   const rp = RP[qk];
   if (!a && rp) h = h.replace(/<div class="panel emptyc">[\s\S]*$/, '');
   head.innerHTML = h;
@@ -2339,6 +2339,7 @@ function passField(r, d, lim) {
   const v = r[d.k];
   if (d.op === 'flag') return v === 1;
   if (d.nofin && isFin(r)) return true;
+  if (d.kronly && !r.m) return true;  // 한국에만 있는 데이터(기관·외국인 순매수): 미국 종목은 판정에서 뺌
   if (!fin(v)) {
     // 기저효과 종목: 성장률 크기는 믿을 수 없지만 '줄지 않음(0% 이상)'은 통과 (수집 스크립트와 같은 규칙)
     return d.k === 'nig' && r.ngn === 'base' && d.op === 'min' && lim <= 0;
@@ -2353,7 +2354,7 @@ function pass(r, f) {
 const CSL = ['C', 'A', 'N', 'S', 'L', 'I'];
 function csCheck(r, f) {
   const out = {};
-  CSL.forEach(L => { const ds = SP.fields.filter(d => d.cs === L && fin(f[d.id])); out[L] = ds.length ? ds.every(d => passField(r, d, f[d.id])) : null; });
+  CSL.forEach(L => { const ds = SP.fields.filter(d => d.cs === L && fin(f[d.id]) && (!d.kronly || r.m)); out[L] = ds.length ? ds.every(d => passField(r, d, f[d.id])) : null; });
   return out;
 }
 // CAN SLIM M: 시장 방향 (오닐: FTD로 상승이 확인됐거나 지수가 50·200일선 위일 때만 새로 산다)
@@ -2390,12 +2391,13 @@ function csRow(r, mkt, cur, held, ck) {
     <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
     <td class="n" data-l="분기 이익↑">${qgTxt(r.qng, r.qngn)}</td><td class="n" data-l="분기 매출↑">${qgTxt(r.qrg)}</td>
     <td class="n" data-l="연 이익↑(최저)">${fin(r.ang) ? pct(r.ang) + `<small>${r.angy}년</small>` : '—'}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
-    <td class="n" data-l="상대강도">${fin(r.rs) ? r.rs : '—'}</td><td class="n" data-l="거래량">${vtxt(r.vr, '배', 2)}</td><td class="n" data-l="매집">${vtxt(r.ud, '배', 2)}</td>
+    <td class="n" data-l="수요÷공급">${vtxt(r.ud, '배', 2)}${fin(r.vr) ? `<small>최근 거래량 ${num(r.vr, 2)}배</small>` : ''}</td><td class="n" data-l="상대강도">${fin(r.rs) ? r.rs : '—'}</td>
+    <td class="n" data-l="기관·외국인">${!r.m ? '<small>데이터 없음</small>' : fin(r.inst) ? pct(r.inst) + (fin(r.instf) ? `<small>외국인 ${r.instf > 0 ? '+' : ''}${num(r.instf, 2)}%p</small>` : '') : '—'}</td>
     <td class="cscell" data-l="CAN SLIM">${chips}</td><td>${pbuyCell(r, mkt, held)}</td></tr>`;
 }
 function csTable(rows, mkt, cur, held, all) {
-  const m = csMarket(mkt), head = '<thead><tr><th>종목</th><th>현재가</th><th>분기 이익↑</th><th>분기 매출↑</th><th>연 이익↑(최저)</th><th>ROE</th><th>상대강도</th><th>거래량</th><th>매집</th><th>CAN SLIM</th><th></th></tr></thead>';
-  const act = CSL.filter(L => SP.fields.some(d => d.cs === L && fin(fst.f[d.id])));
+  const m = csMarket(mkt), head = '<thead><tr><th>종목</th><th>현재가</th><th>분기 이익↑</th><th>분기 매출↑</th><th>연 이익↑(최저)</th><th>ROE</th><th>수요÷공급</th><th>상대강도</th><th>기관·외국인</th><th>CAN SLIM</th><th></th></tr></thead>';
+  const act = CSL.filter(L => SP.fields.some(d => d.cs === L && fin(fst.f[d.id]) && (!d.kronly || mkt !== 'US')));
   const scored = all.filter(r => (!fst.ind || r.s === fst.ind)).map(r => { const ck = csCheck(r, fst.f); return {r, ck, n: act.filter(L => ck[L]).length}; });
   const pass = new Set(rows.map(r => r.c));
   const near = scored.filter(x => !pass.has(x.r.c) && x.n === act.length - 1).sort((a, b) => SORTF.rs(a.r) - SORTF.rs(b.r));
@@ -2407,9 +2409,9 @@ function csTable(rows, mkt, cur, held, all) {
       <p><b>C</b> 최근 분기 순이익과 매출이 1년 전 같은 분기보다 각각 25% 이상 늘었는지. 오닐은 주당순이익(EPS)을 보지만 여기선 지배주주 순이익으로 대신함(자사주 매입 효과는 빠짐).</p>
       <p><b>A</b> 연간 순이익이 해마다 25% 이상 늘었는지(미국 최근 3년, 한국 최근 2년치 비교 가능) + ROE 17% 이상.</p>
       <p><b>N</b> 신제품·새 경영진 같은 '새로운 것'은 숫자로 못 걸러서, 오닐이 매수 위치로 본 '52주 고점에서 15% 안'만 확인. 새로운 것은 종목을 눌러 직접 확인.</p>
-      <p><b>S</b> 최근 10일 평균 거래량이 50일 평균 이상인지. 오닐은 돌파하는 날 거래량이 평소보다 40~50% 이상 늘기를 봄.</p>
+      <p><b>S</b> 수요와 공급. 최근 50거래일 동안 오른 날 거래량 합이 내린 날 거래량 합 이상(1배 이상)인지 = 사려는 힘이 팔려는 힘보다 큼. 아래 작은 글씨 '최근 거래량'은 10일 평균 ÷ 50일 평균으로 참고만 함(오닐은 돌파하는 날 거래량이 평소보다 40~50% 이상 늘기를 봄).</p>
       <p><b>L</b> 상대강도: 최근 3개월 수익률에 2배 가중을 둔 1년 수익률을 같은 시장 안에서 1~99로 순위 매김(IBD 상대강도 등급을 흉내 낸 근사치). 80 이상 = 상위 20%.</p>
-      <p><b>I</b> 기관 보유 변화는 무료 데이터가 없어, IBD의 매집·분산 등급처럼 최근 50일 동안 오른 날 거래량 합이 내린 날보다 많은지(1배 이상)로 대신함.</p>
+      <p><b>I</b> 기관이 사고 있는지. 한국: 최근 60거래일(약 한 분기) 기관+외국인 순매수 합을 같은 기간 거래량으로 나눈 값(%)이 0.1% 이상이면 통과. 작은 글씨는 같은 기간 외국인 지분율 변화. 출처: 네이버 증권 종목별 투자자 매매 동향. 미국: 기관 보유(13F)는 분기마다 45일 늦게 나오고 종목별 무료 자료가 없어 판정에서 뺌(회색 I).</p>
       <p><b>M</b> 종목이 아니라 시장 전체. 지수가 반등 확인일(FTD) 뒤이거나 50·200일선 위면 상승, 아니면 조정 중. 오닐은 조정 중엔 새로 사지 않음.</p>
       <p>오닐의 매도 규칙(산 값에서 7~8% 빠지면 손절)과 신고가 매수는 우리 규칙·버핏 원칙과 다릅니다. 이 프리셋은 후보를 보는 용도이고, 실제 매수는 12/31 안건으로만 다룹니다.</p></details>`;
 }
