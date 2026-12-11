@@ -2322,29 +2322,84 @@ async function loadScreen() {
   if (who === 'her') renderHerPlan();
 }
 const scRows = mkt => (SC && SC[mkt === 'US' ? 'us' : 'kr']) || [];
-function pass(r, f) {
-  for (const d of SP.fields) {
-    const lim = f[d.id];
-    if (!fin(lim)) continue;
-    const v = r[d.k];
-    if (d.op === 'flag') { if (v !== 1) return false; continue; }
-    if (d.nofin && isFin(r)) continue;
-    if (!fin(v)) {
-      // 기저효과 종목: 성장률 크기는 믿을 수 없지만 '줄지 않음(0% 이상)'은 통과 (수집 스크립트와 같은 규칙)
-      if (d.k === 'nig' && r.ngn === 'base' && d.op === 'min' && lim <= 0) continue;
-      return false;
-    }
-    if (d.op === 'min' ? v < lim : v > lim) return false;
+function passField(r, d, lim) {
+  const v = r[d.k];
+  if (d.op === 'flag') return v === 1;
+  if (d.nofin && isFin(r)) return true;
+  if (!fin(v)) {
+    // 기저효과 종목: 성장률 크기는 믿을 수 없지만 '줄지 않음(0% 이상)'은 통과 (수집 스크립트와 같은 규칙)
+    return d.k === 'nig' && r.ngn === 'base' && d.op === 'min' && lim <= 0;
   }
+  return d.op === 'min' ? v >= lim : v <= lim;
+}
+function pass(r, f) {
+  for (const d of SP.fields) { const lim = f[d.id]; if (fin(lim) && !passField(r, d, lim)) return false; }
   return true;
 }
-const SORTF = {cap: r => -(r.cap || 0), per: r => fin(r.per) && r.per > 0 ? r.per : 1e9, roe: r => -(fin(r.roe) ? r.roe : -1e9), nig: r => -(fin(r.nig) ? r.nig : -1e9), revg: r => -(fin(r.revg) ? r.revg : -1e9), dy: r => -(fin(r.dy) ? r.dy : -1), peg: r => fin(r.peg) ? r.peg : 1e9};
+// CAN SLIM: 글자별 통과 여부 (조건칸 값 기준). 켜진 조건이 없는 글자는 null
+const CSL = ['C', 'A', 'N', 'S', 'L', 'I'];
+function csCheck(r, f) {
+  const out = {};
+  CSL.forEach(L => { const ds = SP.fields.filter(d => d.cs === L && fin(f[d.id])); out[L] = ds.length ? ds.every(d => passField(r, d, f[d.id])) : null; });
+  return out;
+}
+// CAN SLIM M: 시장 방향 (오닐: FTD로 상승이 확인됐거나 지수가 50·200일선 위일 때만 새로 산다)
+function csMarket(mkt) {
+  const sym = mkt === 'US' ? '^GSPC' : '^KS11', a = M && M.symbols && M.symbols[sym]; if (!a) return null;
+  const st = (a.sig && a.sig.state) || {}, ftd = a.ftd || {}, name = mkt === 'US' ? 'S&P 500' : '코스피';
+  if (ftd.status === '발생' && ftd.ftd_date) return {ok: true, t: `${name} ${ftd.ftd_date} FTD(반등 확인일) 뒤 상승 시도 중`, d: `저점 ${ftd.low_date} 이후. 오닐 기준으로는 새 매수를 시작할 수 있는 구간. FTD 뒤에도 실패하는 경우가 있음`};
+  if (st.p50 > 0 && st.p200 > 0) return {ok: true, t: `${name} 50일선·200일선 위`, d: '상승 추세'};
+  return {ok: false, t: `${name} 조정 중`, d: `50일선 ${st.p50 > 0 ? '위' : '아래'} · 200일선 ${st.p200 > 0 ? '위' : '아래'} · 반등 확인일(FTD) ${ftd.status || '없음'}. 오닐은 이때 새로 사지 않고 기다림`};
+}
+const SORTF = {rs: r => -(fin(r.rs) ? r.rs : -1), cap: r => -(r.cap || 0), per: r => fin(r.per) && r.per > 0 ? r.per : 1e9, roe: r => -(fin(r.roe) ? r.roe : -1e9), nig: r => -(fin(r.nig) ? r.nig : -1e9), revg: r => -(fin(r.revg) ? r.revg : -1e9), dy: r => -(fin(r.dy) ? r.dy : -1), peg: r => fin(r.peg) ? r.peg : 1e9};
 const capTxt = (r, mkt) => mkt === 'US' ? (r.cap >= 10000 ? num(r.cap / 10000, 2) + '조달러' : num(r.cap, 0) + '억달러') : (r.cap >= 10000 ? num(r.cap / 10000, 1) + '조원' : num(r.cap, 0) + '억원');
 const vtxt = (v, u, d = 1) => fin(v) ? num(v, d) + u : '—';
 const NGN = {loss: '최근 적자', turn: '흑자 전환', base: '급증(기저)'};
 const nigTxt = r => fin(r.nig) ? num(r.nig, 1) + '%' : r.ngn ? `<small class="ngn">${NGN[r.ngn]}</small>` : '—';
 const preName = id => ((SP && SP.presets.find(x => x.id === id)) || {}).n || '직접 설정';
 
+function stdTable(rows, mkt, cur, held) {
+  return `  <div class="ftbl"><table class="tbl stbl scr"><thead><tr><th>종목</th><th>현재가</th><th>PER</th><th>PBR</th><th>ROE</th><th>순이익↑</th><th>매출↑</th><th>부채</th><th>배당</th><th></th></tr></thead><tbody>
+  ${rows.slice(0, 150).map(r => `<tr>
+    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
+    <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
+    <td class="n" data-l="PER">${vtxt(r.per, '')}</td><td class="n" data-l="PBR">${vtxt(r.pbr, '', 2)}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
+    <td class="n" data-l="순이익↑">${nigTxt(r)}</td><td class="n" data-l="매출↑">${vtxt(r.revg, '%')}</td><td class="n" data-l="부채">${isFin(r) ? '<small>금융</small>' : vtxt(r.debt, '%', 0)}</td><td class="n" data-l="배당">${vtxt(r.dy, '%')}</td>
+    <td>${held.has(mkt + ':' + r.c) ? '<small class="sub">모의 보유</small>' : `<button type="button" class="mini" data-pbuy="${esc(r.c)}">모의 매수</button>`}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+const pbuyCell = (r, mkt, held) => held.has(mkt + ':' + r.c) ? '<small class="sub">모의 보유</small>' : `<button type="button" class="mini" data-pbuy="${esc(r.c)}">모의 매수</button>`;
+const qgTxt = (v, n) => fin(v) ? pct(v) : n ? `<small class="ngn">${NGN[n]}</small>` : '—';
+function csRow(r, mkt, cur, held, ck) {
+  const chips = CSL.map(L => `<span class="csl ${ck[L] === true ? 'ok' : ck[L] === false ? 'no' : 'na'}" title="${L}">${L}</span>`).join('');
+  return `<tr>
+    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
+    <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
+    <td class="n" data-l="분기 이익↑">${qgTxt(r.qng, r.qngn)}</td><td class="n" data-l="분기 매출↑">${qgTxt(r.qrg)}</td>
+    <td class="n" data-l="연 이익↑(최저)">${fin(r.ang) ? pct(r.ang) + `<small>${r.angy}년</small>` : '—'}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
+    <td class="n" data-l="상대강도">${fin(r.rs) ? r.rs : '—'}</td><td class="n" data-l="거래량">${vtxt(r.vr, '배', 2)}</td><td class="n" data-l="매집">${vtxt(r.ud, '배', 2)}</td>
+    <td class="cscell" data-l="CAN SLIM">${chips}</td><td>${pbuyCell(r, mkt, held)}</td></tr>`;
+}
+function csTable(rows, mkt, cur, held, all) {
+  const m = csMarket(mkt), head = '<thead><tr><th>종목</th><th>현재가</th><th>분기 이익↑</th><th>분기 매출↑</th><th>연 이익↑(최저)</th><th>ROE</th><th>상대강도</th><th>거래량</th><th>매집</th><th>CAN SLIM</th><th></th></tr></thead>';
+  const act = CSL.filter(L => SP.fields.some(d => d.cs === L && fin(fst.f[d.id])));
+  const scored = all.filter(r => (!fst.ind || r.s === fst.ind)).map(r => { const ck = csCheck(r, fst.f); return {r, ck, n: act.filter(L => ck[L]).length}; });
+  const pass = new Set(rows.map(r => r.c));
+  const near = scored.filter(x => !pass.has(x.r.c) && x.n === act.length - 1).sort((a, b) => SORTF.rs(a.r) - SORTF.rs(b.r));
+  const ckOf = r => csCheck(r, fst.f);
+  return (m ? `<div class="csm ${m.ok ? 'ok' : 'no'}"><span class="csl ${m.ok ? 'ok' : 'no'}">M</span><div><b>${esc(m.t)}</b><small>${esc(m.d)}</small></div></div>` : '')
+    + (rows.length ? `<div class="ftbl"><table class="tbl stbl scr cs">${head}<tbody>${rows.slice(0, 150).map(r => csRow(r, mkt, cur, held, ckOf(r))).join('')}</tbody></table></div>` : `<p class="panel csnone">${act.length}가지(${act.join('·')})를 모두 맞춘 종목이 지금은 없습니다.${m && !m.ok ? ' 오닐 기준은 원래 엄격해서, 시장이 조정 중일 때는 거의 걸리지 않습니다.' : ''} 아래 '한 가지만 못 맞춘 종목'을 함께 보세요.</p>`)
+    + (near.length ? `<details class="csnear"${rows.length < 5 ? ' open' : ''}><summary>한 가지만 못 맞춘 종목 ${near.length}개 · 빨간 글자가 못 맞춘 항목</summary><div class="ftbl"><table class="tbl stbl scr cs">${head}<tbody>${near.slice(0, 60).map(x => csRow(x.r, mkt, cur, held, x.ck)).join('')}</tbody></table></div></details>` : '')
+    + `<details class="fhelp cshelp"><summary>CAN SLIM 점수표 읽는 법</summary>
+      <p><b>C</b> 최근 분기 순이익과 매출이 1년 전 같은 분기보다 각각 25% 이상 늘었는지. 오닐은 주당순이익(EPS)을 보지만 여기선 지배주주 순이익으로 대신함(자사주 매입 효과는 빠짐).</p>
+      <p><b>A</b> 연간 순이익이 해마다 25% 이상 늘었는지(미국 최근 3년, 한국 최근 2년치 비교 가능) + ROE 17% 이상.</p>
+      <p><b>N</b> 신제품·새 경영진 같은 '새로운 것'은 숫자로 못 걸러서, 오닐이 매수 위치로 본 '52주 고점에서 15% 안'만 확인. 새로운 것은 종목을 눌러 직접 확인.</p>
+      <p><b>S</b> 최근 10일 평균 거래량이 50일 평균 이상인지. 오닐은 돌파하는 날 거래량이 평소보다 40~50% 이상 늘기를 봄.</p>
+      <p><b>L</b> 상대강도: 최근 3개월 수익률에 2배 가중을 둔 1년 수익률을 같은 시장 안에서 1~99로 순위 매김(IBD 상대강도 등급을 흉내 낸 근사치). 80 이상 = 상위 20%.</p>
+      <p><b>I</b> 기관 보유 변화는 무료 데이터가 없어, IBD의 매집·분산 등급처럼 최근 50일 동안 오른 날 거래량 합이 내린 날보다 많은지(1배 이상)로 대신함.</p>
+      <p><b>M</b> 종목이 아니라 시장 전체. 지수가 반등 확인일(FTD) 뒤이거나 50·200일선 위면 상승, 아니면 조정 중. 오닐은 조정 중엔 새로 사지 않음.</p>
+      <p>오닐의 매도 규칙(산 값에서 7~8% 빠지면 손절)과 신고가 매수는 우리 규칙·버핏 원칙과 다릅니다. 이 프리셋은 후보를 보는 용도이고, 실제 매수는 12/31 안건으로만 다룹니다.</p></details>`;
+}
 function renderFind() {
   const box = $('#findBody'); if (!box) return;
   if (!SC) { box.innerHTML = '<p class="sub">종목 데이터를 불러오는 중…</p>'; loadScreen(); return; }
@@ -2358,7 +2413,7 @@ function renderFind() {
   const made = SC.made ? new Date(SC.made).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
   const held = new Set(paper().filter(p => !p.xd).map(p => p.mkt + ':' + p.c));
   const cur = mkt === 'US' ? 'USD' : 'KRW';
-  const nOn = SP.fields.filter(d => fin(fst.f[d.id])).length;
+  const nOn = SP.fields.filter(d => fin(fst.f[d.id])).length, isCS = fst.preset === 'canslim';
   box.innerHTML = `
   <div class="fbar2">
     <div class="seg" role="tablist">${['US', 'KR'].map(m => `<button type="button" role="tab" data-mkt="${m}" aria-selected="${m === mkt}">${m === 'US' ? '미국' : '한국'}</button>`).join('')}</div>
@@ -2380,14 +2435,7 @@ function renderFind() {
   </details>
   <div class="fres"><b>${rows.length}개</b> <span class="sub">/ ${all.length}</span>
     <select data-sort aria-label="정렬">${Object.entries(SP.sorts).map(([k, n]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-  <div class="ftbl"><table class="tbl stbl scr"><thead><tr><th>종목</th><th>현재가</th><th>PER</th><th>PBR</th><th>ROE</th><th>순이익↑</th><th>매출↑</th><th>부채</th><th>배당</th><th></th></tr></thead><tbody>
-  ${rows.slice(0, 150).map(r => `<tr>
-    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
-    <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
-    <td class="n" data-l="PER">${vtxt(r.per, '')}</td><td class="n" data-l="PBR">${vtxt(r.pbr, '', 2)}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
-    <td class="n" data-l="순이익↑">${nigTxt(r)}</td><td class="n" data-l="매출↑">${vtxt(r.revg, '%')}</td><td class="n" data-l="부채">${isFin(r) ? '<small>금융</small>' : vtxt(r.debt, '%', 0)}</td><td class="n" data-l="배당">${vtxt(r.dy, '%')}</td>
-    <td>${held.has(mkt + ':' + r.c) ? '<small class="sub">모의 보유</small>' : `<button type="button" class="mini" data-pbuy="${esc(r.c)}">모의 매수</button>`}</td></tr>`).join('')}
-  </tbody></table></div>
+  ${isCS ? csTable(rows, mkt, cur, held, all) : stdTable(rows, mkt, cur, held)}
   ${rows.length > 150 ? '<p class="sub">상위 150개만 표시. 조건을 좁혀 보세요.</p>' : ''}
   <p class="sub">출처: ${esc((SC.src || {})[mkt === 'US' ? 'us' : 'kr'] || '')}. 하루 2번(07:10·16:10) 갱신, 재무는 7일마다 새로 받습니다.</p>`;
   renderAuto(); renderPaper();

@@ -22,7 +22,10 @@ US_SECTORS = {
 }
 TS_TYPES = ["annualOperatingRevenue", "annualTotalRevenue", "annualNetIncomeCommonStockholders", "annualStockholdersEquity",
             "trailingOperatingRevenue", "trailingTotalRevenue", "trailingOperatingIncome", "trailingNetIncomeCommonStockholders",
-            "quarterlyStockholdersEquity", "quarterlyTotalLiabilitiesNetMinorityInterest", "annualTotalLiabilitiesNetMinorityInterest"]
+            "quarterlyStockholdersEquity", "quarterlyTotalLiabilitiesNetMinorityInterest", "annualTotalLiabilitiesNetMinorityInterest",
+            "quarterlyNetIncomeCommonStockholders", "quarterlyOperatingRevenue", "quarterlyTotalRevenue"]
+FUND_VER = 2  # 재무 캐시 형식 버전. 올리면 다음 수집 때 전부 새로 받음
+HIST_HOURS = 20  # 주가·거래량 지표 캐시 시간
 PRESETS = os.path.join(ROOT, "screen_presets.json")
 AUTO = os.path.join(ROOT, "data", "paper_auto.json")
 MARKET = os.path.join(ROOT, "data", "market.json")
@@ -81,6 +84,37 @@ def growth(series):
     return round((pow(v1 / v0, 1 / yrs) - 1) * 100, 1), round(yrs, 1), None
 
 
+def yoy_q(series):
+    """분기 시계열에서 최근 분기의 1년 전 같은 분기 대비 증가율(%). 1년 전이 적자거나 없으면 None."""
+    s = [(d, v) for d, v in series if v is not None]
+    if len(s) < 2:
+        return None, None
+    d1, v1 = s[-1]
+    base = next((v for d, v in s if months(d, d1) == 12), None)
+    if base is None:
+        return None, None
+    if base <= 0:
+        return None, ("turn" if v1 > 0 else "loss")
+    return rnd((v1 / base - 1) * 100, 1), None
+
+
+def yoy_min(series):
+    """연간 시계열(결산연도만)의 해마다 증가율 중 가장 낮은 값(%). 2개 해 이상 증가율이 있어야 함. 중간에 적자면 None."""
+    s = [v for _, v in series if v is not None]
+    if len(s) < 3 or any(v <= 0 for v in s[:-1]):
+        return None, len(s) - 1 if s else 0
+    return rnd(min((b / a - 1) * 100 for a, b in zip(s, s[1:])), 1), len(s) - 1
+
+
+def canslim_fund(ni_q, rev_q, ni_a):
+    """CAN SLIM C·A: 최근 분기 순이익·매출 증가율(1년 전 같은 분기 대비), 연간 순이익 해마다 최소 증가율.
+    오닐은 주당순이익(EPS)을 보지만 무료 데이터에서 분기 EPS를 안정적으로 못 받아 지배주주 순이익으로 대신함."""
+    qng, qn = yoy_q(ni_q)
+    qrg, _ = yoy_q(rev_q)
+    ang, an = yoy_min(ni_a)
+    return {"qng": qng, "qngn": qn, "qrg": qrg, "ang": ang, "angy": an}
+
+
 def metrics(ni, rev, op_ttm, rev_ttm, roes, roe_now, debt):
     """ni·rev: [(YYYY-MM, 값)] 결산연도들 + 마지막 TTM. roes: 결산연도별 ROE(%)."""
     out = {}
@@ -96,9 +130,11 @@ def metrics(ni, rev, op_ttm, rev_ttm, roes, roe_now, debt):
     return out
 
 
-def fresh(entry):
+def fresh(entry, hours=None):
     try:
-        return NOW - datetime.fromisoformat(entry["at"]) < timedelta(days=FUND_DAYS)
+        if hours is None and entry.get("v") != FUND_VER:
+            return False
+        return NOW - datetime.fromisoformat(entry["at"]) < (timedelta(hours=hours) if hours else timedelta(days=FUND_DAYS))
     except Exception:
         return False
 
@@ -159,7 +195,81 @@ def us_metrics(ser):
     roe_now = ni_now / eq_now * 100 if ni_now is not None and eq_now and eq_now > 0 else None
     li_now = li_q[-1][1] if li_q else ((g("annualTotalLiabilitiesNetMinorityInterest") or [[None, None]])[-1][1])
     debt = li_now / eq_now * 100 if li_now is not None and eq_now and eq_now > 0 else None
-    return metrics(ni, rev, op_t[0][1] if op_t else None, rev[-1][1] if rev_t and rev else None, roes, roe_now, debt)
+    m = metrics(ni, rev, op_t[0][1] if op_t else None, rev[-1][1] if rev_t and rev else None, roes, roe_now, debt)
+    m.update(canslim_fund(g("quarterlyNetIncomeCommonStockholders"), g("quarterlyOperatingRevenue") or g("quarterlyTotalRevenue"), ni_a))
+    return m
+
+
+# ---------------- 주가·거래량 지표 (CAN SLIM N·S·L·I) ----------------
+def hist_metrics(c, v):
+    """c·v: 오래된 순 종가·거래량(약 1년).
+    rsr: 오닐 IBD 상대강도 근사 = 최근 3개월 수익률 ×0.4 + 6·9·12개월 수익률 ×0.2씩 (%). 순위(rs)는 나중에 시장별로 매김.
+    vr: 최근 10일 평균 거래량 ÷ 50일 평균. ud: 최근 50일 중 오른 날 거래량 합 ÷ 내린 날 거래량 합(매집·분산)."""
+    pts = [(a, b) for a, b in zip(c, v) if a]
+    if len(pts) < 130:
+        return {}
+    c = [a for a, _ in pts]; v = [b or 0 for _, b in pts]
+    def r(n):
+        return c[-1] / c[max(0, len(c) - 1 - n)] - 1
+    rsr = (0.4 * r(63) + 0.2 * r(126) + 0.2 * r(189) + 0.2 * r(252)) * 100
+    v50 = v[-50:]; v10 = v[-10:]
+    a50 = sum(v50) / len(v50) if v50 else 0
+    up = sum(v[i] for i in range(len(c) - 50, len(c)) if c[i] > c[i - 1])
+    dn = sum(v[i] for i in range(len(c) - 50, len(c)) if c[i] < c[i - 1])
+    return {"rsr": rnd(rsr, 1), "vr": rnd(sum(v10) / len(v10) / a50, 2) if a50 else None, "ud": rnd(up / dn, 2) if dn else None,
+            "w52": rnd(r(252) * 100, 1)}
+
+
+def us_hist(sym):
+    d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=1y&interval=1d", tries=2)["chart"]["result"][0]
+    q = d["indicators"]["quote"][0]
+    return hist_metrics(q.get("close") or [], q.get("volume") or [])
+
+
+def kr_hist(code):
+    rows = []
+    for page in range(1, 6):  # 한 쪽 60거래일, 5쪽 = 약 300거래일
+        d = get(f"https://m.stock.naver.com/api/stock/{code}/price?pageSize=60&page={page}", tries=2)
+        if not d:
+            break
+        rows += d
+        if len(d) < 60:
+            break
+    rows = sorted(rows, key=lambda x: x["localTradedAt"])
+    return hist_metrics([num(x.get("closePrice")) for x in rows], [x.get("accumulatedTradingVolume") for x in rows])
+
+
+def add_hist(side, rows, key, fn, cache, errors):
+    """주가·거래량 지표를 붙임. 20시간 캐시."""
+    hc = cache.setdefault("hist_" + side, {})
+    need = [r[key] for r in rows if not fresh(hc.get(r[key], {}), HIST_HOURS)]
+    def job(k):
+        try:
+            m = fn(k)
+            with lock:
+                hc[k] = {"at": NOW.isoformat(timespec="seconds"), **m}
+        except Exception as e:
+            with lock:
+                errors.append(f"{side} {k} 주가: {e}"[:120])
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        list(ex.map(job, need))
+    for r in rows:
+        h = hc.get(r[key], {})
+        for k in ("rsr", "vr", "ud"):
+            r[k] = h.get(k)
+        if r.get("w52") is None:
+            r["w52"] = h.get("w52")
+    return len(need)
+
+
+def rank_rs(rows):
+    """CAN SLIM L: 상대강도 순위 1~99 (시장 안에서 rsr 백분위). 오닐 기준 80 이상."""
+    vals = sorted(r["rsr"] for r in rows if r.get("rsr") is not None)
+    n = len(vals)
+    import bisect
+    for r in rows:
+        x = r.get("rsr")
+        r["rs"] = max(1, min(99, round(bisect.bisect_left(vals, x) / (n - 1) * 98 + 1))) if x is not None and n > 1 else None
 
 
 # ---------------- 한국 ----------------
@@ -225,7 +335,9 @@ def kr_metrics(f):
     ni = join(f["a"]["ni"], ni_t); rev = join(f["a"]["rev"], rev_t)
     roes = [v for _, v in f["a"]["roe"] if v is not None]
     last = lambda s: next((v for _, v in reversed(s) if v is not None), None)
-    return metrics(ni, rev, op_t[1] if op_t else None, rev_t[1] if rev_t else None, roes, last(f["q"]["roe"]), last(f["q"]["debt"]))
+    m = metrics(ni, rev, op_t[1] if op_t else None, rev_t[1] if rev_t else None, roes, last(f["q"]["roe"]), last(f["q"]["debt"]))
+    m.update(canslim_fund(f["q"]["ni"], f["q"]["rev"], [x for x in f["a"]["ni"] if x[1] is not None]))
+    return m
 
 
 def derive(r):
@@ -270,6 +382,7 @@ SORT_KEY = {
     "roe": lambda r: -(r["roe"] if r.get("roe") is not None else -1e9), "nig": lambda r: -(r["nig"] if r.get("nig") is not None else -1e9),
     "revg": lambda r: -(r["revg"] if r.get("revg") is not None else -1e9), "dy": lambda r: -(r.get("dy") or -1),
     "peg": lambda r: r["peg"] if r.get("peg") is not None else 1e9,
+    "rs": lambda r: -(r["rs"] if r.get("rs") is not None else -1),
 }
 
 
@@ -370,7 +483,7 @@ def main():
             try:
                 m = us_metrics(us_fund(sym))
                 with lock:
-                    cache["us"][sym] = {"at": NOW.isoformat(timespec="seconds"), **m}
+                    cache["us"][sym] = {"at": NOW.isoformat(timespec="seconds"), "v": FUND_VER, **m}
             except Exception as e:
                 with lock:
                     out["errors"].append(f"us {sym}: {e}"[:120])
@@ -378,9 +491,10 @@ def main():
             list(ex.map(job, need))
         for sym, r in us.items():
             f = cache["us"].get(sym, {})
-            r.update({k: f.get(k) for k in ("roe", "roemin", "opm", "debt", "nig", "ngn", "revg", "yrs", "prof")})
+            r.update({k: f.get(k) for k in ("roe", "roemin", "opm", "debt", "nig", "ngn", "revg", "yrs", "prof", "qng", "qngn", "qrg", "ang", "angy")})
             out["us"].append(r)
-        print(f"screen us: {len(us)}종목, 재무 새로 {len(need)}건", file=sys.stderr)
+        nh = add_hist("us", out["us"], "c", us_hist, cache, out["errors"])
+        print(f"screen us: {len(us)}종목, 재무 새로 {len(need)}건, 주가 새로 {nh}건", file=sys.stderr)
     except Exception as e:
         out["errors"].append(f"us list: {e}"[:200])
 
@@ -405,7 +519,7 @@ def main():
             try:
                 m = kr_metrics(kr_fund(code))
                 with lock:
-                    cache["kr"][code] = {"at": NOW.isoformat(timespec="seconds"), **m}
+                    cache["kr"][code] = {"at": NOW.isoformat(timespec="seconds"), "v": FUND_VER, **m}
             except Exception as e:
                 with lock:
                     out["errors"].append(f"kr {code} 재무: {e}"[:120])
@@ -419,17 +533,19 @@ def main():
             r.update({"s": inds.get(i.get("ind"), "기타"), "per": i.get("per"), "fper": i.get("fper"),
                       "pbr": i.get("pbr"), "dy": i.get("dy"),
                       "hi": rnd((r["p"] / hi - 1) * 100, 1) if hi and r.get("p") else None})
-            r.update({k: f.get(k) for k in ("roe", "roemin", "opm", "debt", "nig", "ngn", "revg", "yrs", "prof")})
+            r.update({k: f.get(k) for k in ("roe", "roemin", "opm", "debt", "nig", "ngn", "revg", "yrs", "prof", "qng", "qngn", "qrg", "ang", "angy")})
             out["kr"].append(r)
-        print(f"screen kr: {len(kr)}종목, 재무 새로 {len(need)}건", file=sys.stderr)
+        nh = add_hist("kr", out["kr"], "c", kr_hist, cache, out["errors"])
+        print(f"screen kr: {len(kr)}종목, 재무 새로 {len(need)}건, 주가 새로 {nh}건", file=sys.stderr)
     except Exception as e:
         out["errors"].append(f"kr list: {e}"[:200])
 
     for side in ("us", "kr"):
         for r in out[side]:
             derive(r)
-    out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·최근 12개월)",
-                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무)"}
+        rank_rs(out[side])
+    out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·분기·최근 12개월) · Yahoo Finance 일봉 1년(상대강도·거래량)",
+                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일)"}
     if not out["us"] and not out["kr"]:
         print("screen: 수집 실패, 기존 파일 유지", file=sys.stderr)
         sys.exit(1)
