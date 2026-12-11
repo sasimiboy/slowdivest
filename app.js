@@ -127,7 +127,7 @@ async function copyText(t) {
 }
 
 // ---------- 라우팅 ----------
-const VIEWS = ['home', 'stock', 'mine', 'rules', 'find', 'paper'];
+const VIEWS = ['home', 'stock', 'mine', 'rules', 'read', 'find', 'paper'];
 const OLD = {market: 'home', signals: 'rules', portfolio: 'mine', check: 'rules', compare: 'rules', ours: 'rules', buffett: 'stock', judge: 'stock', gpt: 'stock'};
 let view = 'home';
 const curView = () => view;
@@ -139,6 +139,7 @@ function route() {
   $$('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + h));
   if (typeof mountBuy === 'function') mountBuy();
   if ((h === 'find' || h === 'paper') && typeof renderFind === 'function') renderFind();
+  if (h === 'read' && typeof renderRead === 'function') { renderRead(); if (READ_OPEN) return; }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
@@ -980,7 +981,7 @@ function renderBuffett() {
   const P = bzPortfolio(holds), tb = tally(P.bz);
   $('#bzPfScore').innerHTML = holds.length ? scoreBox('bz', '버핏 관점 통과', tallyTxt(tb), '서한 기준') : '';
   $('#bzPf').innerHTML = holds.length ? `<div class="col bz">${P.bz.map(o => row(o.s, o.t, o.d)).join('')}</div><h3 class="mt3">종목별</h3>${holdScoreTable(bzHold)}` : '<p class="sub">위에 보유 내역을 넣으면 점검합니다.</p>';
-  $('#bzRules').innerHTML = `<div class="col bz">${BZ_RULES.map(([k, v]) => info(k, v)).join('')}</div>`;
+  const br = $('#bzRules'); if (br) br.innerHTML = `<div class="col bz">${BZ_RULES.map(([k, v]) => info(k, v)).join('')}</div>`;
 }
 function renderBuffettBuy() {
   const type = draft.type, t = TYPES[type] || {}, bz = [];
@@ -1785,7 +1786,45 @@ function renderSig() {
     + `<li>적중 기록: 그 종목의 전체 기간에서 같은 신호가 확정된 뒤 20거래일 수익률의 방향이 맞은 비율. '평소'는 아무 날이나 샀을 때 20거래일 뒤 오른(내린) 비율이라, 이보다 높아야 의미가 있음.</li>`
     + `<li>연구 결과는 엇갈림: 이동평균 신호가 효과가 있었다는 연구(Brock·Lakonishok·LeBaron 1992)와, 데이터 맞춤을 걸러내면 1987년 이후 효과가 사라졌다는 연구(Sullivan·Timmermann·White 1999). 우리 규칙은 바꾸지 않음(12/31 점검 안건).</li></ul></details></div>`;
 }
-function renderHome() { if (!$('#home')) return; renderToday(); renderSig(); renderWatch(); renderJobs(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
+// ---------- 읽기 (버핏·시걸 정리, 판정에 안 씀) ----------
+let RD = null, rdLoading = false, READ_OPEN = '';
+async function loadRead() {
+  if (RD || rdLoading) return; rdLoading = true;
+  try { RD = await getJSON('reading.json'); } catch (e) { RD = {sources: []}; }
+  rdLoading = false; renderReread(); if (curView() === 'read') renderRead();
+}
+const rdAll = () => RD ? RD.sources.flatMap(s => s.themes.map(t => ({s, t}))) : [];
+// 날짜마다 다른 주제 하나 (한국 날짜 기준, 같은 날엔 같은 주제)
+function rdToday() {
+  const A = rdAll(); if (!A.length) return null;
+  const d = new Date(Date.now() + 9 * 3600e3), n = Math.floor(d.getTime() / 864e5);
+  return A[n % A.length];
+}
+function rdQuote(q, by) {
+  if (!q) return '';
+  return `<blockquote class="rdq">${q.ko ? `<p>${esc(q.ko)}</p>` : ''}${q.en ? `<p class="en">“${esc(q.en)}”</p>` : ''}<cite>${esc(by)}${q.y ? ` · ${q.y}년 서한` : ''}</cite></blockquote>`;
+}
+function renderReread() {
+  const box = $('#reread'); if (!box) return;
+  if (!RD) { box.innerHTML = ''; loadRead(); return; }
+  const x = rdToday(); if (!x) { box.innerHTML = ''; return; }
+  box.innerHTML = `<a class="panel rrcard" href="#read" data-rd="${esc(x.t.id)}"><span class="rrk">오늘 다시 읽기 · ${esc(x.s.title)}</span><b>${esc(x.t.t)}</b><span class="rrg">${esc(x.t.gist)}</span><span class="rrm">펼쳐 읽기 →</span></a>`;
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[data-rd]'); if (a) READ_OPEN = a.dataset.rd; });
+function renderRead() {
+  const box = $('#readBody'); if (!box) return;
+  if (!RD) { loadRead(); return; }
+  const today = rdToday();
+  const theme = (s, t) => `<details class="rdt" id="rd-${esc(t.id)}"${READ_OPEN === t.id ? ' open' : ''}><summary><span class="rdtt">${esc(t.t)}${today && today.t.id === t.id ? '<span class="rdtoday">오늘</span>' : ''}</span><span class="rdg">${esc(t.gist)}</span></summary>`
+    + `<div class="rdb"><ul>${t.pts.map(p => `<li>${esc(p)}</li>`).join('')}</ul>${rdQuote(t.q, s.by)}${t.rule ? `<p class="rdrule">우리 규칙과 연결: ${esc(t.rule)}</p>` : ''}</div></details>`;
+  box.innerHTML = RD.sources.map(s => `<section class="rds"><div class="sechead"><h2>${esc(s.title)}</h2><span class="sub">${esc(s.sub)}</span></div>`
+    + `<div class="panel rdp">${s.themes.map(t => theme(s, t)).join('')}`
+    + (s.years ? `<details class="rdt rdy"><summary><span class="rdtt">연도별 한 줄</span><span class="rdg">${s.years[0][0]}–${s.years[s.years.length - 1][0]}, 해마다 기억할 것</span></summary><div class="rdb"><dl class="rdyl">${s.years.map(([y, v]) => `<dt>${y}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></details>` : '')
+    + (s.checks ? `<details class="rdt rdy"><summary><span class="rdtt">확인이 필요한 부분</span><span class="rdg">강의 자막·정리 과정에서 불분명했던 수치</span></summary><div class="rdb"><ul>${s.checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></details>` : '')
+    + `<p class="sub rdnote">${esc(s.note)} 출처: <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url.replace(/^https?:\/\//, ''))}</a></p></div></section>`).join('');
+  if (READ_OPEN) { const el = document.getElementById('rd-' + READ_OPEN); READ_OPEN = ''; if (el) { el.open = true; setTimeout(() => el.scrollIntoView({block: 'start'}), 0); } }
+}
+function renderHome() { if (!$('#home')) return; renderToday(); renderSig(); renderWatch(); renderJobs(); renderReread(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
 
 // ---------- 종목 ----------
 let lens = store.get('sd.lens2', 'rep');

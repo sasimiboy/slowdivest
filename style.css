@@ -861,12 +861,12 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 @media (max-width:640px){
   .top{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(241,245,250,.96)}
   .top .bar{flex-wrap:nowrap;padding-block:8px}
-  .top nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;order:0;width:auto;max-width:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);border-radius:0;background:rgba(255,255,255,.97);box-shadow:0 -6px 20px -14px rgba(16,24,40,.25);overflow:visible}
+  .top nav#tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;order:0;width:auto;max-width:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);border-radius:0;background:rgba(255,255,255,.97);box-shadow:0 -6px 20px -14px rgba(16,24,40,.25);overflow:visible}
   .top nav#tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;margin:0 1px;border-radius:12px;font-size:11px;line-height:1.2;color:#6b7280;background:transparent;white-space:nowrap;min-width:0}
   .top nav#tabs a span{max-width:100%;overflow:hidden;text-overflow:clip}
   .top nav#tabs a[aria-current]{background:transparent;color:var(--ink);font-weight:600}
   .top nav#tabs a[aria-current] .ni{background:var(--ink);color:#fff}
-  .ni{display:block;width:40px;height:26px;padding:3px 0;border-radius:999px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
+  .ni{display:block;width:36px;height:26px;padding:3px 0;border-radius:999px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;box-sizing:border-box}
   body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
   .toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
   /* 화면 머리말 */
@@ -975,3 +975,31 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .sigminor summary{cursor:pointer;font-weight:600;font-size:14px}
 .sigvia{font-size:12px;color:var(--mute);padding:1px 7px;border:1px solid var(--line);border-radius:999px}
 .kcard .ks .kbasis{display:block;margin-top:3px;font-size:11.5px;color:#8a909b}
+/* 읽기 */
+.rrcard{display:flex;flex-direction:column;gap:4px;margin-top:18px;text-decoration:none;color:inherit;border-left:4px solid var(--dusk,#6b5ea8)}
+.rrcard:hover b{text-decoration:underline}
+.rrk{font-size:12.5px;color:var(--mute)}
+.rrcard b{font-size:16.5px;font-weight:600}
+.rrg{font-size:14.5px;line-height:1.5;color:#3d434c}
+.rrm{font-size:13px;color:var(--mute);margin-top:2px}
+.rds .rdp{padding:4px 16px 14px}
+.rdt{border-top:1px solid var(--line)}
+.rdt:first-child{border-top:0}
+.rdt>summary{cursor:pointer;list-style:none;display:flex;flex-direction:column;gap:3px;padding:14px 26px 14px 0;position:relative}
+.rdt>summary::-webkit-details-marker{display:none}
+.rdt>summary::after{content:"+";position:absolute;right:4px;top:13px;font-size:20px;color:var(--mute);line-height:1}
+.rdt[open]>summary::after{content:"−"}
+.rdtt{font-weight:600;font-size:16px}
+.rdg{font-size:14px;color:var(--mute);line-height:1.5}
+.rdtoday{display:inline-block;font-size:11px;font-weight:600;color:#fff;background:var(--dusk,#6b5ea8);border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:2px}
+.rdb{padding:0 0 16px}
+.rdb ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:7px;line-height:1.6;font-size:15px}
+.rdq{margin:14px 0 0;padding:12px 14px;background:var(--panel2,#f4f5f7);border-radius:10px}
+.rdq p{margin:0 0 4px;line-height:1.55}
+.rdq .en{font-size:13.5px;color:#5b6270;font-style:italic}
+.rdq cite{font-size:12.5px;color:var(--mute);font-style:normal}
+.rdrule{margin:10px 0 0;font-size:13.5px;color:#5b6270}
+.rdyl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;font-size:14.5px;line-height:1.55}
+.rdyl dt{font-weight:600;color:#5b6270;font-variant-numeric:tabular-nums}
+.rdyl dd{margin:0}
+.rdnote{margin:12px 0 0;font-size:12.5px;overflow-wrap:anywhere}

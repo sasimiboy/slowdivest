@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261211j">
+<link rel="stylesheet" href="style.css?v=20261211k">
 </head>
 <body>
 <header class="top">
@@ -22,6 +22,7 @@
       <a href="#stock"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8M15 8h5v5"/></svg><span>종목</span></a>
       <a href="#mine"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H18a1 1 0 0 1 1 1v2M3 7.5V18a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-3M3 7.5A2.5 2.5 0 0 0 5.5 10H20v6h-4a2 2 0 0 1 0-4h4"/></svg><span>자산</span></a>
       <a href="#rules"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5ZM4 19a2 2 0 0 1 2-2h13M8 7h7"/></svg><span>원칙</span></a>
+      <a href="#read"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4.5 4 4.5v14c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-14c-4 0-6.5.5-8 2ZM12 6.5v14"/></svg><span>읽기</span></a>
       <a href="#find"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.3-4.3M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM10.5 7.5v6M7.5 10.5h6"/></svg><span>발굴</span></a>
       <a href="#paper"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></svg><span>모의투자</span></a>
     </nav>
@@ -67,6 +68,8 @@
     <div id="sigBox"></div>
 
     <div id="mood"></div>
+
+    <div id="reread"></div>
 
     <div class="sechead"><h2>관심 종목</h2><span class="sub">보유 · 추적 종목. 누르면 자세히</span></div>
     <div class="wgrid" id="watch"></div>
@@ -190,6 +193,13 @@
 </section>
 
 <!-- 원칙 -->
+<!-- 읽기 -->
+<section id="read" class="band view" hidden>
+  <div class="wrap">
+    <div class="hello"><h1>읽기</h1><p class="sub">규칙의 근거를 가끔 다시 읽는 곳입니다. 여기 내용은 판정에 쓰이지 않고, 규칙은 12/31에만 바꿉니다.</p></div>
+    <div id="readBody"><p class="sub">불러오는 중…</p></div>
+  </div>
+</section>
 <!-- 발굴 -->
 <section id="find" class="band view" hidden>
   <div class="wrap">
@@ -239,10 +249,8 @@
       </div>
     </div>
     <div id="rTxt" hidden>
-      <div class="grid2">
-        <div class="panel lens-us"><h3 class="bh"><i class="ld us"></i>우리 규칙</h3><div id="usRules"></div></div>
-        <div class="panel lens-bz"><h3 class="bh"><i class="ld bz"></i>버핏 원칙 (주주서한 1977–2025)</h3><div id="bzRules"></div></div>
-      </div>
+      <div class="panel lens-us"><h3 class="bh"><i class="ld us"></i>우리 규칙</h3><div id="usRules"></div></div>
+      <p class="sub mt3">버핏 주주서한과 시걸 『주식에 장기투자하라』 정리는 <a href="#read">읽기</a> 탭으로 옮겼습니다. 규칙의 근거로 가끔 다시 읽는 곳입니다.</p>
     </div>
     <div id="rCmp" hidden>
       <p class="lensnote">관점별 원칙을 나란히 놓기만 합니다. 어떤 판정에도 쓰이지 않습니다.</p>
@@ -305,6 +313,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261211j"></script>
+<script src="app.js?v=20261211k"></script>
 </body>
 </html>
