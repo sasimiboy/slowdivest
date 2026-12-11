@@ -1,0 +1,95 @@
+{
+  "symbol": "MAR",
+  "label": "Marriott International",
+  "asof": "2026-12-11",
+  "by": "Claude (GitHub Actions)",
+  "src": {
+    "q3": {"t": "Marriott 2026년 3분기 실적 발표", "u": "https://finviz.com/news/413000/marriott-international-reports-third-quarter-2026-results", "d": "2026-11-02"},
+    "q3d": {"t": "Hotel Dive: 메리어트 3분기 실적", "u": "https://www.hoteldive.com/news/marriott-q3-2026-earnings/873422/", "d": "2026-11"},
+    "y27": {"t": "citybiz: 2027 예비 RevPAR 3.5~4.5%", "u": "https://www.citybiz.co/?p=927948", "d": "2026-11"},
+    "cfo": {"t": "Hospitality Net: CFO 리니 오버그 은퇴, 젠 메이슨 승계", "u": "https://www.hospitalitynet.org/news/4128161.html", "d": "2025-07-14"},
+    "card": {"t": "Skift: 카드 수수료 약 35% 증가 예상", "u": "https://skift.com/2026/02/10/marriott-plans-new-credit-card-deals-sees-surge-in-fee-revenue/", "d": "2026-02-10"},
+    "cards": {"t": "AwardWallet: 메리어트 카드 7종, 발행사 2곳", "u": "https://awardwallet.com/blog/marriott-bonvoy-credit-card-options", "d": "2026"},
+    "hlt": {"t": "Hotel Dive: 힐튼 3분기 RevPAR 가이던스 상향", "u": "https://www.hoteldive.com/news/hilton-raises-full-year-revpar-outlook-after-strong-q3/872934/", "d": "2026-10"},
+    "h": {"t": "Hotel Dive: 하얏트 3분기 실적", "u": "https://www.hoteldive.com/news/hyatt-q3-2026-earnings/873205/", "d": "2026-11"},
+    "supply": {"t": "CoStar: 미국 호텔 예측 가정 (공급 증가율)", "u": "https://www.costar.com/products/str-benchmark/resources/data-insights-blog/us-hotel-forecast-assumptions-august-2026", "d": "2026-08"},
+    "fed": {"t": "연준 FOMC 성명 (0.25%p 인상)", "u": "https://federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm", "d": "2026-12-09"},
+    "jobs": {"t": "Fox Business: 11월 고용 −6천 명", "u": "https://foxbusiness.com/economy/us-jobs-report-november-2026", "d": "2026-12-05"},
+    "breach": {"t": "일리노이 검찰총장: 스타우드 유출 $5,200만 합의", "u": "https://illinoisattorneygeneral.gov/news/story/attorney-general-raoul-announces-52-million-settlement-agreement-with-marriott-for-data-breach-of-starwood-reservation-database", "d": "2024-10-09"}
+  },
+  "segments": [
+    {"name": "프랜차이즈 수수료 (카드 수수료 포함)", "val": "$1,007M", "share": 0.662, "period": "2026년 3분기", "note": "총수수료 $1,522M 중, 전년 대비 +15%", "src": ["q3"]},
+    {"name": "기본 운영 수수료", "val": "$334M", "share": 0.219, "period": "2026년 3분기", "note": "총수수료 중, +6%", "src": ["q3"]},
+    {"name": "인센티브 운영 수수료", "val": "$181M", "share": 0.119, "period": "2026년 3분기", "note": "총수수료 중, +22%. 호텔 이익 연동", "src": ["q3"]}
+  ],
+  "competitors": [
+    {"name": "힐튼", "area": "글로벌 호텔 브랜드·프랜차이즈", "note": "3분기 RevPAR +5.8%, 2026 가이던스 4.0~4.5%", "src": ["hlt"]},
+    {"name": "하얏트", "area": "럭셔리·라이프스타일 호텔", "note": "3분기 RevPAR +7.2%, 2026 가이던스 5.0~5.5%", "src": ["h"]},
+    {"name": "IHG", "area": "글로벌 호텔 브랜드", "note": "실적 수치는 이번 조사에서 확인하지 않음", "src": []}
+  ],
+  "trends": [
+    {"t": "미국 수요 재가속과 월드컵 효과", "d": "3분기 미국·캐나다 RevPAR +7.4%, 럭셔리 +12%", "src": ["q3d"]},
+    {"t": "미국 호텔 공급 정체", "d": "공급 증가 2026년 0.4%, 2027년 0.6%. 착공 12년 만에 최저", "src": ["supply"]},
+    {"t": "2027년 RevPAR 감속", "d": "회사 예비 전망 3.5~4.5% (2026년 4.5~5.0%)", "src": ["y27"]},
+    {"t": "카드 로열티 단가 인상", "d": "2026년 제휴 카드 수수료 약 35% 증가 예상", "src": ["card"]},
+    {"t": "금리 인상 재개", "d": "연준 2026-12-09 기준금리 4.00~4.25%로 인상", "src": ["fed"]}
+  ],
+  "swot": {
+    "s": [
+      {"t": "사상 최대 파이프라인 63.4만 실, 순객실 +4.6%", "src": ["q3"]},
+      {"t": "Bonvoy 회원 약 3.09억 명", "src": ["q3d"]},
+      {"t": "수수료 기반 모델, 3분기 총수수료 +14%", "src": ["q3"]}
+    ],
+    "w": [
+      {"t": "자기자본 음수, 환원($48억+)이 잉여현금흐름보다 큼", "src": ["q3"]},
+      {"t": "중화권 −0.8%, 중동·아프리카 −5.3% RevPAR", "src": ["q3"]}
+    ],
+    "o": [
+      {"t": "아시아태평양(중국 제외) RevPAR +9.7%, 럭셔리 개관", "src": ["q3"]},
+      {"t": "공급 정체 속 전환 계약 확대", "src": ["q3d", "supply"]}
+    ],
+    "t": [
+      {"t": "연준 금리 인상 재개", "src": ["fed"]},
+      {"t": "미국 11월 고용 감소", "src": ["jobs"]},
+      {"t": "2027년 RevPAR 감속과 월드컵 기저", "src": ["y27"]}
+    ]
+  },
+  "checks": {
+    "g1": {"hit": false, "ev": "경영진·이사회 개인 대상 진행 중 조사는 찾지 못함. 스타우드 유출 건은 2024년 합의로 종결(20년간 보안 평가 의무)", "src": ["breach"]},
+    "g2": {"hit": null, "ev": "최근 10-Q 내부통제 항목을 이번에 직접 읽지 못함", "src": []},
+    "g4": {"hit": true, "ev": "CFO가 2026-04-01 리니 오버그에서 젠 메이슨으로 교체(계획된 내부 승계). CEO는 유지", "src": ["cfo", "q3d"]},
+    "g5": {"hit": null, "ev": "메리어트 가문 의결권 지분율을 이번에 확인하지 못함. 차등의결권 구조는 찾지 못함", "src": []},
+    "c1": {"hit": true, "ev": "Bonvoy 회원 약 3.09억 명, 파이프라인 63.4만 실 사상 최대", "src": ["q3d", "q3"]},
+    "c2": {"hit": true, "ev": "호텔 수와 로열티 회원이 서로를 끌어들이는 양면 네트워크", "src": ["q3d"]},
+    "c4": {"hit": true, "ev": "카드 재계약으로 로열티 단가 인상, 중저가·전환 브랜드 확대", "src": ["card", "q3d"]},
+    "c5": {"hit": true, "ev": "호텔 소유주가 글로벌 예약·로열티망을 직접 대체하기 어려움 (판단, 직접 근거는 규모 수치)", "src": ["q3"]},
+    "r1": {"hit": false, "ev": "수익원이 프랜차이즈·운영·인센티브·카드로 나뉘고 브랜드 30개 이상", "src": ["q3"]},
+    "r2": {"hit": null, "ev": "10-K 고객(소유주) 집중도 문구를 이번에 확인하지 못함", "src": []},
+    "r3": {"hit": null, "ev": "주요 시장의 새 영업 제한은 찾지 못했으나 체계적으로 확인하지 않음", "src": []},
+    "r4": {"hit": false, "ev": "실물 공급망 의존이 작음. 카드 발행사는 2곳(아멕스·체이스)", "src": ["cards"]},
+    "r5": {"hit": false, "ev": "2026년 진행 중 대형 규제·소송은 검색에서 찾지 못함 (10-Q 원문 미확인)", "src": ["breach"]}
+  },
+  "buffett": {
+    "asof": "2026-12-11",
+    "by": "Claude (주주서한 원칙 기준, 사람 검토 전)",
+    "summary": "사업은 서한 원칙에 잘 맞는다. 자본을 거의 쓰지 않고 브랜드와 네트워크로 돈을 번다. 걸리는 것은 가격이다. 이익수익률이 국채 금리보다 낮고, 환원 일부를 차입으로 하는 점도 짚어 볼 대목이다.",
+    "needs": [
+      "키머니·대출을 포함한 실제 투자 지출을 뺀 오너 이익",
+      "2027년 정식 가이던스와 RevPAR 감속 폭",
+      "카드 수수료 증가 중 일회성 재계약 몫과 지속 성장 몫의 구분"
+    ],
+    "points": [
+      {"k": "능력 범위", "s": "fit", "view": "호텔 간판과 예약망을 빌려주고 객실 매출의 일정 비율을 받는 단순한 구조다. RevPAR와 객실 수로 설명된다", "letters": [1996], "facts": ["q3"]},
+      {"k": "해자", "s": "fit", "view": "회원 3.09억 명과 최대 파이프라인은 서로를 강화하는 해자다. 서한은 해자가 매년 넓어졌는지로 성과를 보라고 했다", "letters": [1986, 2007], "facts": ["q3", "q3d"]},
+      {"k": "자본 효율", "s": "fit", "view": "성장에 자본이 거의 들지 않는 사업은 서한이 높게 평가한 유형이다(시즈캔디 사례). 호텔 건물은 소유주가 짓는다", "letters": [2007], "facts": ["q3"]},
+      {"k": "부채와 환원", "s": "concern", "view": "자사주 매입이 잉여현금흐름보다 커서 차입으로 일부를 메운다. 서한은 내재가치보다 낮은 가격일 때만 자사주 매입이 주주에게 이롭다고 봤다. 지금 가격이 그 조건에 맞는지는 의문이다", "letters": [1984, 2011], "facts": ["q3"]},
+      {"k": "가격", "s": "concern", "view": "후행 이익수익률 약 2.4%로 10년물 국채(4.93%)보다 낮다. 서한의 기준은 훌륭한 사업을 적정 가격에 사는 것이다", "letters": [1989, 2021], "facts": ["fed"]}
+    ],
+    "questions": [
+      "10년 뒤에도 소유주들이 메리어트 간판과 예약망에 같은 수수료를 낼까?",
+      "차입으로 하는 자사주 매입이 내재가치보다 낮은 가격에서 이뤄지고 있나?",
+      "경기 침체에서 인센티브 수수료가 사라져도 오너 이익은 얼마나 남나?",
+      "이익수익률이 국채 금리보다 낮은 가격을 성장으로 정당화할 수 있나?"
+    ]
+  }
+}
