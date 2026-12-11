@@ -1,0 +1,39 @@
+name: 장중 시세
+
+on:
+  schedule:
+    - cron: "*/30 0-6 * * 1-5"    # 국내장 09:00~15:30 KST (30분마다, GitHub 사정으로 늦어질 수 있음)
+    - cron: "*/30 14-21 * * 1-5"  # 미국장 23:30~06:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 현재가 수집
+        run: python3 scripts/fetch_live.py
+      - name: 커밋
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/live.json
+          git diff --cached --quiet && { echo "변경 없음"; exit 0; }
+          git commit -m "장중 시세 $(TZ=Asia/Seoul date +'%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          exit 1

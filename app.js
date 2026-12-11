@@ -153,9 +153,12 @@ async function load() {
   try { M = await getJSON('data/market.json'); } catch (e) { M = null; }
   try { F = await getJSON('data/fund.json'); } catch (e) { F = null; }
   try { FL = await getJSON('data/flows.json'); } catch (e) { FL = null; }
+  await loadLive();
   syncHoldValues();
   renderAll();
 }
+// 페이지를 열어 둔 동안 5분마다 현재가만 다시 받아 자산 화면을 갱신
+setInterval(async () => { if (document.hidden || !M) return; await loadLive(); syncHoldValues(); if (curView() === 'mine') renderHolds(); }, 300000);
 function renderAll() {
   renderHome(); renderStocks(); renderHolds();
   renderOurs(); renderBuffett(); renderCompare();
@@ -261,9 +264,37 @@ const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], i
 const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/, '');
 const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
 // 수량·평균단가가 있으면 시세로 평가액과 손익을 계산한다. 달러 종목 손익률은 달러 기준(환율 효과 제외)
-const fxNow = () => { const a = M && M.symbols && M.symbols['KRW=X']; return a && fin(a.last) ? a.last : null; };
+// 장중 시세: data/live.json(Actions가 장중 30분마다 수집) + 업비트(브라우저에서 직접). 일봉(market.json)보다 새것이면 덮어쓴다
+let LV = {}, LVat = '';
+function qt(sym) {
+  const a = M && M.symbols && M.symbols[sym], l = LV[sym];
+  if (l && fin(l.p) && (!a || (l.t || '').slice(0, 10) >= (a.asof || ''))) return {last: l.p, chg: l.chg, asof: (l.t || '').slice(0, 10), t: l.t, st: l.st, tz: l.tz || '', src: l.src, currency: a ? a.currency : (sym.startsWith('KRW-') ? 'KRW' : '')};
+  return a ? {last: a.last, chg: a.chg_pct, asof: a.asof, t: a.asof, st: 'CLOSE', tz: '', src: 'day', currency: a.currency} : null;
+}
+async function loadLive() {
+  const tasks = [];
+  tasks.push((async () => {
+    let d = null;
+    try { const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/data/live.json?t=${Date.now()}`, {cache: 'no-store'}); if (r.ok) d = await r.json(); } catch (e) {}
+    if (!d) try { d = await getJSON('data/live.json'); } catch (e) {}
+    if (d && d.q) { Object.assign(LV, d.q); LVat = d.at || ''; }
+  })());
+  const coins = [...new Set([...holds, ...holds2].map(h => h.symbol).filter(x => x && x.startsWith('KRW-')).concat(Object.keys((M && M.symbols) || {}).filter(x => x.startsWith('KRW-'))))];
+  if (coins.length) tasks.push((async () => {
+    try {
+      const r = await fetch('https://api.upbit.com/v1/ticker?markets=' + coins.join(','));
+      if (!r.ok) return;
+      (await r.json()).forEach(x => {
+        const d = new Date(x.trade_timestamp + 9 * 3600e3).toISOString();
+        LV[x.market] = {p: x.trade_price, prev: x.prev_closing_price, chg: Math.round(x.signed_change_rate * 10000) / 100, t: d.slice(0, 10) + ' ' + d.slice(11, 16), st: 'OPEN', src: 'upbit'};
+      });
+    } catch (e) {}
+  })());
+  await Promise.all(tasks);
+}
+const fxNow = () => { const a = qt('KRW=X'); return a && fin(a.last) ? a.last : null; };
 function holdCalc(h) {
-  const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, a = M && h.symbol && M.symbols[h.symbol];
+  const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, a = M && h.symbol && qt(h.symbol);
   // 원화로 기록한 해외주식(예: KB 해외직투 원화 평단): 달러 시세 × 환율로 원화 평가
   const xw = !usd && a && a.currency === 'USD';
   const live = q > 0 && a && fin(a.last) && (!(usd || xw) || fx);
@@ -278,7 +309,7 @@ function syncHoldValues() {
   for (const [k, list] of [['sd.holds', holds], ['sd.holds2', holds2]]) {
     let ch = false;
     list.forEach(h => { const c = holdCalc(h); if (c.live && Math.round(c.v) !== +h.value) { h.value = Math.round(c.v); ch = true; } });
-    if (ch) store.set(k, list);
+    if (ch) { const vp = typeof Vault !== 'undefined' && Vault.applying; try { if (typeof Vault !== 'undefined') Vault.applying = true; store.set(k, list); } finally { if (typeof Vault !== 'undefined') Vault.applying = vp; } }  // 시세로 다시 계산되는 값이라 동기화 커밋은 하지 않음
   }
 }
 const plCls = x => x > 0 ? 'up' : x < 0 ? 'dn' : 'eq';
@@ -304,15 +335,19 @@ function renderHolds() {
   const plLine = s => s.pct == null ? '<span class="pl eq">원금 미입력</span>' : `<span class="pl ${plCls(s.pl)}">${esc(plWon(s.pl))} (${esc(plPct(s.pct))})</span>`;
   // 오늘 손익: 시세가 붙은 종목의 전일 대비 (달러 종목은 환율 변동 제외)
   let td = 0, tdBase = 0;
-  holds.forEach(h => { const a = M && h.symbol && M.symbols[h.symbol], c = holdCalc(h); if (c.live && a && fin(a.chg_pct)) { const p = c.v / (1 + a.chg_pct / 100); td += c.v - p; tdBase += p; } });
+  const basis = {};
+  holds.forEach(h => { const a = h.symbol && qt(h.symbol), c = holdCalc(h); if (c.live && a && fin(a.chg)) { const p = c.v / (1 + a.chg / 100); td += c.v - p; tdBase += p;
+    const g = h.symbol.startsWith('KRW-') ? '코인' : /\.(KS|KQ)$/.test(h.symbol) ? '국내' : '미국'; if (!basis[g] || (a.t || '') > basis[g].t) basis[g] = a; } });
+  const bTxt = ['국내', '미국', '코인'].filter(g => basis[g]).map(g => { const a = basis[g], t = String(a.t || ''), md = t.slice(5, 10).replace('-', '/').replace(/^0/, ''), hm = t.slice(11, 16);
+    return `${g} ${md}${hm ? ' ' + hm : ''}${g === '미국' && hm ? '(뉴욕)' : ''} ${a.st === 'OPEN' ? (g === '코인' ? '' : '장중') : '종가'}`.trim(); }).join(' · ');
   const arr = x => x > 0 ? '↑' : x < 0 ? '↓' : '';
   const kc = (l, v, sub, cls) => `<div class="kcard"><span class="kl">${l}</span><b class="kv ${cls || ''}">${v}</b><span class="ks">${sub}</span></div>`;
   $('#pfMix').innerHTML = holds.length ? `<div class="kgrid">`
     + kc('총 평가액', esc(won(total)), `${keys.length}개 계좌 · ${holds.length}개 항목`)
     + kc('원금', P.c ? esc(won(P.c)) : '—', P.c ? `현금 제외${P.miss ? ` · 미입력 ${P.miss}개 제외` : ''}` : '수량·평균단가를 넣으면 계산')
     + kc('총 손익', P.c ? esc(plWon(P.pl)) : '—', P.c ? `<em class="pl ${plCls(P.pl)}">${arr(P.pl)} ${esc(plPct(P.pct))}</em> 원금 대비` : '', P.c ? 'pl ' + plCls(P.pl) : '')
-    + kc('오늘 손익', tdBase ? esc(plWon(td)) : '—', tdBase ? `<em class="pl ${plCls(td)}">${arr(td)} ${esc(plPct(td / tdBase * 100))}</em> 전일 대비` : '시세 대기', tdBase ? 'pl ' + plCls(td) : '')
-    + `</div><p class="knote">달러 종목 수익률은 달러 기준(환율 효과 제외) · 시세 ${esc(M ? M.generated_at : '')} 수집</p>`
+    + kc('오늘 손익', tdBase ? esc(plWon(td)) : '—', tdBase ? `<em class="pl ${plCls(td)}">${arr(td)} ${esc(plPct(td / tdBase * 100))}</em> 전일 대비<span class="kbasis">${esc(bTxt)}</span>` : '시세 대기', tdBase ? 'pl ' + plCls(td) : '')
+    + `</div><p class="knote">달러 종목 수익률은 달러 기준(환율 효과 제외) · 일봉 ${esc(M ? M.generated_at : '')} 수집${LVat ? ` · 장중 시세 ${esc(LVat)} KST 수집` : ''} · 코인은 업비트 실시간</p>`
     + `<div class="mixbar">${g.map(([n, v, c]) => `<i style="width:${v}%;background:${c}" title="${esc(n)} ${v.toFixed(1)}%"></i>`).join('')}</div><div class="legend">${g.filter(x => x[1] > 0).map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} <b>${v.toFixed(1)}%</b></span>`).join('')}</div>`
     + `<div class="acctchips">${keys.map(k => `<a class="acctchip" href="#acct-${esc(k)}" data-acct="${esc(k)}"><span>${esc(k)}</span><b>${esc(won(sum(k)))}</b><i>${(sum(k) / total * 100).toFixed(1)}%</i></a>`).join('')}</div>` : '';
   if (!holds.length) { $('#holdTable').innerHTML = '<div class="emptyc"><b>보유 내역이 없습니다</b><p class="sub">보유 추가 또는 파일 불러오기로 넣습니다.</p></div>'; return; }
