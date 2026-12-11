@@ -975,3 +975,15 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .sigminor summary{cursor:pointer;font-weight:600;font-size:14px}
 .sigvia{font-size:12px;color:var(--mute);padding:1px 7px;border:1px solid var(--line);border-radius:999px}
 .kcard .ks .kbasis{display:block;margin-top:3px;font-size:11.5px;color:#8a909b}
+/* 유튜브 새 영상 */
+.ytlist{list-style:none;margin:0;padding:0}
+.yti{border-top:1px solid var(--line)}
+.yti:first-child{border-top:0}
+.yti a{display:flex;flex-direction:column;gap:3px;padding:10px 2px;color:inherit;text-decoration:none}
+.yti a:hover .ytt{text-decoration:underline}
+.ytt{font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.ytnew{display:inline-block;font-size:11px;font-weight:600;color:#fff;background:#d6336c;border-radius:4px;padding:1px 5px;margin-right:6px;vertical-align:1px}
+.ytmm{font-size:12.5px;color:#b45309}
+.ytmore{margin-top:8px}
+.ytmore summary{cursor:pointer;font-size:13.5px;color:var(--mute);padding:6px 0}
+.ytnote{margin:10px 0 0;font-size:12.5px}

@@ -1785,7 +1785,61 @@ function renderSig() {
     + `<li>적중 기록: 그 종목의 전체 기간에서 같은 신호가 확정된 뒤 20거래일 수익률의 방향이 맞은 비율. '평소'는 아무 날이나 샀을 때 20거래일 뒤 오른(내린) 비율이라, 이보다 높아야 의미가 있음.</li>`
     + `<li>연구 결과는 엇갈림: 이동평균 신호가 효과가 있었다는 연구(Brock·Lakonishok·LeBaron 1992)와, 데이터 맞춤을 걸러내면 1987년 이후 효과가 사라졌다는 연구(Sullivan·Timmermann·White 1999). 우리 규칙은 바꾸지 않음(12/31 점검 안건).</li></ul></details></div>`;
 }
-function renderHome() { if (!$('#home')) return; renderToday(); renderSig(); renderWatch(); renderJobs(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
+// ---------- 유튜브 새 영상 ----------
+let YT = null, ytLoading = false;
+const ytSeen = store.get('sd.ytseen', '');
+async function loadYT() {
+  if (YT || ytLoading) return; ytLoading = true;
+  try { YT = await getJSON('data/youtube.json'); } catch (e) { YT = {videos: [], channels: []}; }
+  ytLoading = false; renderYT();
+  try { store.set('sd.ytseen', YT.at || ''); } catch (e) {}
+}
+// 보유·관심 종목 이름(레버리지는 기초 자산 이름까지)을 제목·설명에서 찾음
+function ytTerms() {
+  const T = new Map();
+  const add = (k, label) => { k = String(k || '').trim(); if (k.length >= 2 && !T.has(k)) T.set(k, label); };
+  [['me', holds], ['her', holds2]].forEach(([w, list]) => list.forEach(h => {
+    if (!h.symbol || h.type === 'cash') return;
+    const nm = holdLabel(h); add(nm, nm);
+    const tk = h.symbol.replace(/\.(KS|KQ)$/, ''); if (/^[A-Z]{2,6}$/.test(tk)) add(tk, nm);
+    const S = sigSrc(h); if (S.via) { add(S.via.n, S.via.n); add(S.via.u, S.via.n); }
+  }));
+  if (M) Object.values(M.symbols).forEach(a => { if (a.label && !/환율/.test(a.label)) add(a.label, a.label); });
+  return T;
+}
+function ytMentions(v, T) {
+  const txt = (v.t + ' ' + (v.desc || '')), hit = new Set();
+  T.forEach((label, k) => {
+    const re = /^[A-Za-z0-9&]+$/.test(k) ? new RegExp('(^|[^A-Za-z0-9])' + k.replace(/[&]/g, '\\&') + '($|[^A-Za-z0-9])', 'i') : null;
+    if (re ? re.test(txt) : txt.includes(k)) hit.add(label);
+  });
+  return [...hit];
+}
+function renderYT() {
+  const box = $('#ytBox'); if (!box) return;
+  if (!YT) { box.innerHTML = ''; loadYT(); return; }
+  const V = YT.videos || []; if (!YT.channels || !YT.channels.length) { box.innerHTML = ''; return; }
+  const cn = Object.fromEntries(YT.channels.map(c => [c.id, c.name]));
+  const T = ytTerms(), now = Date.now();
+  const age = v => (now - Date.parse(v.at)) / 864e5;
+  const when = v => { const d = new Date(v.at), h = age(v) * 24; return h < 1 ? '방금' : h < 24 ? Math.floor(h) + '시간 전' : `${d.getMonth() + 1}/${d.getDate()}`; };
+  const row = v => { const mm = ytMentions(v, T), isNew = ytSeen && v.at > ytSeen.replace('Z', ':00+00:00');
+    const url = v.shorts ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}`;
+    return `<li class="yti"><a href="${url}" target="_blank" rel="noopener"><span class="ytt">${isNew ? '<span class="ytnew">새</span>' : ''}${esc(v.t)}</span>`
+      + `<span class="sub">${esc(cn[v.ch] || '')} · ${when(v)}${v.views != null ? ' · 조회 ' + v.views.toLocaleString() : ''}${v.shorts ? ' · 쇼츠' : ''}</span>`
+      + (mm.length ? `<span class="ytmm">언급: ${mm.map(esc).join(', ')}</span>` : '') + '</a></li>'; };
+  const recent = V.filter(v => !v.shorts && age(v) <= 7), shorts = V.filter(v => v.shorts && age(v) <= 7), older = V.filter(v => age(v) > 7);
+  const ok = (YT.trtest || {}).ok, bl = (YT.trtest || {}).blocked;
+  const trNote = ok ? '자막을 받을 수 있어 자동 요약을 붙일 수 있음' : bl ? '유튜브가 클라우드 접속을 막아 자동 요약은 안 됨. 요약은 영상의 "스크립트 표시" 내용을 채팅에 붙여 주시면 합니다' : '자동 요약 가능 여부 시험 중';
+  const at = YT.at ? new Date(YT.at) : null;
+  box.innerHTML = `<div class="sechead"><h2>구독 채널 새 영상</h2><span class="sub">${YT.channels.map(c => esc(c.name)).join(' · ')} · 3시간마다 확인${at ? ` · ${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 기준` : ''} · 참고만, 규칙 판단에는 넣지 않음</span></div>`
+    + `<div class="panel ytpanel">`
+    + (recent.length ? `<ul class="ytlist">${recent.map(row).join('')}</ul>` : '<p class="sub">최근 7일 동안 올라온 일반 영상이 없습니다.</p>')
+    + (shorts.length ? `<details class="ytmore"><summary>쇼츠 ${shorts.length}개 (최근 7일)</summary><ul class="ytlist">${shorts.map(row).join('')}</ul></details>` : '')
+    + (older.length ? `<details class="ytmore"><summary>지난 영상 ${older.length}개 (8~30일)</summary><ul class="ytlist">${older.map(row).join('')}</ul></details>` : '')
+    + `<p class="sub ytnote">${trNote}.${(YT.errors || []).length ? ' 불러오지 못한 채널: ' + YT.errors.map(esc).join(', ') : ''}</p></div>`;
+}
+function renderHome() { if (!$('#home')) return; renderToday(); renderSig(); renderWatch(); renderJobs(); renderYT(); const md = $('#mood'); if (md) md.innerHTML = moodHTML(); }
 
 // ---------- 종목 ----------
 let lens = store.get('sd.lens2', 'rep');
