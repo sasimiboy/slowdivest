@@ -1,8 +1,8 @@
 {
   "symbol": "META",
   "label": "Meta Platforms",
-  "asof": "2026-12-09",
-  "by": "Claude 웹 검색 (사람 검토 전)",
+  "asof": "2026-12-12",
+  "by": "Claude (GitHub Actions)",
   "src": {
     "q2": {
       "t": "Meta 2026년 2분기 실적 보도자료",
@@ -10,24 +10,24 @@
       "d": "2026-07"
     },
     "q3": {
-      "t": "Meta 2026년 3분기 실적 보도자료",
-      "u": "https://investor.atmeta.com/investor-news/press-release-details/2026/Meta-Reports-Third-Quarter-2026-Results/",
-      "d": "2026-10"
+      "t": "Meta 2026년 3분기 실적 보도자료 (SEC 8-K Ex.99.1)",
+      "u": "https://www.sec.gov/Archives/edgar/data/0001326801/000162828026066700/meta-09302026xexhibit991.htm",
+      "d": "2026-10-21"
     },
     "q3n": {
-      "t": "News4JAX: 3분기 실적, Muse 계정 1,000만",
-      "u": "https://www.news4jax.com/business/2026/10/21/meta-q3-revenue-tops-estimates-and-zuckerberg-says-muse-accounts-have-topped-10-million/",
-      "d": "2026-10-21"
+      "t": "Quartz: 3분기 매출 상회, Muse 계정 1,000만",
+      "u": "https://qz.com/meta-revenue-beat-muse-10-million-users-102226",
+      "d": "2026-10-22"
     },
     "dsa": {
       "t": "EU 집행위원회: DSA 위반 예비 판단 (사기 광고)",
       "u": "https://digital-strategy.ec.europa.eu/en/news/commission-preliminarily-finds-meta-breach-digital-services-act-failure-protect-instagram-and",
       "d": "2026-12-03"
     },
-    "bbg": {
-      "t": "Bloomberg: EU, 메타 AI 사기 광고 조사 확대",
-      "u": "https://www.bloomberg.com/news/articles/2026-12-03/eu-escalates-meta-probe-over-ai-scams-on-facebook-instagram",
-      "d": "2026-12-03"
+    "hns": {
+      "t": "Help Net Security: 메타, 사기 광고로 EU 벌금 위험",
+      "u": "https://helpnetsecurity.com/2026/12/04/meta-scam-ads-facebook-instagram-eu-dsa",
+      "d": "2026-12-04"
     },
     "muse": {
       "t": "Axios: 메타, 개인 AI 에이전트 Muse 출시",
@@ -43,27 +43,43 @@
       "t": "Tom's Hardware: 맞춤형 AI 칩 현황 (메타 MTIA 포함)",
       "u": "https://www.tomshardware.com/tech-industry/semiconductors/custom-ai-asics-examined-from-broadcom-to-mtia",
       "d": "2026-05"
+    },
+    "emk": {
+      "t": "eMarketer: 메타, 디지털 광고 매출에서 처음으로 구글 추월 전망",
+      "u": "https://www.emarketer.com/press-releases/meta-to-surpass-google-in-digital-ad-revenues-for-first-time-ever/",
+      "d": "2026"
+    },
+    "nm": {
+      "t": "Source NM: 뉴멕시코 법원, 메타에 $567M 지급 명령",
+      "u": "https://sourcenm.com/2026/08/06/new-mexico-judge-orders-meta-to-pay-567m-for-youth-harm-abatement-fund/",
+      "d": "2026-08-06"
+    },
+    "cls": {
+      "t": "247 Wall St.: 무의결권 Class C 신설",
+      "u": "https://247wallst.com/investing/2026/10/22/meta-just-created-a-stock-zuckerberg-can-sell-without-losing-control/",
+      "d": "2026-10-22"
     }
   },
   "segments": [
     {
-      "name": "광고 (Family of Apps)",
-      "val": "$59.36B",
-      "share": 0.976,
-      "period": "2026년 2분기",
-      "note": "매출 $60.80B 중",
+      "name": "Family of Apps (광고·메시징·구독)",
+      "val": "$64.16B",
+      "share": 0.993,
+      "period": "2026년 3분기",
+      "note": "매출 $64.60B 중. 영업이익 $17.12B(법률비용 포함). 광고 단독은 2분기 97.6%",
       "src": [
+        "q3",
         "q2"
       ]
     },
     {
       "name": "Reality Labs",
-      "val": "영업손실 $4.62B",
-      "share": null,
-      "period": "2026년 2분기",
-      "note": "매출 비중은 이번 조사에서 확인하지 않음",
+      "val": "$0.44B",
+      "share": 0.007,
+      "period": "2026년 3분기",
+      "note": "영업손실 $4.13B. 2026년 손실 $18~19B, 2027년 약 $15B 전망",
       "src": [
-        "q2"
+        "q3"
       ]
     }
   ],
@@ -71,31 +87,65 @@
     {
       "name": "구글·유튜브",
       "area": "디지털 광고",
-      "note": "점유율 수치는 이번 조사에서 확인하지 않음",
-      "src": []
+      "note": "2026 세계 광고 점유율 26.4% 전망 (메타 26.8%)",
+      "src": [
+        "emk"
+      ]
     },
     {
-      "name": "틱톡",
+      "name": "아마존",
+      "area": "리테일 미디어 광고",
+      "note": "2026 점유율 9.0% 전망",
+      "src": [
+        "emk"
+      ]
+    },
+    {
+      "name": "ByteDance (틱톡·더우인)",
       "area": "숏폼·광고",
-      "note": "점유율 수치는 이번 조사에서 확인하지 않음",
-      "src": []
+      "note": "2026 점유율 7.9% 전망 (틱톡 4.8%)",
+      "src": [
+        "emk"
+      ]
     }
   ],
   "trends": [
     {
-      "t": "AI 에이전트 경쟁",
-      "d": "2026-09-08 Muse 출시, 10월 계정 1,000만 돌파 발표",
+      "t": "AI가 광고 물량과 단가를 함께 끌어올림",
+      "d": "3분기 광고 노출 +10%, 광고 단가 +14%",
+      "src": [
+        "q3"
+      ]
+    },
+    {
+      "t": "AI 인프라 설비투자 급증",
+      "d": "2026년 설비투자 가이던스 $135~145B, 3분기 회사 기준 잉여현금흐름 −$2.12B. 2027년 가이던스 미제시",
+      "src": [
+        "q3"
+      ]
+    },
+    {
+      "t": "소비자 AI 에이전트 경쟁",
+      "d": "2026-09-08 Muse 출시, 10월 계정 1,000만 돌파",
       "src": [
         "muse",
         "q3n"
       ]
     },
     {
-      "t": "EU 규제 강화",
-      "d": "DSA 사기 광고 예비 위반 판단. 확정 시 전 세계 매출의 최대 6% 벌금 가능",
+      "t": "청소년 보호·사기 광고 규제 강화",
+      "d": "주 검찰총장 합의 최대 $18.59B, 뉴멕시코 판결, EU DSA 예비 위반 판단",
       "src": [
-        "dsa",
-        "bbg"
+        "q3",
+        "nm",
+        "dsa"
+      ]
+    },
+    {
+      "t": "광고 시장 과점 심화",
+      "d": "구글·메타·아마존 합계 점유율 2025년 59.9%에서 2026년 62.3% 전망",
+      "src": [
+        "emk"
       ]
     }
   ],
@@ -106,41 +156,67 @@
         "src": [
           "q3"
         ]
+      },
+      {
+        "t": "3분기 매출 +26%, 광고 단가 +14%",
+        "src": [
+          "q3"
+        ]
+      },
+      {
+        "t": "2026 세계 디지털 광고 점유율 1위 전망",
+        "src": [
+          "emk"
+        ]
       }
     ],
     "w": [
       {
-        "t": "매출의 97.6%가 광고",
+        "t": "매출의 97.6%가 광고 (2분기)",
         "src": [
           "q2"
         ]
       },
       {
-        "t": "Reality Labs 분기 손실 $4.62B",
+        "t": "설비투자가 영업현금흐름을 거의 다 사용, 3분기 잉여현금흐름 적자",
         "src": [
-          "q2"
+          "q3"
+        ]
+      },
+      {
+        "t": "Reality Labs 2026년 손실 $18~19B",
+        "src": [
+          "q3"
         ]
       }
     ],
     "o": [
       {
-        "t": "Muse 에이전트 유료 요금제 (광고 외 매출원)",
+        "t": "Muse·비즈니스 에이전트 구독 (광고 외 매출원)",
         "src": [
-          "muse"
+          "muse",
+          "q3n"
         ]
       }
     ],
     "t": [
       {
-        "t": "EU DSA 제재 가능성",
+        "t": "EU DSA 제재 가능성 (세계 매출의 최대 6%)",
         "src": [
-          "dsa"
+          "dsa",
+          "hns"
         ]
       },
       {
-        "t": "3분기 주 검찰총장 합의 비용 $9.89B",
+        "t": "주 검찰총장 합의 최대 $18.59B, 3분기 비용 $9.89B",
         "src": [
           "q3"
+        ]
+      },
+      {
+        "t": "뉴멕시코 $375M·$567M 판결 (항소 중)",
+        "src": [
+          "nm"
         ]
       }
     ]
@@ -153,65 +229,71 @@
     },
     "g2": {
       "hit": null,
-      "ev": "최근 10-Q의 내부통제 항목을 이번에 직접 읽지 못함",
+      "ev": "3분기 10-Q의 내부통제 항목을 이번에 직접 읽지 못함",
       "src": []
     },
     "g4": {
       "hit": false,
-      "ev": "CEO 저커버그, CFO Susan Li(2022-11~) 유지. 2026-01 Dina Powell McCormick 사장 선임은 CEO·CFO 변동 아님",
+      "ev": "CEO 저커버그, CFO Susan Li(2022-11~) 유지",
       "src": [
         "li"
       ]
     },
     "g5": {
       "hit": true,
-      "ev": "차등의결권(Class B). 3분기에 저커버그 지배력을 유지하는 무의결권 Class C 신설",
+      "ev": "차등의결권(Class B). 3분기에 무의결권 Class C 1:1 배당 결정(정관 효력 2027-01-19), 저커버그와 Founder Alignment Agreement 체결",
       "src": [
-        "q3"
+        "q3",
+        "cls"
       ]
     },
     "c1": {
       "hit": true,
-      "ev": "Family 일일 활동 사용자 36.4억 명",
+      "ev": "Family 일일 활동 사용자 36.4억 명, 2026 세계 광고 점유율 1위 전망(26.8%)",
       "src": [
-        "q3"
+        "q3",
+        "emk"
       ]
     },
     "c2": {
       "hit": true,
-      "ev": "사용자 네트워크 효과 (사용자 수 근거, 효과 크기 자체는 수치화 안 됨)",
+      "ev": "사용자 네트워크 효과. 3분기 광고 단가 +14%로 가격 결정력 확인",
       "src": [
         "q3"
       ]
     },
     "c4": {
       "hit": true,
-      "ev": "Muse AI 에이전트 2026-09-08 출시",
+      "ev": "Muse AI 에이전트 2026-09-08 출시, 계정 1,000만 돌파",
       "src": [
-        "muse"
+        "muse",
+        "q3n"
       ]
     },
     "c5": {
       "hit": true,
-      "ev": "광고주가 메타 대체 광고망을 직접 만드는 구조는 아님 (판단, 직접 근거 없음)",
+      "ev": "광고주가 흩어져 있어 대체 광고망을 직접 만드는 구조가 아님 (판단, 직접 근거 없음)",
       "src": []
     },
     "r1": {
       "hit": true,
-      "ev": "광고 97.6% (2분기)",
+      "ev": "광고 97.6% (2분기), Family of Apps 99.3% (3분기)",
       "src": [
-        "q2"
+        "q2",
+        "q3"
       ]
     },
     "r2": {
       "hit": null,
-      "ev": "10-K의 고객 집중도 문구를 이번에 확인하지 못함",
+      "ev": "10-K의 고객 집중도 문구를 이번에 확인하지 못함 (광고주 분산 구조라 해당 가능성 낮음)",
       "src": []
     },
     "r3": {
       "hit": null,
-      "ev": "주요 시장의 새 영업 제한은 이번 조사에서 찾지 못했으나 체계적으로 확인하지 않음",
-      "src": []
+      "ev": "EU DSA 예비 판단은 있으나 확정된 영업 제한 명령은 아직 없음. 체계적 확인은 하지 못함",
+      "src": [
+        "dsa"
+      ]
     },
     "r4": {
       "hit": false,
@@ -222,20 +304,22 @@
     },
     "r5": {
       "hit": true,
-      "ev": "EU DSA 예비 위반 판단 (2026-12-03)",
+      "ev": "EU DSA 예비 위반 판단(2026-12-03), 주 검찰총장 합의 최대 $18.59B, 뉴멕시코 판결 항소 중",
       "src": [
         "dsa",
-        "bbg"
+        "q3",
+        "nm"
       ]
     }
   },
   "buffett": {
-    "asof": "2026-12-09",
-    "by": "Claude (주주서한 1977–2025 읽기 메모 기준, 사람 검토 전)",
-    "summary": "서한 원칙에 가까운 편입니다. 이해할 수 있는 광고 사업, 큰 네트워크, 높은 수익성을 갖췄습니다. 걸리는 것은 자본배분(대규모 투자로 잉여현금흐름이 순이익보다 훨씬 작음)과 진행 중인 규제입니다.",
+    "asof": "2026-12-12",
+    "by": "Claude (GitHub Actions)",
+    "summary": "서한 원칙에 가까운 편입니다. 이해할 수 있는 광고 사업, 큰 네트워크, 높은 수익성을 갖췄습니다. 걸리는 것은 자본배분입니다. 3분기에는 설비투자가 영업현금흐름을 넘어 잉여현금흐름이 적자였고, 자사주 매입도 멈췄습니다. 진행 중인 규제·소송도 걸립니다.",
     "needs": [
       "설비투자 중 경쟁력 유지 몫과 성장 몫을 나눈 오너 이익 추정",
-      "Reality Labs처럼 수익이 증명되지 않은 곳에 쓰는 돈이 1달러당 1달러 이상의 가치를 만드는지",
+      "2027년 설비투자 가이던스(2027년 1월 말 발표 예상)",
+      "Reality Labs·AI에 쓰는 돈이 1달러당 1달러 이상의 가치를 만드는지",
       "EU 등 규제 결과가 광고 사업의 경제성을 바꾸는지"
     ],
     "points": [
@@ -254,7 +338,7 @@
       {
         "k": "해자",
         "s": "fit",
-        "view": "하루 활동 사용자 36.4억 명의 네트워크는 서한이 말한 '경제적 성을 둘러싼 해자'(브랜드·유통)와 같은 성격입니다. 서한은 성과를 주가가 아니라 이익 개선과 해자가 넓어졌는지로 평가하라고 했습니다",
+        "view": "하루 활동 사용자 36.4억 명의 네트워크와 광고 단가 +14%는 서한이 말한 '경제적 성을 둘러싼 해자'와 같은 성격입니다. 서한은 성과를 주가가 아니라 이익 개선과 해자가 넓어졌는지로 평가하라고 했습니다",
         "letters": [
           1986,
           1993,
@@ -267,14 +351,14 @@
       {
         "k": "자본배분·이익의 질",
         "s": "concern",
-        "view": "위 숫자 칸의 잉여현금흐름이 순이익보다 훨씬 작습니다. 오너 이익은 유지 투자만 빼므로 성장 투자 몫을 알면 더 높아질 수 있지만, Reality Labs의 분기 손실($4.62B)처럼 수익이 증명되지 않은 곳에 이익을 계속 쓰면 유보 1달러가 1달러 이상의 가치를 만드는지가 관건입니다",
+        "view": "3분기 설비투자 $34.9B가 영업현금흐름 $32.8B를 넘어 회사 기준 잉여현금흐름이 −$2.1B였고, 자사주 매입은 0이었습니다. 오너 이익은 유지 투자만 빼므로 성장 투자 몫을 알면 더 높아질 수 있지만, 유보 1달러가 1달러 이상의 가치를 만드는지가 관건입니다",
         "letters": [
           1978,
           1983,
           1986
         ],
         "facts": [
-          "q2"
+          "q3"
         ]
       },
       {
@@ -288,19 +372,21 @@
         ],
         "quote": "these business leaders view shareholders as patsies, not partners.",
         "facts": [
-          "q3"
+          "q3",
+          "cls"
         ]
       },
       {
         "k": "규제·사건",
         "s": "concern",
-        "view": "EU DSA 예비 위반 판단(확정 시 전 세계 매출의 최대 6% 벌금 가능)과 3분기 주 검찰총장 합의 비용 $9.89B가 있습니다. 서한은 진짜 위험을 사업 장기 경제성의 확실성으로 봤습니다",
+        "view": "EU DSA 예비 위반 판단(확정 시 전 세계 매출의 최대 6% 벌금 가능), 주 검찰총장 합의(최대 $18.59B), 뉴멕시코 판결(항소 중)이 있습니다. 서한은 진짜 위험을 사업 장기 경제성의 확실성으로 봤습니다",
         "letters": [
           1993
         ],
         "facts": [
           "dsa",
-          "q3"
+          "q3",
+          "nm"
         ]
       },
       {
