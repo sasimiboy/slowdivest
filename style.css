@@ -1020,3 +1020,11 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .vixworst{margin:8px 0 6px;font-size:13px;color:var(--mute)}
 .vixtab thead th{text-align:center}.vixtab thead th:first-child{text-align:left}
 .scr small.bepsl{display:block;white-space:normal;line-height:1.6;margin-top:4px;max-width:320px}.bepsl span{white-space:nowrap}
+.vacc{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+.vacc .eyebrow{color:#a9b0bb}
+.vacc p{margin:4px 0 2px;font-size:15px}
+.vacc small{color:#a9b0bb;font-size:12.5px;line-height:1.5;display:block}
+.vbar .vdone{margin-left:6px}
+.rfold{margin-top:14px}
+.rfold>summary{cursor:pointer;font-weight:600}
+.rfold[open]>summary{margin-bottom:10px}

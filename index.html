@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261211p">
+<link rel="stylesheet" href="style.css?v=20261212a">
 </head>
 <body>
 <header class="top">
@@ -232,14 +232,13 @@
     <div class="seg" id="rulesTabs" role="tablist">
       <button type="button" role="tab" data-tab="rSig">지수 신호</button>
       <button type="button" role="tab" data-tab="rBuy">매수 전 점검</button>
-      <button type="button" role="tab" data-tab="rTxt">원칙 원문</button>
-      <button type="button" role="tab" data-tab="rCmp">관점 비교</button>
-      <button type="button" role="tab" data-tab="rBt">신호 검증</button>
     </div>
     <div id="rSig" class="lens lens-us">
       <div class="sigboard" id="usCards"></div>
-      <div class="sechead"><h2>하락장 1차 매수 기록</h2><span class="sub">1차를 집행했다면 가격을 적으세요. 2·3차 가격을 계산합니다(이 브라우저에만 저장).</span></div>
+      <div class="sechead"><h2>하락장 1차 매수 기록</h2><span class="sub">1차를 집행했다면 가격을 적으세요. 2·3차 가격을 계산합니다. 2·3차를 샀으면 체크하세요.</span></div>
       <div class="form panel tr" id="trForm"></div>
+      <details class="panel rfold lens-us"><summary>우리 규칙 원문 · 12/31 점검 때만 바뀜</summary><div id="usRules"></div><p class="sub mt3">버핏 주주서한과 시걸 정리는 <a href="#read">읽기</a> 탭에 있습니다.</p></details>
+      <details class="panel rfold" id="btFold"><summary>신호 검증 · 규칙이 과거에 통했는지 (12/31 점검 근거)</summary><div id="btBody"><p class="sub">펼치면 불러옵니다…</p></div></details>
     </div>
     <div id="rBuy" hidden>
       <p class="lensnote">사려는 상품과 금액을 넣으면 우리 규칙과 버핏 원칙이 각자 판정합니다. 두 결과는 합치지 않습니다.</p>
@@ -248,15 +247,6 @@
         <div id="bzBuyBox" class="buybox lens-bz"><h3 class="bh"><i class="ld bz"></i>버핏 · 매수 전 점검</h3><div class="grid2"><form class="form panel buyform" data-lens="bz" onsubmit="return false"></form><div><div class="scorebar" id="bzBuyScore"></div><div id="bzBuy"></div></div></div></div>
       </div>
     </div>
-    <div id="rTxt" hidden>
-      <div class="panel lens-us"><h3 class="bh"><i class="ld us"></i>우리 규칙</h3><div id="usRules"></div></div>
-      <p class="sub mt3">버핏 주주서한과 시걸 『주식에 장기투자하라』 정리는 <a href="#read">읽기</a> 탭으로 옮겼습니다. 규칙의 근거로 가끔 다시 읽는 곳입니다.</p>
-    </div>
-    <div id="rCmp" hidden>
-      <p class="lensnote">관점별 원칙을 나란히 놓기만 합니다. 어떤 판정에도 쓰이지 않습니다.</p>
-      <div class="panel" id="ruleTable"></div>
-    </div>
-    <div id="rBt" hidden><div id="btBody"><p class="sub">불러오는 중…</p></div></div>
   </div>
 </section>
 </main>
@@ -313,6 +303,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261211p"></script>
+<script src="app.js?v=20261212a"></script>
 </body>
 </html>

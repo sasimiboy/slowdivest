@@ -47,7 +47,7 @@ const pct = (n, d = 1) => (n > 0 ? '+' : '') + Number(n).toFixed(d) + '%';
 const fin = v => v !== null && v !== undefined && isFinite(v);
 const store = {
   get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.holds2' || k === 'sd.herplan' || k === 'sd.tr' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return false; } if (k === 'sd.holds' || k === 'sd.holds2' || k === 'sd.herplan' || k === 'sd.tr' || k === 'sd.trdone' || k === 'sd.paper' || k === 'sd.pfs' || k === 'sd.ghtok') { try { Vault.dirty(); } catch (e) {} } return true; },
 };
 // ---------- GitHub 연결 (토큰은 이 브라우저에만 저장) ----------
 const GH = {
@@ -102,6 +102,14 @@ const HL = () => who === 'her' ? holds2 : holds;
 const setHL = a => { if (who === 'her') holds2 = a; else holds = a; };
 const HKEY = () => who === 'her' ? 'sd.holds2' : 'sd.holds';
 let tr = store.get('sd.tr', {});
+// 2·3차를 이미 샀다고 표시한 것 (1차 기록 날짜가 바뀌면 무효). 이 기기에만 저장
+let trDone = store.get('sd.trdone', {});
+const stageDone = (key, n) => { const T = tr[key], d = trDone[key]; return !!(T && d && d.base === (T.date || '') && d['s' + n]); };
+function markStage(key, n, on) {
+  const T = tr[key] || {}, d = trDone[key] && trDone[key].base === (T.date || '') ? trDone[key] : {base: T.date || ''};
+  if (on) d['s' + n] = new Date().toISOString().slice(0, 10); else delete d['s' + n];
+  trDone[key] = d; store.set('sd.trdone', trDone);
+}
 const DRAFT0 = {pick: '', type: 'idx_sp', amt: 500000, why: 'monthly', theme: '', sidecar: false, event: true, cyclical: false, reason: false, hold10: true, forecast: false, sellwin: false};
 let draft = Object.assign({}, DRAFT0, store.get('sd.draft', {}));
 const mk = sym => M && M.symbols ? M.symbols[sym] : null;
@@ -162,7 +170,7 @@ async function load() {
 setInterval(async () => { if (document.hidden || !M) return; await loadLive(); syncHoldValues(); if (curView() === 'mine') renderHolds(); }, 300000);
 function renderAll() {
   renderHome(); renderStocks(); renderHolds();
-  renderOurs(); renderBuffett(); renderCompare();
+  renderOurs(); renderBuffett();
   renderBuyForms(); renderBuy(); renderStock();
   if (curView() === 'find' || curView() === 'paper') renderFind();
 }
@@ -636,8 +644,8 @@ function idxSignal(key) {
   if (R.p2 === 'm10') {
     const c = a.m10_closed, p = a.m10_provisional;
     const edge = c && Math.abs(c.gap_pct) < 0.1;
-    if (c) out.push({s: edge ? 'warn' : (c.above ? 'ok' : 'bad'), t: `월 적립: ${c.month} 월말 종가 ${num(c.close)}, 10개월선 ${num(c.sma10)}보다 ${c.above ? '위' : '아래'} (${pct(c.gap_pct, 3)})`,
-      d: (edge ? '경계값(차이 0.1% 미만). 규칙 문구대로면 ' + (c.above ? '매수' : '현금 보유') + '이지만 지수와 ETF 계산이 갈릴 수 있음. ' : '') + (c.above ? '그달 적립금과 모아둔 현금을 함께 매수' : '현금으로 모아두고, 10개월선 위로 올라온 달에 한 번에 매수') + (p && p.month !== c.month ? ` · 이번 달(${p.month}) 잠정 ${p.above ? '위' : '아래'} ${pct(p.gap_pct, 2)}` : '')});
+    if (c) out.push({s: c.above ? 'ok' : 'bad', t: `월 적립: ${c.month} 월말 종가 ${num(c.close)}, 10개월선 ${num(c.sma10)}보다 ${c.above ? '위' : '아래'} (${pct(c.gap_pct, 3)})`,
+      d: (edge ? '경계값(차이 0.1% 미만)이지만 규칙 문구대로 판정. ' : '') + (c.above ? '그달 적립금과 모아둔 현금을 함께 매수' : '현금으로 모아두고, 10개월선 위로 올라온 달에 한 번에 매수') + (p && p.month !== c.month ? ` · 이번 달(${p.month}) 잠정 ${p.above ? '위' : '아래'} ${pct(p.gap_pct, 2)}` : '')});
   } else {
     out.push({s: a.dd_pct <= -30 ? 'ok' : 'bad', t: `월 적립: 고점 대비 ${pct(a.dd_pct)} (기준 −30%)`, d: a.dd_pct <= -30 ? '적립금과 모아둔 현금으로 매수 가능' : '−30%가 될 때까지 현금으로 모아둠'});
   }
@@ -716,30 +724,34 @@ const US_RULES = [
 // ---------- 오늘 결론 (우리 규칙: 사는지 안 사는지) ----------
 function sigVerdict(key) {
   const R = IDX[key], a = mk(R.sym), T = tr[key], acts = [];
-  if (!a) return {label: R.label, acts: [{t: '시세 없음', tone: 'mute'}]};
-  if (a.chg_pct > 3) return {label: R.label, acts: [{t: '오늘은 사지 않음', tone: 'warn', why: `오늘 ${pct(a.chg_pct, 2)} 급등일`}]};
-  if (T && T.price) {
+  if (!a) return {key, label: R.label, acts: [], m: null};
+  if (a.chg_pct > 3) acts.push({t: '오늘은 사지 않음', tone: 'warn', why: `오늘 ${pct(a.chg_pct, 2)} 급등일`});
+  else if (T && T.price) {
     const p2 = T.price * (1 + R.t2 / 100), p3 = T.price * (1 + R.t3 / 100);
     const ftd = a.ftd && a.ftd.ftd_date && T.date && a.ftd.ftd_date >= T.date;
     const cross = a.above_ma200 && a.ma200_last_cross_up && T.date && a.ma200_last_cross_up >= T.date;
-    if (a.last <= p3 || cross) acts.push({t: '하락장 3차 매수', tone: 'good', why: a.last <= p3 ? `1차 대비 ${R.t3}% 도달` : '200일선 회복', once: true});
-    else if (a.last <= p2 || ftd) acts.push({t: '하락장 2차 매수', tone: 'good', why: a.last <= p2 ? `1차 대비 ${R.t2}% 도달` : `FTD ${a.ftd.ftd_date}`, once: true});
+    if ((a.last <= p3 || cross) && !stageDone(key, 3)) acts.push({t: '하락장 3차 매수', tone: 'good', why: a.last <= p3 ? `1차 대비 ${R.t3}% 도달` : '200일선 회복', stage: 3});
+    else if ((a.last <= p2 || ftd) && !stageDone(key, 2) && !stageDone(key, 3)) acts.push({t: '하락장 2차 매수', tone: 'good', why: a.last <= p2 ? `1차 대비 ${R.t2}% 도달` : `FTD ${a.ftd.ftd_date}`, stage: 2});
   } else if (a.dd_pct <= R.t1) acts.push({t: '하락장 1차 매수', tone: 'good', why: `고점 대비 ${pct(a.dd_pct)}`});
-  if (R.p2 === 'm10') {
-    const m = a.m10_closed;
-    if (m && Math.abs(m.gap_pct) < 0.1) acts.push({t: '적립: 직접 확인', tone: 'info', why: `10개월선과 ${pct(m.gap_pct, 3)} 차이`});
-    else if (m) acts.push(m.above ? {t: '적립 매수', tone: 'good', why: '10개월선 위'} : {t: '적립금은 현금으로', tone: 'warn', why: '10개월선 아래'});
-  } else acts.push(a.dd_pct <= -30 ? {t: '적립 매수', tone: 'good', why: `고점 대비 ${pct(a.dd_pct)}`} : {t: '적립금은 현금으로', tone: 'warn', why: `고점 대비 ${pct(a.dd_pct)}, 기준 −30%`});
-  return {label: R.label, acts};
+  // 월 적립(월급날 한 번): 지금 기준으로 그 몫을 살지 현금으로 둘지
+  let m;
+  if (R.p2 === 'm10') { const c = a.m10_closed; if (c) m = {buy: c.above, why: `${c.month} 월말 10개월선 ${c.above ? '위' : '아래'} ${pct(c.gap_pct, Math.abs(c.gap_pct) < 0.01 ? 3 : 2)}`}; }
+  else m = {buy: a.dd_pct <= -30, why: `고점 대비 ${pct(a.dd_pct)} (기준 −30%)`};
+  return {key, label: R.label, acts, m};
 }
 function verdictBar() {
   if (!M) return '';
   const V = ['sp500', 'ndx', 'kospi'].map(sigVerdict);
-  const buys = V.flatMap(v => v.acts.filter(x => x.tone === 'good').map(x => `${v.label} ${x.t}`));
-  const head = buys.length ? `오늘 살 것: ${buys.join(', ')}` : '오늘 새로 살 것은 없습니다';
-  return `<div class="vbar"><div class="vbh"><span class="eyebrow">오늘 결론 · 우리 규칙</span><b>${esc(head)}</b><span class="sub">규칙에 적힌 조건만 봅니다. 아래 "오늘 장 분위기"는 판단에 넣지 않는 참고입니다.</span></div>`
-    + `<div class="vbl">${V.map(v => `<div class="vbi"><span class="vbn">${esc(v.label)}</span><div class="vba">${v.acts.map(x => `<span class="vact ${x.tone}" title="${esc(x.why || '')}">${esc(x.t)}${x.once ? ' · 1회' : ''}</span><small>${esc(x.why || '')}</small>`).join('')}</div></div>`).join('')}</div>`
-    + (V.some(v => v.acts.some(x => x.once)) ? '<p class="vnote">2·3차는 조건이 처음 온 날 한 번만 삽니다. 이미 샀다면 무시하세요(사이트는 2·3차 집행 여부를 모릅니다).</p>' : '') + '</div>';
+  const buys = V.flatMap(v => v.acts.filter(x => x.tone === 'good').map(x => `${v.label} ${x.t}${x.stage ? ' (1회)' : ''}`));
+  const holds = V.flatMap(v => v.acts.filter(x => x.tone === 'warn').map(x => `${v.label} ${x.t}`));
+  const head = buys.length ? `오늘 살 것: ${buys.join(', ')}` : holds.length ? holds.join(', ') : '오늘 새로 살 것은 없습니다';
+  const mb = V.filter(v => v.m && v.m.buy), mc = V.filter(v => v.m && !v.m.buy);
+  const acc = `<div class="vacc"><span class="eyebrow">이번 달 적립금 (월급날 한 번)</span><p>${mb.length ? `<b>${mb.map(v => v.label).join('·')} 몫은 삽니다</b>` : ''}${mb.length && mc.length ? ' · ' : ''}${mc.length ? `<b>${mc.map(v => v.label).join('·')} 몫은 현금으로 모읍니다</b>` : ''}</p><small>${V.filter(v => v.m).map(v => `${esc(v.label)} ${esc(v.m.why)}`).join(' · ')}. S&P·나스닥은 다음 판정이 이번 달 말 종가입니다.</small></div>`;
+  const act = V.filter(v => v.acts.length);
+  return `<div class="vbar"><div class="vbh"><span class="eyebrow">오늘 결론 · 우리 규칙</span><b>${esc(head)}</b></div>`
+    + (act.length ? `<div class="vbl">${act.map(v => `<div class="vbi"><span class="vbn">${esc(v.label)}</span><div class="vba">${v.acts.map(x => `<span class="vact ${x.tone}">${esc(x.t)}</span><small>${esc(x.why || '')}</small>${x.stage ? `<button type="button" class="mini vdone" data-stage="${v.key}:${x.stage}">샀음</button>` : ''}`).join('')}</div></div>`).join('')}</div>` : '')
+    + acc
+    + (act.some(v => v.acts.some(x => x.stage)) ? '<p class="vnote">2·3차는 조건이 처음 온 날 한 번만 삽니다. 샀다면 \'샀음\'을 누르면 이 기기에서 더 이상 뜨지 않습니다(원칙 탭 1차 기록 칸에서 되돌릴 수 있음).</p>' : '') + '</div>';
 }
 
 // ---------- 오늘 장 분위기 (참고: 거래량·투자자별 순매수) ----------
@@ -822,9 +834,9 @@ function sigCells(key) {
     const m = a.m10_closed, p = a.m10_provisional;
     if (m) {
       const edge = Math.abs(m.gap_pct) < 0.1;
-      c.push(scell('이번 달 적립금', edge ? 'info' : m.above ? 'go' : 'hold', edge ? '경계값, 직접 확인' : m.above ? '적립 매수' : '현금으로 모으기',
+      c.push(scell('이번 달 적립금', m.above ? 'go' : 'hold', m.above ? '적립 매수' : '현금으로 모으기',
         `10개월선 ${m.above ? '위' : '아래'} ${pct(m.gap_pct, Math.abs(m.gap_pct) < 0.01 ? 3 : 2)}`,
-        (edge ? `${m.month} 월말 종가(${num(m.close)})와 10개월 평균(${num(m.sma10)})이 거의 같습니다. 규칙 문구대로면 ${m.above ? '매수' : '현금 보유'}지만 ETF로 계산하면 갈릴 수 있어 직접 확인이 필요합니다.` : `${m.month} 월말 종가가 최근 10개월 평균보다 ${m.above ? '높습니다. 상승 추세로 보고 그달 적립금과 모아둔 현금을 삽니다.' : '낮습니다. 하락 추세로 보고 적립금을 현금으로 모았다가, 평균 위로 올라온 달에 한 번에 삽니다.'}`) + (p && p.month !== m.month ? ` 이번 달(${p.month})은 지금까지 ${p.above ? '위' : '아래'}(${pct(p.gap_pct, 1)}).` : '')));
+        (edge ? `${m.month} 월말 종가(${num(m.close)})와 10개월 평균(${num(m.sma10)})이 거의 같지만, 규칙 문구("위일 때만")대로 ${m.above ? '위라서 삽니다' : '아래라서 현금으로 모읍니다'}. 다음 판정은 이번 달 말 종가.` : `${m.month} 월말 종가가 최근 10개월 평균보다 ${m.above ? '높습니다. 상승 추세로 보고 그달 적립금과 모아둔 현금을 삽니다.' : '낮습니다. 하락 추세로 보고 적립금을 현금으로 모았다가, 평균 위로 올라온 달에 한 번에 삽니다.'}`) + (p && p.month !== m.month ? ` 이번 달(${p.month})은 지금까지 ${p.above ? '위' : '아래'}(${pct(p.gap_pct, 1)}).` : '')));
     }
   } else {
     const ok = a.dd_pct <= -30;
@@ -936,12 +948,14 @@ function renderTr() {
     const T = tr[k] || {};
     return `<fieldset><legend>${esc(R.label)} 1차</legend>
       <label>날짜<input type="date" id="tr_${k}_d" value="${esc(T.date || '')}"></label>
-      <label>지수 가격<input type="number" step="0.01" min="0" id="tr_${k}_p" value="${esc(T.price || '')}"></label></fieldset>`;
+      <label>지수 가격<input type="number" step="0.01" min="0" id="tr_${k}_p" value="${esc(T.price || '')}"></label>
+      ${T.price ? `<label class="fchk"><input type="checkbox" id="tr_${k}_s2"${stageDone(k, 2) ? ' checked' : ''}> 2차 샀음</label><label class="fchk"><input type="checkbox" id="tr_${k}_s3"${stageDone(k, 3) ? ' checked' : ''}> 3차 샀음</label>` : ''}</fieldset>`;
   }).join('') + '<div class="actions wide"><button class="primary" id="trSave" type="button">1차 기록 저장</button><span class="msg" id="trMsg" role="status"></span></div>';
   $('#trSave').addEventListener('click', () => {
     for (const k of Object.keys(IDX)) {
       const d = $(`#tr_${k}_d`).value, p = +$(`#tr_${k}_p`).value;
       if (p > 0) tr[k] = {date: d, price: p}; else delete tr[k];
+      for (const n of [2, 3]) { const cb = $(`#tr_${k}_s${n}`); if (cb && tr[k]) markStage(k, n, cb.checked); }
     }
     const ok = store.set('sd.tr', tr);
     renderOurs(); renderOursBuy();
@@ -1660,12 +1674,11 @@ function todoItems() {
     const L = IDX[key].label, [p1, p2, p3] = out;
     if (p1.s === 'bad') { items.push({s: 'bad', t: `${L} · 오늘은 새로 사지 않음`, d: p1.t}); continue; }
     if (tr[key] && tr[key].price) {
-      const hits = out.slice(3).filter(o => o.s === 'ok');
+      const hits = out.slice(3).filter(o => o.s === 'ok' && !stageDone(key, /3차/.test(o.t) ? 3 : 2));
       if (hits.length) hits.forEach(o => items.push({s: 'ok', t: `${L} · ${o.t.split(':')[0]} 조건 도달`, d: o.t}));
       else items.push({s: 'na', t: `${L} · 1차 집행됨, 2차 조건 대기`, d: out[3] ? out[3].d : ''});
     } else if (p3.s === 'ok') items.push({s: 'ok', t: `${L} · 하락장 1차 매수 조건 도달`, d: p3.t});
     if (p2.s === 'ok') items.push({s: 'ok', t: `${L} · 적립 매수 가능`, d: p2.d});
-    else if (p2.s === 'warn') items.push({s: 'warn', t: `${L} · 적립 경계값, 직접 확인`, d: p2.t});
     else items.push({s: 'na', t: `${L} · 적립금은 현금으로 모으기`, d: p2.t});
   }
   return items;
@@ -2078,16 +2091,19 @@ function bindSeg(id, key, def) {
   const seg = $(id), show = v => {
     $$(`${id} [data-tab]`).forEach(b => { const on = b.dataset.tab === v; b.setAttribute('aria-selected', String(on)); const p = document.getElementById(b.dataset.tab); if (p) p.hidden = !on; });
     store.set(key, v); if (curView() === 'rules') mountBuy();
-    if (v === 'rBt' && typeof renderBacktest === 'function') renderBacktest();
   };
   seg.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
-  show(store.get(key, def));
+  const saved = store.get(key, def);
+  show($(`${id} [data-tab="${saved}"]`) ? saved : def);
 }
 bindSeg('#rulesTabs', 'sd.rtab', 'rSig');
+$('#btFold').addEventListener('toggle', e => { if (e.target.open && typeof renderBacktest === 'function') renderBacktest(); });
 bindSeg('#mineTabs', 'sd.mtab', 'mUs');
 
 // ---------- 공통 클릭 ----------
 document.addEventListener('click', e => {
+  const sd = e.target.closest('[data-stage]');
+  if (sd) { const [k, n] = sd.dataset.stage.split(':'); markStage(k, +n, true); renderOurs(); if (typeof renderHome === 'function') renderHome(); toast(`${IDX[k].label} ${n}차 샀음으로 표시했습니다`); return; }
   const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openStock(fromKey(o.dataset.open)); return; }
   const oc = e.target.closest('[data-open-code]'); if (oc) { openStock({mkt: oc.dataset.mkt, code: oc.dataset.openCode, name: oc.dataset.name}); return; }
   const c = e.target.closest('[data-chat]'); if (c) { e.preventDefault(); openChat(+c.dataset.chat); return; }
@@ -2138,30 +2154,11 @@ function renderBuffettStock() {
   box.innerHTML = h;
 }
 
-// =====================================================================
-// 비교 (판정 없음)
-// =====================================================================
-const RULES = [
-  ['목표 수익률', '연 15%. 나스닥100 비중을 높이는 방향, 레버리지는 쓰지 않음', '15%는 "가능한 결과의 최상단"(1998). 기대수익 ≈ GDP 성장 + 인플레이션 + 배당(1999)', '기준 없음 (종목 단위 분석)'],
-  ['매수 시점', '지수: 급등일 금지, 월 적립은 10개월선·코스피 −30%, 하락장 단계 매수', '타이밍 없이 오래 나눠 산다(1993, 2013). 들락날락은 실수(2012)', '200일선·고점 대비로 추세만 표시. 판정은 하지 않음'],
-  ['가격 판단', '지수 규칙에는 가격(밸류에이션) 기준 없음', '적정 가격의 훌륭한 기업. 지수는 가격 무관 적립', '현재 PER과 과거 PER 분포, 민감도 표. 적정가 한 점 없음'],
-  ['기업 품질', '개별주는 산 이유를 적고 깨지면 판다', '능력 범위, 정직한 경영진, 오래가는 경쟁우위', '숫자 3개(재무 안정성·성장성·수익성) + 정성 3개(경영진·거버넌스, 경쟁우위·제품, 사업 위험) 체크리스트. 정성은 출처 있는 사실로만 판정'],
-  ['레버리지', '합계 5% 이하, 사이클 자산 금지', '0%. "no aid from leverage"(1987)', '부채/자본 비율로 기업 단위만 봄'],
-  ['비중·배분', '주식 85~90%, 테마 10%, 비트코인 7%', '순자산 80% 이상 주식(2021). 90/10 권고(2013)', '다루지 않음'],
-  ['차트·신호', '10개월선, 200일선, FTD', '가격 신호로는 성공 못 함(1987)', '200일선·기간 수익률만. RSI·MACD 안 씀'],
-  ['데이터', '시세 Yahoo·Upbit', '서한 원문', '공시 원본(SEC·DART) + 추정치는 표시해서 구분'],
-  ['성과 평가', '연 15% 달성 여부', '최소 5년, 비교 대상은 S&P(1983)', '다루지 않음'],
-];
-function renderCompare() {
-  $('#ruleTable').innerHTML = '<div class="rt"><div class="h">주제</div><div class="h us">우리 규칙</div><div class="h bz">버핏</div><div class="h gp">매수 판단</div>'
-    + RULES.map(([k, u, b, g]) => `<div class="k">${esc(k)}</div><div class="us">${esc(u)}</div><div class="bz">${esc(b)}</div><div class="gp">${esc(g)}</div>`).join('') + '</div>';
-}
-
 // ---------- 기기 간 동기화: 암호 하나로 잠금 ----------
 // 내 자산·하락장 1차 기록·모의투자·GitHub 토큰을 이 브라우저에서 AES-256-GCM으로 암호화해 vault.json에 저장한다.
 // 키는 암호에서 PBKDF2-SHA256 60만 회(OWASP Password Storage Cheat Sheet 권고값)로 만든다. 암호 원문은 어디에도 저장하지 않는다.
 const VAULT_PATH = 'vault.json', VAULT_ITER = 600000;
-const VAULT_KEYS = ['sd.holds', 'sd.holds2', 'sd.herplan', 'sd.tr', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
+const VAULT_KEYS = ['sd.holds', 'sd.holds2', 'sd.herplan', 'sd.tr', 'sd.trdone', 'sd.paper', 'sd.pfs', 'sd.ghtok', 'sd.ghok'];
 const b64 = u8 => btoa(Array.from(u8, c => String.fromCharCode(c)).join(''));
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const Vault = {
