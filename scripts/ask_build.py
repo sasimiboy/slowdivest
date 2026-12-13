@@ -50,16 +50,48 @@ def data_brief(root, text):
            f"시세 기준: {m.get('generated_at')}. 재무 기준: {f.get('generated_at')}."]
     idx = {k: {x: syms[k].get(x) for x in ("label", "last", "asof", "dd_pct", "ma200_gap_pct", "above_ma200")} for k in ("^GSPC", "^NDX", "^KS11", "KRW=X", "^TNX") if k in syms}
     out.append("지수 요약: " + json.dumps(idx, ensure_ascii=False))
+    # 시세 목록에 아직 없는 새 종목: 제목의 6자리 코드나 (TICKER)
+    for c in re.findall(r"(?<!\d)(\d{6})(?:\.(?:KS|KQ))?(?!\d)", text) + re.findall(r"\(([A-Z]{1,5})\)", text):
+        if not any(k.split(".")[0] == c for k in hit):
+            hit.append(c)
     for k in hit[:3]:
-        a = {x: v for x, v in syms[k].items() if x not in ("spark", "splits")}
-        out.append(f"\n### {k} 시세·기술적 지표\n" + json.dumps(a, ensure_ascii=False))
-        fs = f.get("stocks", {}).get(k)
+        a, fs = syms.get(k), f.get("stocks", {}).get(k)
+        if not a or not (fs or {}).get("fin"):
+            k, a2, fs2 = fetch_now(k)  # 재무 수집이 끝나기 전에 조사가 시작된 경우
+            a, fs = a or a2, fs2 if (fs2 or {}).get("fin") else fs
+        if a:
+            a = {x: v for x, v in a.items() if x not in ("spark", "splits")}
+            out.append(f"\n### {k} 시세·기술적 지표\n" + json.dumps(a, ensure_ascii=False))
         if fs:
-            out.append(f"### {k} 재무\n" + json.dumps(fs, ensure_ascii=False))
+            out.append(f"### {k} 재무 (DART·SEC 공시에서 수집, 출처: {(fs.get('fin') or {}).get('source', '미확인')})\n" + json.dumps(fs, ensure_ascii=False))
+        else:
+            out.append(f"### {k} 재무: 수집 실패. 웹에서 찾은 값만 쓰고 출처를 붙인다.")
     if not hit:
         out.append("질문에 나온 종목은 아직 수집 전이다. 숫자는 웹에서 찾고 출처를 붙인다.")
     out.append("위 숫자가 있으니 data/ 파일은 읽지 않는다.")
     return "\n".join(out)
+
+
+def fetch_now(sym):
+    """저장소에 재무가 없는 종목을 이 자리에서 받는다 (DART 첫 수집은 몇 분 걸린다)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import fetch_market as fm
+        base = sym.split(".")[0]
+        item = {"symbol": sym if "." in sym else base, "kind": "stock",
+                "market": "KR" if base.isdigit() or sym.endswith((".KS", ".KQ")) else "US"}
+        if "." in sym:
+            item["market"] = sym[-2:]
+            item["symbol"] = base
+        key, (rows, meta) = fm.fetch_rows(item)
+        a = fm.analyze(rows)
+        a.update({"symbol": key, "label": meta.get("name"), "currency": meta.get("currency"), "source": meta.get("source")})
+        fs = fm.fund_one(dict(item, symbol=key), rows, meta)
+        print(f"재무 즉시 수집 {key}: {'성공' if fs.get('fin') else fs.get('errors')}", file=sys.stderr)
+        return key, a, fs
+    except Exception as e:  # noqa: BLE001
+        print(f"재무 즉시 수집 실패 {sym}: {e}", file=sys.stderr)
+        return sym, None, None
 
 
 def main():

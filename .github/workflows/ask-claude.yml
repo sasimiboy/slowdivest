@@ -28,7 +28,7 @@ jobs:
       contains(github.event.issue.labels.*.name, 'ask') &&
       !github.event.issue.pull_request
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
       N: ${{ github.event.issue.number }}
@@ -51,7 +51,11 @@ jobs:
         run: gh issue edit "$N" --repo "$GITHUB_REPOSITORY" --add-label working || true
       - name: Claude Code 설치
         run: npm install -g @anthropic-ai/claude-code
+      # 재무 수집(시세 갱신)이 끝나기 전에 조사가 시작되면 그 종목의 DART·SEC 재무를 여기서 받는다
       - name: 질문 정리
+        env:
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python3 scripts/ask_build.py "$N" > "$RUNNER_TEMP/prompt.md"
       - name: Claude 실행
         id: run
