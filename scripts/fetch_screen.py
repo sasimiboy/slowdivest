@@ -258,6 +258,72 @@ def kr_inst(code):
             "instf": rnd(f1 - f0, 2) if f0 is not None and f1 is not None else None}
 
 
+# ---------------- 한국 CAN SLIM A: DART 연간 순이익 3년 ----------------
+DART_A_DAYS = 20  # 연간 실적은 1년에 한 번 바뀜
+
+
+def dart_annual(rows, cache, errors):
+    """네이버는 실적 연도를 3개(증가율 2개)만 줘서, DART '다중회사 주요계정'으로 연간 당기순이익을 받아
+    최근 4개 연도(해마다 증가율 3개)로 A를 다시 계산한다. 키(DART_API_KEY)가 없으면 네이버 값(2년) 유지."""
+    if not os.environ.get("DART_API_KEY", "").strip():
+        print("screen kr A: DART 키 없음, 네이버 2년 기준 유지", file=sys.stderr)
+        return 0
+    import fund  # scripts/fund.py: 회사 고유번호 목록·캐시
+    da = cache.setdefault("dart_a", {})
+    need = [r["c"] for r in rows if not fresh(da.get(r["c"], {}), DART_A_DAYS * 24)]
+    if need:
+        corp = {}
+        for c in need:
+            try:
+                corp[fund.dart_corp(c)[0]] = c
+            except Exception as e:
+                errors.append(f"kr {c} DART 고유번호: {e}"[:120])
+        k = os.environ["DART_API_KEY"].strip()
+        kst = datetime.now(KST)
+        y = kst.year - 1 if kst.month >= 4 else kst.year - 2  # 사업보고서는 3월 말까지 나옴
+        got = {}
+        ids = list(corp)
+        for by in (y, y - 2):
+            for i in range(0, len(ids), 50):
+                part = ids[i:i + 50]
+                try:
+                    d = get(f"https://opendart.fss.or.kr/api/fnlttMultiAcnt.json?crtfc_key={k}&corp_code={','.join(part)}&bsns_year={by}&reprt_code=11011")
+                except Exception as e:
+                    errors.append(f"DART 주요계정 {by}: {type(e).__name__}"[:120]); continue
+                if d.get("status") not in ("000", "013"):
+                    errors.append(f"DART 주요계정 {by}: {d.get('status')} {d.get('message')}"[:120]); continue
+                for it in d.get("list") or []:
+                    if it.get("sj_div") != "IS" or it.get("account_nm") not in ("당기순이익", "당기순이익(손실)"):
+                        continue
+                    g = got.setdefault(it.get("corp_code"), {}).setdefault(it.get("fs_div"), {})
+                    for col, yy in (("thstrm_amount", by), ("frmtrm_amount", by - 1), ("bfefrmtrm_amount", by - 2)):
+                        v = num(it.get(col))
+                        if v is not None and (yy not in g or col == "thstrm_amount"):
+                            g[yy] = v
+                time.sleep(0.3)
+        for cc, code in corp.items():
+            fs = got.get(cc, {})
+            g = fs.get("CFS") or fs.get("OFS")
+            # 못 받은 회사도 기록해 둬 다음 실행마다 다시 묻지 않게 함 (20일 뒤 재시도)
+            da[code] = {"at": NOW.isoformat(timespec="seconds"), "ni": sorted([[yy, v] for yy, v in (g or {}).items()]), "fs": ("연결" if fs.get("CFS") else "별도") if g else ""}
+        try:
+            fund.save_dart_cache()
+        except Exception:
+            pass
+    n = 0
+    for r in rows:
+        e = da.get(r["c"])
+        if not e or not e["ni"]:
+            continue
+        ser = [(f"{yy}-12", v) for yy, v in e["ni"]][-4:]
+        if len(ser) >= 4:
+            ang, an = yoy_min(ser)
+            r["ang"], r["angy"], r["angsrc"] = ang, an, "DART " + e.get("fs", "")
+            n += 1
+    print(f"screen kr A: DART 새로 {len(need)}건, 4개 연도 적용 {n}건", file=sys.stderr)
+    return n
+
+
 def add_hist(side, rows, key, fn, cache, errors):
     """주가·거래량 지표를 붙임. 20시간 캐시."""
     hc = cache.setdefault("hist_" + side, {})
@@ -646,6 +712,10 @@ def main():
             out["kr"].append(r)
         nh = add_hist("kr", out["kr"], "c", kr_hist, cache, out["errors"])
         print(f"screen kr: {len(kr)}종목, 재무 새로 {len(need)}건, 주가 새로 {nh}건", file=sys.stderr)
+        try:
+            dart_annual(out["kr"], cache, out["errors"])
+        except Exception as e:
+            out["errors"].append(f"kr DART 연간: {e}"[:200])
     except Exception as e:
         out["errors"].append(f"kr list: {e}"[:200])
 
@@ -663,7 +733,7 @@ def main():
             derive(r)
         rank_rs(out[side])
     out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·분기·최근 12개월) · Yahoo Finance 일봉 1년(상대강도·거래량) · Yahoo Finance 주봉 2005년~(하락장 성적)",
-                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일) · Yahoo Finance 주봉 2005년~(하락장 성적)"}
+                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일) · DART 다중회사 주요계정(연간 당기순이익 4개 연도, CAN SLIM A) · Yahoo Finance 주봉 2005년~(하락장 성적)"}
     if not out["us"] and not out["kr"]:
         print("screen: 수집 실패, 기존 파일 유지", file=sys.stderr)
         sys.exit(1)
