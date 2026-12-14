@@ -165,9 +165,12 @@ async function load() {
   await loadLive();
   syncHoldValues();
   renderAll();
+  liveRefresh();
 }
 // 페이지를 열어 둔 동안 5분마다 현재가만 다시 받아 자산 화면을 갱신
-setInterval(async () => { if (document.hidden || !M) return; await loadLive(); syncHoldValues(); if (curView() === 'mine') renderHolds(); }, 300000);
+setInterval(async () => { if (document.hidden || !M) return; await loadLive(); syncHoldValues(); if (curView() === 'mine') renderHolds(); liveRefresh(); }, 300000);
+// 다른 앱에 갔다가 돌아왔을 때도 같은 기준으로 확인
+document.addEventListener('visibilitychange', () => { if (!document.hidden && M) liveRefresh(); });
 function renderAll() {
   renderHome(); renderStocks(); renderHolds();
   renderOurs(); renderBuffett();
@@ -280,11 +283,47 @@ function qt(sym) {
   if (l && fin(l.p) && (!a || (l.t || '').slice(0, 10) >= (a.asof || ''))) return {last: l.p, chg: l.chg, asof: (l.t || '').slice(0, 10), t: l.t, st: l.st, tz: l.tz || '', src: l.src, currency: a ? a.currency : (sym.startsWith('KRW-') ? 'KRW' : '')};
   return a ? {last: a.last, chg: a.chg_pct, asof: a.asof, t: a.asof, st: 'CLOSE', tz: '', src: 'day', currency: a.currency} : null;
 }
+// live.json 읽기: 토큰이 있으면 GitHub API(캐시 없음), 없으면 raw(최대 5분 캐시)
+async function liveFile() {
+  try {
+    const t = GH.tok();
+    const r = t ? await fetch(`https://api.github.com/repos/${REPO}/contents/data/live.json?t=${Date.now()}`, {headers: {Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + t}, cache: 'no-store'})
+      : await fetch(`https://raw.githubusercontent.com/${REPO}/main/data/live.json?t=${Date.now()}`, {cache: 'no-store'});
+    if (r.ok) return await r.json();
+  } catch (e) {}
+  return null;
+}
+// 사이트를 열 때 장중인데 현재가가 10분보다 오래됐으면 Actions에 바로 수집을 요청한다 (예약 실행은 GitHub 사정으로 몇 시간씩 밀림)
+const kstNow = () => new Date(Date.now() + 9 * 3600e3);
+function liveWindow() {
+  const k = kstNow(), d = k.getUTCDay(), m = k.getUTCHours() * 60 + k.getUTCMinutes();
+  const kr = d >= 1 && d <= 5 && m >= 8 * 60 + 50 && m <= 15 * 60 + 40;
+  const us = (d >= 1 && d <= 5 && m >= 22 * 60) || (d >= 2 && d <= 6 && m <= 7 * 60);
+  return kr || us;
+}
+const liveAge = () => { if (!LVat) return 1e9; const t = Date.parse(LVat.replace(' ', 'T').slice(0, 16) + ':00+09:00'); return isFinite(t) ? (Date.now() - t) / 60000 : 1e9; };
+let livePoll = null;
+async function liveRefresh(force) {
+  if (!GH.tok() || livePoll) return;
+  if (!force && (!liveWindow() || liveAge() < 10)) return;
+  const last = store.get('sd.livereq', 0);
+  if (!force && Date.now() - last < 4 * 60000) return;
+  try { await GH.api(`repos/${REPO}/dispatches`, {method: 'POST', body: {event_type: 'live'}}); } catch (e) { return; }
+  try { localStorage.setItem('sd.livereq', JSON.stringify(Date.now())); } catch (e) {}
+  const was = LVat, t0 = Date.now();
+  livePoll = setInterval(async () => {
+    const d = await liveFile();
+    if (d && d.q && d.at && d.at !== was) {
+      clearInterval(livePoll); livePoll = null;
+      Object.assign(LV, d.q); LVat = d.at; syncHoldValues(); renderAll();
+      toast(`현재가를 새로 받았습니다 (${d.at.slice(11, 16)} 기준)`);
+    } else if (Date.now() - t0 > 4 * 60000) { clearInterval(livePoll); livePoll = null; }
+  }, 15000);
+}
 async function loadLive() {
   const tasks = [];
   tasks.push((async () => {
-    let d = null;
-    try { const r = await fetch(`https://raw.githubusercontent.com/${REPO}/main/data/live.json?t=${Date.now()}`, {cache: 'no-store'}); if (r.ok) d = await r.json(); } catch (e) {}
+    let d = await liveFile();
     if (!d) try { d = await getJSON('data/live.json'); } catch (e) {}
     if (d && d.q) { Object.assign(LV, d.q); LVat = d.at || ''; }
   })());

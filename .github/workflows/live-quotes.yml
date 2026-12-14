@@ -5,6 +5,8 @@ on:
     - cron: "*/30 0-6 * * 1-5"    # 국내장 09:00~15:30 KST (30분마다, GitHub 사정으로 늦어질 수 있음)
     - cron: "*/30 14-21 * * 1-5"  # 미국장 23:30~06:00 KST
   workflow_dispatch:
+  repository_dispatch:
+    types: [live]   # 사이트를 열 때 현재가가 오래됐으면 사이트가 요청
 
 permissions:
   contents: write
