@@ -260,7 +260,7 @@ def kr_inst(code):
 
 # ---------------- 한국 CAN SLIM A: DART 연간 순이익 3년 ----------------
 DART_A_DAYS = 20  # 연간 실적은 1년에 한 번 바뀜
-DART_A_VER = 2    # 2 = 최근 3개 사업보고서를 모두 조회 (한 해 보고서에 값이 빠진 회사 보완)
+DART_A_VER = 3    # 2 = 최근 3개 사업보고서 모두 조회, 3 = 최근 연도가 있는 재무제표(연결/별도) 선택
 
 
 def dart_annual(rows, cache, errors):
@@ -306,9 +306,11 @@ def dart_annual(rows, cache, errors):
                 time.sleep(0.3)
         for cc, code in corp.items():
             fs = got.get(cc, {})
-            g = fs.get("CFS") or fs.get("OFS")
+            # 최근 연도가 있는 쪽을 씀 (연결 → 별도로 바뀐 회사). 같으면 연결 우선. 연결·별도를 섞지는 않음
+            pick = max((x for x in ("CFS", "OFS") if fs.get(x)), key=lambda x: (max(fs[x]), x == "CFS"), default=None)
+            g = fs.get(pick) if pick else None
             # 못 받은 회사도 기록해 둬 다음 실행마다 다시 묻지 않게 함 (20일 뒤 재시도)
-            da[code] = {"at": NOW.isoformat(timespec="seconds"), "v": DART_A_VER, "ni": sorted([[yy, v] for yy, v in (g or {}).items()]), "fs": ("연결" if fs.get("CFS") else "별도") if g else ""}
+            da[code] = {"at": NOW.isoformat(timespec="seconds"), "v": DART_A_VER, "ni": sorted([[yy, v] for yy, v in (g or {}).items()]), "fs": ("연결" if pick == "CFS" else "별도") if g else ""}
         print(f"screen kr A: 사업보고서 연도별 응답 회사 수 {per}", file=sys.stderr)
         try:
             fund.save_dart_cache()
