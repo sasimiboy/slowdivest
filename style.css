@@ -1030,3 +1030,14 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .rfold[open]>summary{margin-bottom:10px}
 .hday{font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .acctsum .hday{font-size:12px}
+/* 발굴 > 테마 흐름 */
+.fmode{margin-bottom:10px}
+.thx .ok{color:var(--ok)}.thx .no{color:var(--bad)}
+.thx tr.thok td:first-child{font-weight:600}
+.thd{margin-top:8px}.thd>summary{cursor:pointer}
+.fhelp ul{margin:4px 0 8px;padding-left:18px}.fhelp li{margin:2px 0}
+@media (max-width:640px){
+  .scr.thx td:first-child{grid-column:1/5}
+  .scr.thx td:last-child{grid-column:auto;grid-row:auto;text-align:left!important}
+}
+@media (min-width:641px){.thx th,.thx td{text-align:right}.thx th:first-child,.thx td:first-child{text-align:left}}

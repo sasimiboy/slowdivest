@@ -16,6 +16,7 @@ on:
       - "scripts/symbols.py"
       - "scripts/fetch_flows.py"
       - "scripts/fetch_screen.py"
+      - "scripts/fetch_themes.py"
       - "screen_presets.json"
       - "paper_watch.json"     # 모의투자로 직접 검색한 종목 → 바로 가격 수집
       - "scripts/backtest.py"
@@ -31,7 +32,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,6 +51,7 @@ jobs:
           python3 scripts/fetch_market.py
           python3 scripts/fetch_flows.py || echo "투자자별 매매 수집 실패 (기존 값 유지)"
           python3 scripts/fetch_screen.py || echo "발굴 데이터 수집 실패 (기존 값 유지)"
+          python3 scripts/fetch_themes.py || echo "테마 흐름 계산 실패 (기존 값 유지)"
           python3 scripts/backtest.py || echo "신호 검증 계산 실패 (기존 값 유지)"
       - name: 변경 시 커밋
         run: scripts/push_data.sh "시세 갱신 $(TZ=Asia/Seoul date +'%Y-%m-%d %H:%M') KST"

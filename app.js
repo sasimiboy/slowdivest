@@ -2481,8 +2481,59 @@ function bearTable(rows, mkt, cur, held) {
       <p><b>읽는 법</b> 평균 낙폭은 그 종목이 겪은 하락장마다 지수 고점 주 → 저점 주 동안의 수익률(배당 포함)을 평균한 값. 지수 대비 70% = 지수가 10% 빠질 때 평균 7% 빠짐. 구간별 숫자에서 초록 = 그 하락장에서 지수보다 덜 빠짐, 빨강 = 지수보다 더 빠짐.</p>
       <p><b>한계</b> 저점에서 ${B.up}% 넘게 반등해야 하락장이 끝난 것으로 봄. 마지막 구간이 아직 반등 전이면 진행 중인 하락장. 상장한 지 오래되지 않은 종목은 겪은 하락장이 적어 빠집니다. 지금 시총 상위에 살아남은 종목만 보므로 실제보다 좋게 보입니다. 덜 빠지는 종목은 반등장에서도 덜 오르는 경우가 많습니다.</p></details>` : '');
 }
+// ---------- 테마 흐름: 네이버 테마별로 돈이 몰리는 곳 (scripts/fetch_themes.py가 계산) ----------
+let TH = null, thLoading = false;
+const modeSeg = () => `<div class="seg fmode" role="tablist">${[['screen', '조건 검색'], ['theme', '테마 흐름']].map(([k, n]) => `<button type="button" role="tab" data-fmode="${k}" aria-selected="${(fst.mode || 'screen') === k}">${n}</button>`).join('')}</div>`;
+async function loadThemes() {
+  if (TH || thLoading) return;
+  thLoading = true;
+  try { TH = await getJSON('data/themes.json'); } catch (e) { TH = {themes: []}; }
+  thLoading = false;
+  if (curView() === 'find') renderFind();
+}
+const pctS = v => fin(v) ? (v > 0 ? '+' : '') + v.toFixed(1) + '%' : '–';
+const ckS = v => v === true ? '<b class="ok">✓</b>' : v === false ? '<span class="no">✗</span>' : '<span class="sub">?</span>';
+function renderThemeView(box) {
+  if (!TH) { box.innerHTML = modeSeg() + '<p class="sub">테마 데이터를 불러오는 중…</p>'; loadThemes(); return; }
+  const T = TH.themes || [];
+  if (!T.length) { box.innerHTML = modeSeg() + '<p class="sub">테마 흐름 데이터가 아직 없습니다. 다음 시세 갱신(07:10·16:10) 뒤에 채워집니다.</p>'; return; }
+  const P = T.filter(t => t.pass), W = T.filter(t => !t.pass);
+  const C = TH.crit || {theme: [], stock: []};
+  const made = TH.made ? new Date(TH.made).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  const tk = ['T1', 'T2', 'T3'];
+  const stTbl = t => {
+    const S = t.stocks || [], ok = S.filter(s => s.all).length;
+    return `<details class="panel thd"><summary><b>${esc(t.n)}</b> <span class="sub">후보 ${ok}개 / 구성 ${S.length}개</span></summary>
+    <div class="ftbl"><table class="tbl stbl scr thx"><thead><tr><th>종목</th><th>시총(억)</th><th>5일</th><th>20일</th><th>20일선 대비</th><th>RSI</th><th>기관+외국인<br>20일(거래량 대비)</th><th>S1</th><th>S2</th><th>S3</th><th>S4</th></tr></thead><tbody>
+    ${S.map(s => `<tr${s.all ? ' class="thok"' : ''}><td data-l="종목"><button type="button" class="lnk" data-thopen="${esc(s.c)}" data-thn="${esc(s.n)}">${esc(s.n)}</button> <span class="sub">${esc(s.c)}${s.m === 'KQ' ? ' 코스닥' : ''}</span></td>
+      <td data-l="시총(억)">${fin(s.cap) ? num(s.cap) : '–'}</td><td data-l="5일">${pctS(s.r5)}</td><td data-l="20일">${pctS(s.r20)}</td><td data-l="20일선 대비">${pctS(s.g20)}</td>
+      <td data-l="RSI">${fin(s.rsi) ? Math.round(s.rsi) : '–'}</td><td data-l="기관+외국인">${pctS(s.inst)}</td>
+      ${s.ck.map((v, i) => `<td data-l="S${i + 1}">${ckS(v)}</td>`).join('')}</tr>`).join('')}
+    </tbody></table></div></details>`;
+  };
+  box.innerHTML = `${modeSeg()}
+  <div class="fbar2"><span class="sub">${esc(TH.asof || '')} 종가${TH.after_close ? '' : '(장중)'} 기준 · 네이버 테마 ${TH.n_themes || 0}개 계산 · ${esc(made)} 갱신</span></div>
+  <details class="panel fpanel" open><summary>판정 기준 (고정값)</summary>
+    <div class="fhelp"><p><b>테마</b> 아래 3개를 모두 만족하면 ‘흐름 있음’</p><ul>${C.theme.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p><b>종목</b> 흐름 있는 테마 안에서 4개를 모두 만족하면 ‘후보’ (✓ 만족, ✗ 불만족, ? 데이터 없음)</p><ul>${C.stock.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+  </details>
+  <div class="fres"><b>흐름 있음 ${P.length}개</b></div>
+  ${P.length ? `<div class="ftbl"><table class="tbl stbl scr thx"><thead><tr><th>테마</th><th>종목수</th><th>5일 상승 비율</th><th>5일 중앙</th><th>20일 중앙</th><th>거래량 배율</th><th>단계</th></tr></thead><tbody>
+  ${P.map(t => `<tr><td data-l="테마"><b>${esc(t.n)}</b></td><td data-l="종목수">${t.cnt}</td><td data-l="5일 상승 비율">${Math.round(t.b5)}%</td><td data-l="5일 중앙">${pctS(t.m5)}</td><td data-l="20일 중앙">${pctS(t.m20)}</td><td data-l="거래량 배율">${t.vr.toFixed(2)}배</td><td data-l="단계">${t.stage === '과열' ? '<span class="no">과열</span>' : '초기'}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="sub">테마를 펼치면 구성 종목과 S1~S4 판정이 나옵니다. 후보(4개 모두 ✓)가 위에 옵니다.</p>
+  ${P.map(stTbl).join('')}` : '<p class="sub">지금 세 기준을 모두 넘는 테마가 없습니다.</p>'}
+  <details class="panel"><summary>기준 근처 테마 ${W.length}개 (5일 중앙 상위, 하나 이상 미달)</summary>
+    <div class="ftbl"><table class="tbl stbl scr thx"><thead><tr><th>테마</th><th>종목수</th><th>5일 상승 비율</th><th>5일 중앙</th><th>20일 중앙</th><th>거래량 배율</th><th>미달</th></tr></thead><tbody>
+    ${W.map(t => `<tr><td data-l="테마">${esc(t.n)}</td><td data-l="종목수">${t.cnt}</td><td data-l="5일 상승 비율">${Math.round(t.b5)}%</td><td data-l="5일 중앙">${pctS(t.m5)}</td><td data-l="20일 중앙">${pctS(t.m20)}</td><td data-l="거래량 배율">${t.vr.toFixed(2)}배</td><td data-l="미달">${t.ok.map((v, i) => v ? '' : tk[i]).filter(Boolean).join(' ')}</td></tr>`).join('')}
+    </tbody></table></div>
+  </details>
+  <div class="fhelp"><p><b>한계</b> 테마 분류와 구성 종목은 네이버 증권 기준이라, 그 사업 비중이 작은 회사도 들어 있습니다. 후보의 실제 사업 비중은 사업보고서로 직접 확인하세요. 이 화면은 돈이 몰리는 곳을 찾는 용도이고 매수 신호가 아닙니다. 매수 판단은 종목 화면의 차트·수급으로 따로 합니다.</p></div>
+  <p class="sub">출처: ${esc(TH.src || '')}. 하루 2번(07:10·16:10) 갱신, 영업이익은 7일마다 새로 받습니다.</p>`;
+}
 function renderFind() {
   const box = $('#findBody'); if (!box) return;
+  if (fst.mode === 'theme') { renderThemeView(box); renderAuto(); renderPaper(); return; }
   if (!SC) { box.innerHTML = '<p class="sub">종목 데이터를 불러오는 중…</p>'; loadScreen(); return; }
   const mkt = fst.mkt, all = scRows(mkt);
   if (!all.length) { box.innerHTML = '<p class="sub">발굴 데이터가 아직 없습니다. 다음 시세 갱신(07:10·16:10) 뒤에 채워집니다.</p>'; renderAuto(); renderPaper(); return; }
@@ -2495,7 +2546,7 @@ function renderFind() {
   const held = new Set(paper().filter(p => !p.xd).map(p => p.mkt + ':' + p.c));
   const cur = mkt === 'US' ? 'USD' : 'KRW';
   const nOn = SP.fields.filter(d => fin(fst.f[d.id])).length, isCS = fst.preset === 'canslim';
-  box.innerHTML = `
+  box.innerHTML = `${modeSeg()}
   <div class="fbar2">
     <div class="seg" role="tablist">${['US', 'KR'].map(m => `<button type="button" role="tab" data-mkt="${m}" aria-selected="${m === mkt}">${m === 'US' ? '미국' : '한국'}</button>`).join('')}</div>
     <span class="sub">${mkt === 'US' ? '시총 100억달러 이상' : '코스피 시총 상위 200 · 코스닥 100 (우선주 제외)'} ${all.length}종목 · ${esc(made)} 기준</span>
@@ -2836,6 +2887,8 @@ function bindFind() {
   const save = () => store.set('sd.find2', fst);
   const custom = () => { fst.preset = ''; fst.open = true; save(); renderFind(); };
   root.addEventListener('click', e => {
+    const fm = e.target.closest('[data-fmode]'); if (fm) { fst.mode = fm.dataset.fmode; save(); renderFind(); return; }
+    const th = e.target.closest('[data-thopen]'); if (th) { openStock({mkt: 'KR', code: th.dataset.thopen, name: th.dataset.thn}); return; }
     const m = e.target.closest('[data-mkt]'); if (m) { fst.mkt = m.dataset.mkt; fst.ind = ''; save(); renderFind(); return; }
     const pr = e.target.closest('[data-pre]');
     if (pr) { const p = SP.presets.find(x => x.id === pr.dataset.pre); fst.preset = pr.dataset.pre; if (p) { fst.f = {...p.f}; fst.sort = p.sort; } fst.open = !p; save(); renderFind(); return; }
