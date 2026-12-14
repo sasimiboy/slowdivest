@@ -276,7 +276,7 @@ const TYPE_TAG = {idx_sp: ['S&P500', 'idx'], idx_ndx: ['나스닥100', 'idx'], i
 const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/, '');
 const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
 // 수량·평균단가가 있으면 시세로 평가액과 손익을 계산한다. 달러 종목 손익률은 달러 기준(환율 효과 제외)
-// 장중 시세: data/live.json(Actions가 장중 30분마다 수집) + 업비트(브라우저에서 직접). 일봉(market.json)보다 새것이면 덮어쓴다
+// 장중 시세: data/live.json(사이트를 열 때 10분 넘었으면 요청 + Actions 예약 실행) + 업비트(브라우저에서 직접). 일봉(market.json)보다 새것이면 덮어쓴다
 let LV = {}, LVat = '';
 function qt(sym) {
   const a = M && M.symbols && M.symbols[sym], l = LV[sym];
@@ -1726,7 +1726,7 @@ const TODO_TAG = {ok: ['할 일', 'go'], bad: ['금지', 'stop'], warn: ['확인
 function renderToday() {
   const d = TODAY();
   $('#hello').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
-  $('#homeMeta').textContent = M ? `데이터 ${M.generated_at} · 하루 두 번 자동 갱신` : '데이터를 불러오는 중…';
+  $('#homeMeta').textContent = M ? `현재가 ${LVat ? LVat.slice(5) : '—'} (장중엔 열 때 새로 받음) · 지표·재무 ${String(M.generated_at).slice(5, 16)} (하루 두 번)` : '데이터를 불러오는 중…';
   const it = M ? todoItems() : [];
   const go = it.filter(x => x.s === 'ok').length;
   $('#todo').innerHTML = `<div class="todohead"><span class="eyebrow">오늘 할 일 · 우리 규칙</span><b>${!M ? '불러오는 중' : go ? `할 일 ${go}개` : '오늘은 할 일이 없습니다'}</b></div>`
@@ -2080,7 +2080,7 @@ function renderStock() {
   h += `<button data-act="ask">이 종목 묻기</button>`;
   if (tf && tf.file) h += `<button class="ghost" data-act="untrack" data-f="${esc(tf.file)}">추적 해제</button>`;
   h += `</div><div class="sask" id="sAskBox" hidden><textarea id="sAsk" rows="2" maxlength="2000" placeholder="${esc(r.name)}에 대해 물어볼 것 · 예: 지금 사도 돼? 경쟁사 대비 어때?"></textarea><button class="primary" data-act="asksend">보내기</button></div></div>`;
-  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 1~2분 뒤 시세, 몇 분 뒤 재무·매수 판단이 붙고 하루 두 번 갱신됩니다. 분석 보고서를 함께 받으면 Claude가 재무부터 거시까지 종합 분석을 써 둡니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
+  if (!a) h += `<div class="panel emptyc"><b>${S.pend ? '숫자를 모으는 중입니다' : '아직 숫자가 없는 종목입니다'}</b><p class="sub">${S.pend ? '끝나면 이 화면에 매수 판단 · 우리 규칙 · 버핏 점검이 자동으로 붙습니다. 다른 화면으로 가도 계속 진행됩니다.' : '숫자 수집을 시작하면 1~2분 뒤 시세, 몇 분 뒤 재무·매수 판단이 붙습니다. 현재가는 장중에 사이트를 열 때, 지표·재무는 하루 두 번 갱신됩니다. 분석 보고서를 함께 받으면 Claude가 재무부터 거시까지 종합 분석을 써 둡니다.'}</p>${S.pend ? '<i class="sk"></i><i class="sk"></i><i class="sk short"></i>' : ''}</div>`;
   const rp = RP[qk];
   if (!a && rp) h = h.replace(/<div class="panel emptyc">[\s\S]*$/, '');
   head.innerHTML = h;
