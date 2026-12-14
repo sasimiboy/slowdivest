@@ -1028,3 +1028,5 @@ nav a[aria-current]{background:var(--ink);color:#fff}
 .rfold{margin-top:14px}
 .rfold>summary{cursor:pointer;font-weight:600}
 .rfold[open]>summary{margin-bottom:10px}
+.hday{font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acctsum .hday{font-size:12px}

@@ -370,6 +370,13 @@ function plSum(list) {
   list.forEach(h => { if (h.type === 'cash') return; const r = holdCalc(h); if (r.c) { c += r.c; pl += r.pl; } else miss++; });
   return {c, pl, pct: c ? pl / c * 100 : null, miss};
 }
+// 전일 대비 등락액(원화): 시세가 붙은 종목만. 달러 종목은 환율 변동 제외
+function holdDay(h) {
+  const a = h.symbol && qt(h.symbol), c = holdCalc(h);
+  if (!c.live || !a || !fin(a.chg)) return null;
+  return {d: c.v - c.v / (1 + a.chg / 100), chg: a.chg};
+}
+const dayTxt = x => x ? `<span class="hday pl ${plCls(x.d)}">전일 대비 ${esc(plWon(x.d))} (${esc(sgn(x.chg) + Math.abs(x.chg).toFixed(2) + '%')})</span>` : '';
 function renderHolds() {
   const holds = HL(); renderWho(); renderHerPlan(); renderSig();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
@@ -401,7 +408,8 @@ function renderHolds() {
   if (!holds.length) { $('#holdTable').innerHTML = '<div class="emptyc"><b>보유 내역이 없습니다</b><p class="sub">보유 추가 또는 파일 불러오기로 넣습니다.</p></div>'; return; }
   $('#holdTable').innerHTML = keys.map(k => {
     const st = sum(k), rows = accts[k].slice().sort((x, y) => (+holds[y].value || 0) - (+holds[x].value || 0)), S = plSum(accts[k].map(i => holds[i]));
-    return `<section class="acct" id="acct-${esc(k)}"><header><div><h3>${esc(k)}</h3><span class="sub">${esc(ACCT_NOTE[k] || '')} · ${rows.length}개 · 전체의 ${(st / total * 100).toFixed(1)}%</span></div><div class="acctsum"><b>${esc(won(st))}</b>${S.c ? `<span class="pl ${plCls(S.pl)}">${esc(plWon(S.pl))} (${esc(plPct(S.pct))})</span>` : ''}</div></header>`
+    const ds = accts[k].map(i => holdDay(holds[i])).filter(Boolean), dsum = ds.reduce((t, x) => t + x.d, 0);
+    return `<section class="acct" id="acct-${esc(k)}"><header><div><h3>${esc(k)}</h3><span class="sub">${esc(ACCT_NOTE[k] || '')} · ${rows.length}개 · 전체의 ${(st / total * 100).toFixed(1)}%</span></div><div class="acctsum"><b>${esc(won(st))}</b>${S.c ? `<span class="pl ${plCls(S.pl)}">${esc(plWon(S.pl))} (${esc(plPct(S.pct))})</span>` : ''}${ds.length ? `<span class="hday pl ${plCls(dsum)}">전일 대비 ${esc(plWon(dsum))}</span>` : ''}</div></header>`
       + rows.map(i => {
         const h = holds[i], r = holdCalc(h), v = r.v, w = total ? v / total * 100 : 0, tg = TYPE_TAG[h.type] || [(TYPES[h.type] || {}).l || h.type, 'safe'];
         const need = (TYPES[h.type] || {}).sat && !h.reason ? '<span class="hwarn">산 이유 미기록</span>' : '';
@@ -410,7 +418,7 @@ function renderHolds() {
         const plt = h.type === 'cash' ? '<span class="pl eq">현금</span>' : r.pct == null ? '<span class="pl eq">원금 미입력</span>'
           : `<span class="pl ${plCls(r.plN)}">${esc(r.usd ? plUsd(r.plN) : plWon(r.plN))} (${esc(plPct(r.pct))})</span>`;
         return `<button class="hrow" data-edit="${i}"><span class="hname"><b>${esc(holdLabel(h))}</b><span class="hmeta"><span class="htag ${tg[1]}">${esc(tg[0])}</span>${holdWhere(h) ? `<span class="hwhere">${esc(holdWhere(h))}</span>` : ''}${sigBadge(h)}${qtxt ? `<span>${esc(qtxt)}</span>` : h.symbol ? `<span>${esc(h.symbol)}</span>` : ''}<span>비중 ${w.toFixed(1)}%</span>${need}</span></span>`
-          + `<span class="hval"><b>${esc(main)}</b>${plt}${r.usd ? `<span class="hsub">${esc(won(v))}</span>` : ''}</span></button>`;
+          + `<span class="hval"><b>${esc(main)}</b>${plt}${r.usd ? `<span class="hsub">${esc(won(v))}</span>` : ''}${dayTxt(holdDay(h))}</span></button>`;
       }).join('') + '</section>';
   }).join('');
 }
