@@ -260,6 +260,7 @@ def kr_inst(code):
 
 # ---------------- 한국 CAN SLIM A: DART 연간 순이익 3년 ----------------
 DART_A_DAYS = 20  # 연간 실적은 1년에 한 번 바뀜
+DART_A_VER = 2    # 2 = 최근 3개 사업보고서를 모두 조회 (한 해 보고서에 값이 빠진 회사 보완)
 
 
 def dart_annual(rows, cache, errors):
@@ -270,7 +271,7 @@ def dart_annual(rows, cache, errors):
         return 0
     import fund  # scripts/fund.py: 회사 고유번호 목록·캐시
     da = cache.setdefault("dart_a", {})
-    need = [r["c"] for r in rows if not fresh(da.get(r["c"], {}), DART_A_DAYS * 24)]
+    need = [r["c"] for r in rows if not fresh(da.get(r["c"], {}), DART_A_DAYS * 24) or da.get(r["c"], {}).get("v") != DART_A_VER]
     if need:
         corp = {}
         for c in need:
@@ -283,7 +284,8 @@ def dart_annual(rows, cache, errors):
         y = kst.year - 1 if kst.month >= 4 else kst.year - 2  # 사업보고서는 3월 말까지 나옴
         got = {}
         ids = list(corp)
-        for by in (y, y - 2):
+        per = {}
+        for by in (y, y - 1, y - 2):
             for i in range(0, len(ids), 50):
                 part = ids[i:i + 50]
                 try:
@@ -292,6 +294,7 @@ def dart_annual(rows, cache, errors):
                     errors.append(f"DART 주요계정 {by}: {type(e).__name__}"[:120]); continue
                 if d.get("status") not in ("000", "013"):
                     errors.append(f"DART 주요계정 {by}: {d.get('status')} {d.get('message')}"[:120]); continue
+                per[by] = per.get(by, 0) + len({it.get("corp_code") for it in d.get("list") or []})
                 for it in d.get("list") or []:
                     if it.get("sj_div") != "IS" or it.get("account_nm") not in ("당기순이익", "당기순이익(손실)"):
                         continue
@@ -305,7 +308,8 @@ def dart_annual(rows, cache, errors):
             fs = got.get(cc, {})
             g = fs.get("CFS") or fs.get("OFS")
             # 못 받은 회사도 기록해 둬 다음 실행마다 다시 묻지 않게 함 (20일 뒤 재시도)
-            da[code] = {"at": NOW.isoformat(timespec="seconds"), "ni": sorted([[yy, v] for yy, v in (g or {}).items()]), "fs": ("연결" if fs.get("CFS") else "별도") if g else ""}
+            da[code] = {"at": NOW.isoformat(timespec="seconds"), "v": DART_A_VER, "ni": sorted([[yy, v] for yy, v in (g or {}).items()]), "fs": ("연결" if fs.get("CFS") else "별도") if g else ""}
+        print(f"screen kr A: 사업보고서 연도별 응답 회사 수 {per}", file=sys.stderr)
         try:
             fund.save_dart_cache()
         except Exception:
