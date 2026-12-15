@@ -1574,7 +1574,12 @@ async function pendTick() {
   await load();
   PEND = PEND.filter(p => {
     if (keyOf(p)) { toast(`${p.name} 시세가 들어왔습니다 · 재무는 몇 분 뒤 채워집니다`, {label: '보기', fn: () => openStock(p)}); setTimeout(load, 4 * 60 * 1000); setTimeout(load, 9 * 60 * 1000); return false; }
-    return Date.now() - p.at < 20 * 60 * 1000;
+    // 수집 스크립트가 실패를 기록했으면(요청 뒤 수집분) 바로 알리고 멈춤: '수집 중'으로 계속 기다리지 않게
+    const genAt = M && M.generated_at ? Date.parse(String(M.generated_at).slice(0, 16).replace(' ', 'T') + ':00+09:00') : 0;
+    const err = M && (M.errors || []).find(e => [p.code, p.code + '.KS', p.code + '.KQ'].includes(String(e.symbol)));
+    if (err && genAt > p.at) { toast(`${p.name} 수집 실패: ${err.error}`); return false; }
+    if (Date.now() - p.at >= 20 * 60 * 1000) { toast(`${p.name} 숫자가 20분 넘게 들어오지 않았습니다. 종목 화면에서 다시 수집을 눌러 주세요.`); return false; }
+    return true;
   });
   store.set('sd.pend', PEND); renderJobs(); renderStock(); renderWatch();
   if (PEND.length) pendTick.h = setTimeout(pendTick, 45000);

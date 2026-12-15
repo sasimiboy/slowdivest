@@ -523,8 +523,8 @@ def new_only():
     for item in todo:
         try:
             sym, (rows, meta) = fetch_rows(item)
-            if len(rows) < (2 if item.get("kind") == "quote" else 30):
-                raise RuntimeError("데이터가 30일 미만")
+            if len(rows) < (2 if item.get("kind") == "quote" else 5):
+                raise RuntimeError("데이터가 5일 미만")
             a = analyze(rows)
             a.update({"symbol": sym, "label": item.get("label") or meta["name"], "kind": item.get("kind"),
                       "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
@@ -557,8 +557,8 @@ def main():
     for item in items:
         try:
             sym, (rows, meta) = fetch_rows(item)
-            if len(rows) < (2 if item.get("kind") == "quote" else 30):  # 보유 평가용 시세는 신규 상장도 수집
-                raise RuntimeError("데이터가 30일 미만")
+            if len(rows) < (2 if item.get("kind") == "quote" else 5):  # 보유 평가용 시세는 신규 상장도 수집
+                raise RuntimeError("데이터가 5일 미만")
             a = analyze(rows)
             a.update({"symbol": sym, "label": item.get("label") or meta["name"], "kind": item.get("kind"),
                       "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
