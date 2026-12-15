@@ -1,0 +1,274 @@
+{
+  "symbol": "ANT",
+  "label": "Anthropic, PBC",
+  "asof": "2026-12-15",
+  "by": "Claude (GitHub Actions)",
+  "note": "작성 모델(Claude)이 Anthropic 제품이라 이해상충이 있음",
+  "src": {
+    "ipo": {
+      "t": "TechCrunch: 공모가 $83, 희망 범위 위",
+      "u": "https://techcrunch.com/2026/11/18/anthropic-reportedly-prices-ipo-at-83-a-share-above-projected-range/",
+      "d": "2026-11-18"
+    },
+    "p424": {
+      "t": "SEC 424(b)(4) 투자설명서",
+      "u": "https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm",
+      "d": "2026-11-19"
+    },
+    "kepler": {
+      "t": "Kepler: S-1 재무·의결권·약정 정리",
+      "u": "https://kepler.ai/research/financial/s1-anthropic/",
+      "d": "2026-10"
+    },
+    "s1a": {
+      "t": "sec-api.io: S-1/A 분석 (3분기 매출 $170억, 약정 $8,954억)",
+      "u": "https://sec-api.io/insights/anthropic-ant-s-1-and-s-1-a-ipo-filings-analysis-q3-2026-revenue-17-0bn-and-895bn-compute-commitments",
+      "d": "2026-11"
+    },
+    "q3": {
+      "t": "PPC Land: 3분기 영업적자 $5.67억",
+      "u": "https://ppc.land/anthropic-swings-to-567m-q3-operating-loss-on-5bn-of-short-term-compute/",
+      "d": "2026-11"
+    },
+    "menlo": {
+      "t": "Menlo Ventures: 2026 기업 AI 현황 (API 지출 점유율)",
+      "u": "https://menlovc.com/perspective/2026-the-state-of-enterprise-ai/",
+      "d": "2026-11-03"
+    },
+    "lb": {
+      "t": "Longbridge: 주주 권리와 이사회 통제 구조",
+      "u": "https://longbridge.com/en/academy/us-stocks/blog/what-rights-will-shareholders-have-after-anthropic-s-ipo-a-guide-to-pbcs-class-a-class-t-and-trust-control-101672",
+      "d": "2026-11"
+    },
+    "dod1": {
+      "t": "CNN: 국방부 공급망 위험 지정에 소송",
+      "u": "https://www.cnn.com/2026/03/09/tech/anthropic-sues-pentagon",
+      "d": "2026-03-09"
+    },
+    "dod2": {
+      "t": "TechCrunch: 캘리포니아 연방법원, 지정 위법 판단",
+      "u": "https://techcrunch.com/2026/08/28/anthropic-gets-its-first-court-win-over-the-pentagons-supply-chain-risk-label/",
+      "d": "2026-08-28"
+    },
+    "dod3": {
+      "t": "CNBC: D.C. 항소법원, 지정 유지",
+      "u": "https://www.cnbc.com/2026/09/25/pentagon-anthropic-ai-risk-appeals-court.html",
+      "d": "2026-09-25"
+    },
+    "cnbc": {
+      "t": "CNBC: 애널리스트 의견·목표가",
+      "u": "https://www.cnbc.com/2026/12/14/anthropic-stock-analyst-ratings-price-targets.html",
+      "d": "2026-12-14"
+    },
+    "bbg": {
+      "t": "Bloomberg: 보호예수·OpenAI 신모델에 하락",
+      "u": "https://www.bloomberg.com/news/articles/2026-12-14/anthropic-shares-drop-on-lockup-jitters-new-openai-model",
+      "d": "2026-12-14"
+    },
+    "lock": {
+      "t": "FinanceFeeds: 12/15 보호예수 3.03억 주 해제와 이후 일정",
+      "u": "https://financefeeds.com/anthropic-lock-up-expiration-303-million-shares-december-15/",
+      "d": "2026-12"
+    }
+  },
+  "segments": [
+    {
+      "name": "사용량 과금 (API·클라우드 마켓플레이스)",
+      "val": "약 $262억",
+      "share": 0.79,
+      "period": "2026년 1~9월 (매출 $332억 기준)",
+      "note": "클라우드 마켓플레이스 경유가 전체의 44%",
+      "src": ["s1a"]
+    },
+    {
+      "name": "구독 (Claude 앱·Claude Code·Team/Enterprise)",
+      "val": "약 $70억",
+      "share": 0.21,
+      "period": "2026년 1~9월",
+      "note": "좌석·월정액",
+      "src": ["s1a"]
+    }
+  ],
+  "competitors": [
+    {
+      "name": "OpenAI",
+      "area": "최전선 모델·API·소비자 챗봇",
+      "note": "기업 API 지출 점유율 추정 31%. 12/14 신모델 공개가 ANT 주가에 부담",
+      "src": ["menlo", "bbg"]
+    },
+    {
+      "name": "구글 (Gemini)",
+      "area": "최전선 모델·클라우드",
+      "note": "API 지출 점유율 추정 9%(과소평가 반론 있음). 동시에 Anthropic의 컴퓨트 공급자이자 투자자",
+      "src": ["menlo", "s1a"]
+    },
+    {
+      "name": "메타·xAI·중국 오픈모델",
+      "area": "오픈·저가 모델",
+      "note": "이번 조사에서 점유율 수치는 확인하지 않음",
+      "src": []
+    }
+  ],
+  "trends": [
+    {
+      "t": "기업 지출이 상위 두 회사로 집중",
+      "d": "Anthropic+OpenAI 합산 API 지출 점유율 67% → 86% (Menlo 추정, Menlo는 Anthropic 투자자)",
+      "src": ["menlo"]
+    },
+    {
+      "t": "코딩·에이전트가 대형 고객 지출 견인",
+      "d": "연 $10만 이상 고객 950곳 → 11,900곳, 순매출유지율 약 900%",
+      "src": ["s1a"]
+    },
+    {
+      "t": "컴퓨트 확보가 곧 자본 경쟁",
+      "d": "컴퓨트 약정 약 $8,954억, 2030년 말까지 $4,475억",
+      "src": ["s1a"]
+    }
+  ],
+  "swot": {
+    "s": [
+      {"t": "기업 LLM API 지출 점유율 1위(추정 55%)", "src": ["menlo"]},
+      {"t": "3분기 매출 $170억, 전년 동기 약 12배", "src": ["s1a", "q3"]}
+    ],
+    "w": [
+      {"t": "GAAP 영업적자 재전환(3분기 −$5.67억), 자본잠식", "src": ["q3", "s1a"]},
+      {"t": "Class F 50.1% 의결권, LTBT의 이사회 과반 선임", "src": ["kepler", "lb"]}
+    ],
+    "o": [
+      {"t": "사이버보안·금융·의료 등 산업별 확장", "src": ["cnbc"]}
+    ],
+    "t": [
+      {"t": "경쟁사 신모델로 성능 우위 상실", "src": ["bbg", "cnbc"]},
+      {"t": "국방부 공급망 위험 지정 유지", "src": ["dod3"]},
+      {"t": "2027-02-02까지 보호예수 해제 약 13.6억 주", "src": ["lock"]}
+    ]
+  },
+  "checks": {
+    "g1": {
+      "hit": false,
+      "ev": "경영진·이사회 대상 조사나 소송은 찾지 못함. 국방부 분쟁은 회사가 정부 조치에 낸 소송이라 해당하지 않는 것으로 봄",
+      "src": ["dod1"]
+    },
+    "g2": {
+      "hit": null,
+      "ev": "상장 전이라 10-K 내부통제 평가가 아직 없음. S-1 위험요인의 중대한 취약점 문구는 원문으로 확인하지 못함",
+      "src": ["p424"]
+    },
+    "g4": {
+      "hit": false,
+      "ev": "CEO 다리오 아모데이, CFO 크리슈나 라오(2024-04~) 유지",
+      "src": ["kepler"]
+    },
+    "g5": {
+      "hit": true,
+      "ev": "Class F 1주(공동창업자 LLC)가 일반 표결권 50.1%, Class A 합계 49.9% 상한. LTBT가 Class T로 이사 7명 중 4명 선임",
+      "src": ["kepler", "p424", "lb"]
+    },
+    "c1": {
+      "hit": true,
+      "ev": "기업 LLM API 지출 점유율 추정 55%로 1위 (Menlo 추정, Menlo는 투자자라 편향 가능)",
+      "src": ["menlo"]
+    },
+    "c2": {
+      "hit": false,
+      "ev": "API는 모델 교체가 쉬움. 에이전트 워크플로 고착 가능성은 있지만 이탈률 등으로 입증되지 않음",
+      "src": ["s1a"]
+    },
+    "c4": {
+      "hit": null,
+      "ev": "최근 12개월 신모델 출시는 있었을 것으로 보이지만 이번 조사에서 출처로 확인하지 않음",
+      "src": []
+    },
+    "c5": {
+      "hit": false,
+      "ev": "판매 경로이자 투자자인 구글(Gemini)이 경쟁 모델을 직접 만들고, 클라우드 마켓플레이스 경유 매출이 44%",
+      "src": ["menlo", "s1a"]
+    },
+    "r1": {
+      "hit": true,
+      "ev": "사용량 과금이 2026년 1~9월 매출의 79% (모두 Claude 모델 판매)",
+      "src": ["s1a"]
+    },
+    "r2": {
+      "hit": false,
+      "ev": "단일 고객 10% 이상 없음. 상위 5개 고객이 약 25%",
+      "src": ["kepler", "s1a"]
+    },
+    "r3": {
+      "hit": true,
+      "ev": "미 국방부의 공급망 위험 지정으로 국방 관련 계약 제한. 정부 매출은 2% 미만",
+      "src": ["dod1", "dod3", "s1a"]
+    },
+    "r4": {
+      "hit": false,
+      "ev": "컴퓨트를 아마존·구글·MS·브로드컴·엔비디아 기반 네오클라우드에 분산. 단일 공급처는 아니지만 외부 의존도는 높음",
+      "src": ["s1a", "kepler"]
+    },
+    "r5": {
+      "hit": true,
+      "ev": "국방부 지정이 2026-09 항소법원에서 유지됨(캘리포니아 법원은 2026-08 위법 판단). 상고 등 다툼 진행",
+      "src": ["dod2", "dod3"]
+    }
+  },
+  "buffett": {
+    "asof": "2026-12-15",
+    "by": "Claude (주주서한 읽기 메모 기준, 사람 검토 전. 작성 모델이 Anthropic 제품이라 이해상충 있음)",
+    "summary": "서한 원칙으로는 지금 매수 근거가 서지 않습니다. 성장은 압도적이지만 입증된 수익력이 없고, 능력 범위 밖의 기술 산업이며, 이익수익률이 국채 금리에 크게 못 미칩니다.",
+    "needs": [
+      "첫 10-K에서 GAAP 영업이익과 영업현금흐름이 몇 분기 연속 흑자인지 확인",
+      "10년 뒤에도 기업이 경쟁 모델이 아닌 Claude를 쓸 이유를 한 문단으로 설명할 수 있을 것",
+      "주식보상까지 비용으로 넣은 오너 이익 대비 가격이 국채 금리보다 나은지"
+    ],
+    "points": [
+      {
+        "k": "능력 범위",
+        "s": "concern",
+        "view": "최전선 AI 모델은 몇 달 단위로 성능 순위가 바뀌는 산업입니다. 서한은 기술이 많은 사업은 이해하지 못한다고 했고, 원의 크기보다 경계를 아는 것이 중요하다고 봤습니다",
+        "letters": [1990, 1993, 1996, 1999],
+        "quote": "if there's lots of technology, we won't understand it"
+      },
+      {
+        "k": "해자",
+        "s": "concern",
+        "view": "지금의 점유율은 매 세대 모델 성능으로 다시 이겨야 유지됩니다. 서한은 계속 다시 쌓아야 하는 해자는 결국 해자가 아니라고 봅니다",
+        "letters": [1986, 2007],
+        "quote": "A moat that must be continuously rebuilt will eventually be no moat at all.",
+        "facts": ["menlo", "bbg"]
+      },
+      {
+        "k": "꾸준한 수익력",
+        "s": "concern",
+        "view": "GAAP 영업이익은 한 분기만 흑자였습니다. 서한의 기준은 전망이 아니라 이미 입증된 꾸준한 수익력입니다",
+        "letters": [1982],
+        "facts": ["q3", "s1a"]
+      },
+      {
+        "k": "경영진과 주주 권리",
+        "s": "open",
+        "view": "경영진의 실행력은 매출로 입증됐습니다. 다만 창업자 50.1% 의결권과 신탁의 이사회 과반 선임으로 일반 주주의 견제 수단이 거의 없어, 경영진을 믿는 것 외에 방법이 없는 구조입니다",
+        "letters": [1977, 2002, 2014, 2019],
+        "facts": ["kepler", "lb"]
+      },
+      {
+        "k": "이익의 질",
+        "s": "concern",
+        "view": "조정 영업이익은 주식보상을 뺀 숫자이고, 미인식 주식보상이 $266억입니다. 서한은 주식보상을 비용으로 봐야 한다고 했습니다",
+        "letters": [1986, 2015],
+        "facts": ["kepler", "s1a"]
+      },
+      {
+        "k": "가격",
+        "s": "concern",
+        "view": "2026년 예상 EPS 기준 이익수익률은 약 0.13%로 10년물 국채 4.86%에 크게 못 미칩니다. 덤불 속 새가 언제, 몇 마리, 얼마나 확실히 나올지 말할 수 없는 사업에는 이 가격의 안전마진이 없습니다",
+        "letters": [1989, 2000, 2012]
+      }
+    ],
+    "questions": [
+      "10년 뒤 이 회사의 이익을 대략이라도 말할 수 있나?",
+      "경쟁사가 더 나은 모델을 내면 고객 중 몇 %가 남는가?",
+      "컴퓨트 약정 $4,475억(2030년까지)을 매출이 감당하지 못하면 어떻게 되나?",
+      "주식보상까지 넣은 오너 이익 대비 지금 가격은 국채보다 나은가?"
+    ]
+  }
+}
