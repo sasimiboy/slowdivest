@@ -188,11 +188,11 @@ function spark(a, lines) {
   const y = v => H - pad - (v - lo) / (hi - lo || 1) * (H - pad * 2);
   const d = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(p[1]).toFixed(1)).join('');
   const ls = lines.map(l => `<line x1="${pad}" x2="${W - pad}" y1="${y(l.v)}" y2="${y(l.v)}" stroke="${l.c}" stroke-dasharray="4 3" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('');
-  return `<div class="spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 1년 종가">${ls}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
+  return `<div class="spark"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="최근 1년 종가">${ls}<path d="${d}" fill="none" stroke="var(--c, var(--ink))" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>`;
 }
 function card(title, a, body, lines, cur) {
   if (!a) return `<article class="card"><h3>${esc(title)}</h3><p class="sub">시세 없음</p></article>`;
-  const cls = a.chg_pct >= 0 ? 'up' : 'dn';
+  const cls = 'pc ' + (a.chg_pct > 0 ? 'up' : a.chg_pct < 0 ? 'dn' : '');
   return `<article class="card"><h3>${esc(title)}<small>${esc(a.asof)}</small></h3>
     <div class="px">${px(a.last, cur)}</div><div class="chg ${cls}">${pct(a.chg_pct, 2)} · 고점 대비 ${pct(a.dd_pct)}</div>
     ${spark(a, lines || [])}<div class="rows">${body}</div></article>`;
@@ -868,7 +868,7 @@ function moodHTML() {
     if (!a && !f) return '';
     const flive = f && k && f.date === k.d && k.h >= 9 && k.h < 15.6;
     const rows = f ? `<table class="ftab"><thead><tr><th></th><th>오늘</th><th>평소 대비</th><th>5일 합</th></tr></thead><tbody>${f.who.map(w => `<tr><td>${w.n}</td><td class="${w.v > 0 ? 'up' : w.v < 0 ? 'dn' : ''}">${eok(w.v)}</td><td>${w.x == null ? '—' : w.x >= 1.5 ? `<b class="hi">${w.x.toFixed(1)}배</b>` : w.x.toFixed(1) + '배'}</td><td class="${w.s5 > 0 ? 'up' : w.s5 < 0 ? 'dn' : ''}">${eok(w.s5)}</td></tr>`).join('')}</tbody></table>` : '';
-    return `<article class="mcard"><header><b>${esc(label)}</b>${a ? `<span class="${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)} <small>${esc(a.asof.slice(5).replace('-', '/'))}</small></span>` : ''}</header>`
+    return `<article class="mcard"><header><b>${esc(label)}</b>${a ? `<span class="pc ${a.chg_pct > 0 ? 'up' : a.chg_pct < 0 ? 'dn' : ''}">${pct(a.chg_pct, 2)} <small>${esc(a.asof.slice(5).replace('-', '/'))}</small></span>` : ''}</header>`
       + (v ? `<div class="mvol"><span>거래량</span><span class="vact ${v.tone}">${esc(v.word)}</span><small>20일 평균의 ${v.r.toFixed(2)}배 · ${esc(v.d)}</small></div>` : '')
       + (f ? `<p class="msent">${esc(flowSentence(f))}</p>${rows}<small class="msrc">투자자별 순매수(억원) · 평소 대비 = 오늘 규모 ÷ 최근 20거래일 평균 규모 · ${esc(f.date)}${flive ? ' 장중 잠정' : ''} · 네이버 증권</small>` : (us ? '<p class="msent sub">미국은 투자자별 일일 매매가 공개되지 않아 거래량만 봅니다.</p>' : ''))
       + '</article>';
@@ -1756,11 +1756,11 @@ function renderToday() {
   $('#todo').innerHTML = `<div class="todohead"><span class="eyebrow">오늘 할 일 · 우리 규칙</span><b>${!M ? '불러오는 중' : go ? `할 일 ${go}개` : '오늘은 할 일이 없습니다'}</b></div>`
     + (it.length ? `<ul class="todolist">${it.sort((a, b) => ['ok', 'warn', 'bad', 'na'].indexOf(a.s) - ['ok', 'warn', 'bad', 'na'].indexOf(b.s)).map(x => `<li><span class="tt ${TODO_TAG[x.s][1]}">${TODO_TAG[x.s][0]}</span><div><b>${esc(x.t)}</b><span>${esc(x.d)}</span></div></li>`).join('')}</ul>` : '')
     + `<a class="more" href="#rules">지수 신호 자세히 →</a>`;
-  const T = [['^GSPC', 'S&P500'], ['^NDX', '나스닥100'], ['^KS11', '코스피'], ['KRW-BTC', '비트코인'], ['KRW=X', '원/달러'], ['^TNX', '미국 10년물']];
-  $('#tiles').innerHTML = M ? T.map(([s, l]) => {
+  const T = [['^GSPC', 'S&P500', 'blue'], ['^NDX', '나스닥100', 'violet'], ['^KS11', '코스피', 'cyan'], ['KRW-BTC', '비트코인', 'amber'], ['KRW=X', '원/달러', 'lime'], ['^TNX', '미국 10년물', 'rose']];
+  $('#tiles').innerHTML = M ? T.map(([s, l, c]) => {
     const a = mk(s); if (!a) return '';
     const v = s === '^TNX' ? num(a.last, 2) + '%' : s === 'KRW-BTC' ? num(a.last / 1e6, 1) + '백만' : s === 'KRW=X' ? num(a.last, 1) + '원' : num(a.last, 0);
-    return `<a class="tile" href="#rules"><span class="tl">${esc(l)}</span><b>${v}</b><span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span><span class="tdd">고점 대비 ${pct(a.dd_pct)}</span>${spark(a, [])}</a>`;
+    return `<a class="tile" href="#rules" style="--c:var(--${c})"><span class="tl">${esc(l)}</span><b>${v}</b><span class="tchg pc ${a.chg_pct > 0 ? 'up' : a.chg_pct < 0 ? 'dn' : ''}">${pct(a.chg_pct, 2)}</span><span class="tdd">고점 대비 ${pct(a.dd_pct)}</span>${spark(a, [])}</a>`;
   }).join('') : '';
 }
 function watchCard(m) {
@@ -1772,7 +1772,7 @@ function watchCard(m) {
   return `<button class="wcard" data-open="${esc(m.symbol)}">
     <span class="wtop"><b>${esc(m.label || m.symbol)}</b><span class="own ${m.own}">${m.own === 'mine' ? '보유' : '추적'}</span></span>
     <span class="wsym">${esc(m.symbol)}</span>
-    <span class="wpx">${a ? px(a.last, a.currency) : '—'} ${a ? `<span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span>` : ''}</span>
+    <span class="wpx">${a ? px(a.last, a.currency) : '—'} ${a ? `<span class="tchg pc ${a.chg_pct > 0 ? 'up' : a.chg_pct < 0 ? 'dn' : ''}">${pct(a.chg_pct, 2)}</span>` : ''}</span>
     ${a ? spark(a, []) : ''}
     <span class="wmet"><span><i>품질</i>${q}</span><span><i>PER 위치</i>${per}</span><span><i>200일선</i>${a ? (a.above_ma200 ? '위' : '아래') : '—'}</span></span>
     <span class="wst">${status}</span></button>`;
@@ -2093,7 +2093,7 @@ function renderStock() {
   const own = k ? (mineList().some(m => m.symbol === k) ? 'mine' : trackList().some(m => m.symbol === k) ? 'track' : '') : '';
   const tf = trackList().find(m => m.symbol === k);
   let h = `<div class="panel shead"><div class="stop"><div><span class="eyebrow">${esc(k || r.code)} · ${r.mkt === 'US' ? '미국' : '한국'}${own ? ` · ${own === 'mine' ? '보유' : '추적'}` : ''}</span><h1>${esc(r.name)}</h1></div>`;
-  if (a) h += `<div class="sprice"><b>${px(a.last, a.currency)}</b><span class="tchg ${a.chg_pct >= 0 ? 'up' : 'dn'}">${pct(a.chg_pct, 2)}</span><span class="sub">${esc(a.asof)} 종가 · 고점 대비 ${pct(a.dd_pct)}</span></div>`;
+  if (a) h += `<div class="sprice"><b>${px(a.last, a.currency)}</b><span class="tchg pc ${a.chg_pct > 0 ? 'up' : a.chg_pct < 0 ? 'dn' : ''}">${pct(a.chg_pct, 2)}</span><span class="sub">${esc(a.asof)} 종가 · 고점 대비 ${pct(a.dd_pct)}</span></div>`;
   h += '</div>';
   if (a) h += spark(a, [{v: a.ath, c: 'var(--line)'}]);
   h += `<div class="sstat" id="sstat">${S.html}</div><div class="actions">`;
