@@ -18,6 +18,7 @@
     "sanction": {"t": "1코노미뉴스: 한국투자증권 상반기 당국 제재 5건, 홍콩 ELS 제재 보완 요청", "u": "https://www.1conomynews.co.kr/news/articleView.html?idxno=42801", "d": "2026"},
     "vol": {"t": "파이낸셜뉴스: 코스피 거래대금 연중 최저", "u": "https://www.fnnews.com/news/202612091806342611", "d": "2026-12-09"},
     "vol2": {"t": "녹색경제신문: 거래대금 15% 감소, 신용융자 감소", "u": "https://www.greened.kr/news/articleView.html?idxno=356294", "d": "2026-12"},
+    "ic": {"t": "더팩트: 내부통제 'D'인데 성과급 2500%? 한투증권", "u": "https://news.tf.co.kr/read/economy/2307114.htm", "d": "2026"},
     "bok": {"t": "한국은행 통화정책방향 (기준금리 3.25%)", "u": "https://www.bok.or.kr/portal/bbs/P0000559/view.do?depth=200690&menuNo=200690&nttId=11067084&programType=newsData&relate=Y", "d": "2026-11-26"}
   },
   "segments": [
@@ -60,7 +61,7 @@
   },
   "checks": {
     "g1": {"hit": false, "ev": "경영진 개인 대상 조사·소송은 찾지 못함. 홍콩 ELS 제재는 회사 대상이라 규제 제재 항목에 반영", "src": ["sanction"]},
-    "g2": {"hit": null, "ev": "내부회계관리제도 감사의견(중대한 취약점 여부)은 이번 조사에서 직접 확인하지 못함. 전산·판매 관련 제재는 반복됨", "src": ["sanction"]},
+    "g2": {"hit": null, "ev": "내부회계관리제도 감사의견(중대한 취약점 여부)은 이번 조사에서 직접 확인하지 못함. 전산·판매 관련 제재는 반복되고 내부통제 'D' 평가 보도가 있음(평가 주체 미확인)", "src": ["sanction", "ic"]},
     "g4": {"hit": null, "ev": "지주 회장(김남구)은 변동 없음. 한국투자증권 사장 연임 여부와 CFO 변동은 직접 확인하지 못함", "src": []},
     "g5": {"hit": true, "ev": "김남구 회장이 최대주주인 오너 지배 구조. 지분율은 미확인. 주주환원율 25%로 소액주주 반발 보도", "src": ["div"]},
     "c1": {"hit": true, "ev": "증자 후 자기자본 국내 최대 전망, 발행어음 약 40%·IMA 약 76% 점유율", "src": ["cap", "share"]},
