@@ -277,7 +277,7 @@ const holdLabel = h => String(h.name).replace(/\s*\(([^)]*(토스|ISA|연금|IRP
 const holdWhere = h => { const m = String(h.name).match(/\s*\(([^)]*(토스|ISA|연금|IRP|미래에셋|삼성|하나|카카오페이|KB|업비트|키움)[^)]*)\)\s*$/); return m && m[1] !== h.account ? m[1] : ''; };
 // 수량·평균단가가 있으면 시세로 평가액과 손익을 계산한다. 달러 종목 손익률은 달러 기준(환율 효과 제외)
 // 장중 시세: data/live.json(사이트를 열 때 10분 넘었으면 요청 + Actions 예약 실행) + 업비트(브라우저에서 직접). 일봉(market.json)보다 새것이면 덮어쓴다
-let LV = {}, LVat = '';
+let LV = {}, LVat = '', LVP = {};  // LVP: 모의투자 종목 현재가 ('KR:005930' 형식, live.json의 pq)
 function qt(sym) {
   const a = M && M.symbols && M.symbols[sym], l = LV[sym];
   if (l && fin(l.p) && (!a || (l.t || '').slice(0, 10) >= (a.asof || ''))) return {last: l.p, chg: l.chg, asof: (l.t || '').slice(0, 10), t: l.t, st: l.st, tz: l.tz || '', src: l.src, currency: a ? a.currency : (sym.startsWith('KRW-') ? 'KRW' : '')};
@@ -307,12 +307,17 @@ function renderHomeMeta() {
   const el = $('#homeMeta'); if (!el) return;
   el.textContent = M ? `현재가 ${LVat ? LVat.slice(5) : '—'} ${liveWait ? '기준 · 지금 새로 받는 중' : '(장중엔 열어 둔 동안 5분마다 새로 받음)'} · 지표·재무 ${String(M.generated_at).slice(5, 16)} (하루 두 번)` : '데이터를 불러오는 중…';
 }
+// 모의투자에서 보유 중인 종목 (청산·가격 대기 제외). 수집 스크립트가 형식을 다시 검사한다
+function paperSyms() {
+  try { return [...new Set(paper().filter(p => !p.xd && p.c).map(p => (p.mkt === 'US' ? 'US:' : 'KR:') + String(p.c).toUpperCase()))].slice(0, 80); } catch (e) { return []; }
+}
 async function liveRefresh(force) {
   if (!GH.tok() || livePoll) return;
-  if (!force && (!liveWindow() || liveAge() < 4)) return;
+  const ps = paperSyms(), missing = ps.some(k => !LVP[k]);
+  if (!force && !missing && (!liveWindow() || liveAge() < 4)) return;  // 처음 담은 종목은 장 밖이어도 한 번 받음
   const last = store.get('sd.livereq', 0);
   if (!force && Date.now() - last < 3 * 60000) return;
-  try { await GH.api(`repos/${REPO}/dispatches`, {method: 'POST', body: {event_type: 'live'}}); } catch (e) { return; }
+  try { await GH.api(`repos/${REPO}/dispatches`, {method: 'POST', body: {event_type: 'live', client_payload: {syms: ps.join(',')}}}); } catch (e) { return; }
   try { localStorage.setItem('sd.livereq', JSON.stringify(Date.now())); } catch (e) {}
   const was = LVat, t0 = Date.now();
   // 받는 동안(약 1분) 화면 숫자가 언제 기준인지 알려 줌: 새로고침 직후 옛 숫자를 현재가로 오해하지 않게
@@ -322,7 +327,7 @@ async function liveRefresh(force) {
     const d = await liveFile();
     if (d && d.q && d.at && d.at !== was) {
       clearInterval(livePoll); livePoll = null;
-      liveWait = false; Object.assign(LV, d.q); LVat = d.at; syncHoldValues(); renderAll();
+      liveWait = false; Object.assign(LV, d.q); Object.assign(LVP, d.pq || {}); LVat = d.at; syncHoldValues(); renderAll();
       toast(`현재가를 새로 받았습니다 (${d.at.slice(11, 16)} 기준)`);
     } else if (Date.now() - t0 > 4 * 60000) { clearInterval(livePoll); livePoll = null; liveWait = false; renderHomeMeta(); toast('현재가를 새로 받지 못했습니다. 화면은 ' + (LVat ? LVat.slice(5, 16) : '이전') + ' 기준입니다.'); }
   }, 15000);
@@ -332,7 +337,7 @@ async function loadLive() {
   tasks.push((async () => {
     let d = await liveFile();
     if (!d) try { d = await getJSON('data/live.json'); } catch (e) {}
-    if (d && d.q) { Object.assign(LV, d.q); LVat = d.at || ''; }
+    if (d && d.q) { Object.assign(LV, d.q); Object.assign(LVP, d.pq || {}); LVat = d.at || ''; }
   })());
   const coins = [...new Set([...holds, ...holds2].map(h => h.symbol).filter(x => x && x.startsWith('KRW-')).concat(Object.keys((M && M.symbols) || {}).filter(x => x.startsWith('KRW-'))))];
   if (coins.length) tasks.push((async () => {
@@ -2695,7 +2700,15 @@ $('#pbOk').addEventListener('click', async () => {
   } else await paperQueue(c, q);
 });
 // 현재가: 발굴 목록 → 추적 중인 종목 시세 → 모의투자용 수집값 순서로 찾는다
+// 모의투자 종목 오늘 시세: 장중 수집(pq) → 추적 종목 시세(qt) 순
+function paperQ(mkt, c) {
+  const l = LVP[(mkt === 'US' ? 'US:' : 'KR:') + String(c).toUpperCase()];
+  const k = keyOf({mkt, code: c}), q = k ? qt(k) : null;
+  if (l && fin(l.p) && (!q || (l.t || '') >= (q.t || ''))) return {p: l.p, chg: l.chg, t: l.t};
+  return q && fin(q.last) ? {p: q.last, chg: q.chg, t: q.t} : null;
+}
 function anyPrice(mkt, c) {
+  const lq = paperQ(mkt, c); if (lq) return lq.p;
   const r = scFind(mkt, c); if (r && fin(r.p)) return r.p;
   const k = keyOf({mkt, code: c}), a = k && mk(k); if (a && fin(a.last)) return a.last;
   const v = PA && PA.now && PA.now.px && PA.now.px[mkt + ':' + c]; return fin(v) ? v : null;
@@ -2792,6 +2805,12 @@ function pfBar(S, cls0 = 'pbar') {
   return `<div class="${cls0}" role="img" aria-label="구성 비중">${segs.map(g => `<i style="flex-grow:${g.w};background:${g.col}" title="${esc(g.n)} ${(g.w / tot * 100).toFixed(1)}%"></i>`).join('')}</div>`;
 }
 const clsS = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+// 오늘 등락: 장중 수집값이 있을 때만 (없으면 '오늘 등락 수집 전')
+function dayChg(p) {
+  const q = paperQ(p.mkt, p.c);
+  if (!q || !fin(q.chg)) return '<br><span class="sub">오늘 등락 수집 전</span>';
+  return `<br><span class="pl ${clsS(q.chg)}">오늘 ${q.chg > 0 ? '+' : ''}${q.chg.toFixed(2)}%</span> <span class="sub">${esc((q.t || '').slice(5, 16))}</span>`;
+}
 const sgnW = v => (v > 0 ? '+' : v < 0 ? '−' : '') + won(Math.abs(v));
 function paperComp(S) {
   const fx = fxNow();
@@ -2849,7 +2868,7 @@ function renderPaper() {
       return `<li><span class="lk">${j ? `추매 ${j}` : '첫 매수'}</span><span>${esc(l.d)}</span><span class="n">${num(l.q, 4)}주 × ${px(l.p, cur)}</span><span class="n">${px(l.q * l.p, cur)}</span><span class="n pl ${clsS(lr)}">${fin(lr) ? pct(lr) : '—'}</span><span class="n lb">지수 ${fin(lb) ? pct(lb) : '—'}</span></li>`; }).join('')}</ol></td></tr>` : '';
     return `<tr class="${multi ? 'hasl' : ''}${p.xd ? ' px' : ''}"><td><b>${esc(p.n)}</b><small>${p.mkt === 'US' ? '미국' : '한국'} · ${p.pre === 'search' ? '직접 검색' : esc(preName(p.pre))} · ${esc(p.d)}${multi ? ` 외 ${lots.length - 1}회 추매` : ''}${p.xd ? ' → ' + esc(p.xd) + ' 청산' : ''}</small></td>
       <td class="n" data-l="보유">${num(q, 4)}주${fin(p.q) || lots.length ? '' : '<small>미지정(1주로 계산)</small>'}<small>${fin(cost) ? '투자 ' + px(cost, cur) : ''}</small></td>
-      <td class="n" data-l="평단 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(avg, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}</small></td>
+      <td class="n" data-l="평단 → 현재">${p.pend ? '<small class="ngn">가격 수집 대기</small>' : px(avg, cur)}<small>${p.pend ? '다음 수집 가격으로 기록' : fin(now.p) ? '→ ' + px(now.p, cur) : '현재가 없음'}${!p.xd && !p.pend ? dayChg(p) : ''}</small></td>
       <td class="n" data-l="손익"><span class="pl ${clsS(pl)}">${fin(pl) ? sgn(pl, cur) : '—'}</span><small>${fin(r) ? pct(r) : ''}</small></td>
       <td class="n" data-l="지수 대비"><span class="pl ${clsS(ex)}">${fin(ex) ? pct(ex) : '—'}</span><small>지수 ${fin(b) ? pct(b) : '—'}</small></td>
       <td>${p.xd ? '' : `<button type="button" class="mini" data-padd="${i}">추가 매수</button><button type="button" class="mini" data-psell="${i}">청산</button>`}<button type="button" class="mini ghost" data-pdel="${i}">삭제</button></td></tr>${lotRows}`;

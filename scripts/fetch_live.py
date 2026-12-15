@@ -3,6 +3,7 @@
 일봉·지표는 하루 두 번 도는 fetch_market.py가 맡고, 이 파일은 현재가와 전일 종가만 둔다."""
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -54,10 +55,38 @@ def yahoo(sym):
             "st": st, "tz": m.get("exchangeTimezoneName") or "", "src": "yahoo"}
 
 
+# 모의투자 종목: 사이트가 요청할 때 넘긴 목록(EXTRA_SYMS="KR:005930,US:AAPL") + 직전 파일의 목록(7일 유지)
+RX = {"KR": re.compile(r"^[0-9A-Z]{6}$"), "US": re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")}
+X_DAYS, X_MAX = 7, 80
+
+
+def extras(prev):
+    today = datetime.now(KST).date()
+    keep = {}
+    for k, d in (prev.get("x") or {}).items():
+        try:
+            if (today - datetime.strptime(d, "%Y-%m-%d").date()).days <= X_DAYS:
+                keep[k] = d
+        except Exception:
+            pass
+    for k in (os.environ.get("EXTRA_SYMS") or "").split(","):
+        k = k.strip().upper()
+        m, _, c = k.partition(":")
+        if m in RX and RX[m].match(c):
+            keep[f"{m}:{c}"] = today.isoformat()
+    return dict(sorted(keep.items(), key=lambda kv: kv[1], reverse=True)[:X_MAX])
+
+
 def main():
     with open(os.path.join(ROOT, "data", "market.json"), encoding="utf-8") as f:
         syms = [s for s, a in json.load(f)["symbols"].items() if a.get("source") != "Upbit"]
-    out = {"at": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "q": {}, "errors": []}
+    try:
+        with open(os.path.join(ROOT, "data", "live.json"), encoding="utf-8") as f:
+            prev = json.load(f)
+    except Exception:
+        prev = {}
+    x = extras(prev)
+    out = {"at": datetime.now(KST).strftime("%Y-%m-%d %H:%M"), "q": {}, "x": x, "pq": {}, "errors": []}
     for s in syms:
         try:
             kr = s.endswith((".KS", ".KQ")) or s in NAVER_IDX
@@ -74,7 +103,16 @@ def main():
         except Exception as e:
             out["errors"].append({"symbol": s, "error": str(e)[:160]})
         time.sleep(0.15)
-    print(f"{len(out['q'])}/{len(syms)} 종목, 오류 {len(out['errors'])}", file=sys.stderr)
+    for k in x:
+        m, _, c = k.partition(":")
+        try:
+            q = naver(c) if m == "KR" else yahoo(c)
+            if q.get("p"):
+                out["pq"][k] = q
+        except Exception as e:
+            out["errors"].append({"symbol": k, "error": str(e)[:160]})
+        time.sleep(0.15)
+    print(f"{len(out['q'])}/{len(syms)} 종목, 모의투자 {len(out['pq'])}/{len(x)}, 오류 {len(out['errors'])}", file=sys.stderr)
     if not out["q"]:
         sys.exit(1)
     with open(os.path.join(ROOT, "data", "live.json"), "w", encoding="utf-8") as f:

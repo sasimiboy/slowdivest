@@ -25,6 +25,8 @@ jobs:
         with:
           python-version: "3.12"
       - name: 현재가 수집
+        env:
+          EXTRA_SYMS: ${{ github.event.client_payload.syms }}   # 모의투자 종목(사이트가 요청 시 전달, 스크립트가 형식 검사)
         run: python3 scripts/fetch_live.py
       - name: 커밋
         run: |
