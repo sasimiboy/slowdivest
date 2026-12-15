@@ -302,22 +302,29 @@ function liveWindow() {
   return kr || us;
 }
 const liveAge = () => { if (!LVat) return 1e9; const t = Date.parse(LVat.replace(' ', 'T').slice(0, 16) + ':00+09:00'); return isFinite(t) ? (Date.now() - t) / 60000 : 1e9; };
-let livePoll = null;
+let livePoll = null, liveWait = false;
+function renderHomeMeta() {
+  const el = $('#homeMeta'); if (!el) return;
+  el.textContent = M ? `현재가 ${LVat ? LVat.slice(5) : '—'} ${liveWait ? '기준 · 지금 새로 받는 중' : '(장중엔 열어 둔 동안 5분마다 새로 받음)'} · 지표·재무 ${String(M.generated_at).slice(5, 16)} (하루 두 번)` : '데이터를 불러오는 중…';
+}
 async function liveRefresh(force) {
   if (!GH.tok() || livePoll) return;
-  if (!force && (!liveWindow() || liveAge() < 10)) return;
+  if (!force && (!liveWindow() || liveAge() < 4)) return;
   const last = store.get('sd.livereq', 0);
-  if (!force && Date.now() - last < 4 * 60000) return;
+  if (!force && Date.now() - last < 3 * 60000) return;
   try { await GH.api(`repos/${REPO}/dispatches`, {method: 'POST', body: {event_type: 'live'}}); } catch (e) { return; }
   try { localStorage.setItem('sd.livereq', JSON.stringify(Date.now())); } catch (e) {}
   const was = LVat, t0 = Date.now();
+  // 받는 동안(약 1분) 화면 숫자가 언제 기준인지 알려 줌: 새로고침 직후 옛 숫자를 현재가로 오해하지 않게
+  liveWait = true; renderHomeMeta();
+  toast(`현재가 받는 중 (약 1분). 지금 화면은 ${LVat ? LVat.slice(5, 16) : '이전'} 기준입니다.`);
   livePoll = setInterval(async () => {
     const d = await liveFile();
     if (d && d.q && d.at && d.at !== was) {
       clearInterval(livePoll); livePoll = null;
-      Object.assign(LV, d.q); LVat = d.at; syncHoldValues(); renderAll();
+      liveWait = false; Object.assign(LV, d.q); LVat = d.at; syncHoldValues(); renderAll();
       toast(`현재가를 새로 받았습니다 (${d.at.slice(11, 16)} 기준)`);
-    } else if (Date.now() - t0 > 4 * 60000) { clearInterval(livePoll); livePoll = null; }
+    } else if (Date.now() - t0 > 4 * 60000) { clearInterval(livePoll); livePoll = null; liveWait = false; renderHomeMeta(); toast('현재가를 새로 받지 못했습니다. 화면은 ' + (LVat ? LVat.slice(5, 16) : '이전') + ' 기준입니다.'); }
   }, 15000);
 }
 async function loadLive() {
@@ -1734,7 +1741,7 @@ const TODO_TAG = {ok: ['할 일', 'go'], bad: ['금지', 'stop'], warn: ['확인
 function renderToday() {
   const d = TODAY();
   $('#hello').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${'일월화수목금토'[d.getDay()]}요일`;
-  $('#homeMeta').textContent = M ? `현재가 ${LVat ? LVat.slice(5) : '—'} (장중엔 열 때 새로 받음) · 지표·재무 ${String(M.generated_at).slice(5, 16)} (하루 두 번)` : '데이터를 불러오는 중…';
+  renderHomeMeta();
   const it = M ? todoItems() : [];
   const go = it.filter(x => x.s === 'ok').length;
   $('#todo').innerHTML = `<div class="todohead"><span class="eyebrow">오늘 할 일 · 우리 규칙</span><b>${!M ? '불러오는 중' : go ? `할 일 ${go}개` : '오늘은 할 일이 없습니다'}</b></div>`
