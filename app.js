@@ -1389,7 +1389,10 @@ function loadSymbols() {
 }
 let qSel = store.get('sd.q', null);  // {mkt: 'US'|'KR', code, name}
 const keyOf = r => { if (!r) return null; if (r.mkt === 'US') return mk(r.code) ? r.code : null; for (const suf of ['.KS', '.KQ']) if (mk(r.code + suf)) return r.code + suf; return null; };
-const fromKey = sym => { const a = mk(sym) || {}; const kr = /\.(KS|KQ)$/.test(sym); return {mkt: kr ? 'KR' : 'US', code: kr ? sym.slice(0, 6) : sym, name: a.label || sym}; };
+// 한국 종목 코드(6자리, 접미사 없음)도 한국으로 본다. 미국 티커는 숫자로만 된 것이 없다
+const KR_CODE = /^\d{4}[0-9A-Z]{2}$/;
+const krName = c => { const x = (SYMS && SYMS.kr || []).find(r => r[0] === c); return x ? x[1] : null; };
+const fromKey = sym => { const a = mk(sym) || {}; const kr = /\.(KS|KQ)$/.test(sym) || KR_CODE.test(sym); const code = kr ? sym.slice(0, 6) : sym; return {mkt: kr ? 'KR' : 'US', code, name: a.label || (kr && krName(code)) || sym}; };
 const qualKey = r => keyOf(r) || (r.mkt === 'US' ? r.code : null);
 
 function searchSymbols(q) {
@@ -1617,6 +1620,7 @@ async function researchStart(r) {
   } catch (e) { toast(ghErr(e)); }
 }
 async function collectStart(r) {
+  if (KR_CODE.test(r.code) && r.mkt !== 'KR') r = {...r, mkt: 'KR', name: r.name === r.code ? (krName(r.code) || r.code) : r.name};  // 잘못 넘어온 한국 코드 바로잡기
   if (!GH.ok()) { window.open(trackLink(r), '_blank', 'noopener'); return false; }
   try {
     await GH.put('track/' + trackFile(r), trackObj(r), `추적 추가: ${r.name}`);
@@ -2435,7 +2439,7 @@ const preName = id => ((SP && SP.presets.find(x => x.id === id)) || {}).n || '�
 function stdTable(rows, mkt, cur, held) {
   return `  <div class="ftbl"><table class="tbl stbl scr"><thead><tr><th>종목</th><th>현재가</th><th>PER</th><th>PBR</th><th>ROE</th><th>순이익↑</th><th>매출↑</th><th>부채</th><th>배당</th><th></th></tr></thead><tbody>
   ${rows.slice(0, 150).map(r => `<tr>
-    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
+    <td><button type="button" class="lnk" data-fopen="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
     <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
     <td class="n" data-l="PER">${vtxt(r.per, '')}</td><td class="n" data-l="PBR">${vtxt(r.pbr, '', 2)}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
     <td class="n" data-l="순이익↑">${nigTxt(r)}</td><td class="n" data-l="매출↑">${vtxt(r.revg, '%')}</td><td class="n" data-l="부채">${isFin(r) ? '<small>금융</small>' : vtxt(r.debt, '%', 0)}</td><td class="n" data-l="배당">${vtxt(r.dy, '%')}</td>
@@ -2447,7 +2451,7 @@ const qgTxt = (v, n) => fin(v) ? pct(v) : n ? `<small class="ngn">${NGN[n]}</sma
 function csRow(r, mkt, cur, held, ck) {
   const chips = CSL.map(L => `<span class="csl ${ck[L] === true ? 'ok' : ck[L] === false ? 'no' : 'na'}" title="${L}">${L}</span>`).join('');
   return `<tr>
-    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
+    <td><button type="button" class="lnk" data-fopen="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small></td>
     <td class="n cp">${px(r.p, cur)}${fin(r.hi) ? `<small>52주 고점 ${pct(r.hi)}</small>` : ''}</td>
     <td class="n" data-l="분기 이익↑">${qgTxt(r.qng, r.qngn)}</td><td class="n" data-l="분기 매출↑">${qgTxt(r.qrg)}</td>
     <td class="n" data-l="연 이익↑(최저)">${fin(r.ang) ? pct(r.ang) + `<small>${r.angy}년</small>` : '—'}</td><td class="n" data-l="ROE">${vtxt(r.roe, '%')}</td>
@@ -2479,7 +2483,7 @@ function bearTable(rows, mkt, cur, held) {
   const B = (SC.bear || {})[mkt === 'US' ? 'us' : 'kr'];
   const eps = B ? B.eps : [];
   const row = r => `<tr>
-    <td><button type="button" class="lnk" data-open="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small>${r.beps ? `<small class="bepsl">하락장별 ${r.beps.map((v, i) => `<span>${eps[i] ? eps[i].from.slice(0, 4) : ''} <b class="${v > eps[i].idx ? 'up' : 'dn'}">${pct(v)}</b></span>`).join(' · ')}</small>` : ''}</td>
+    <td><button type="button" class="lnk" data-fopen="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')}${r.fx ? ' · 해외' : ''} · ${capTxt(r, mkt)}</small>${r.beps ? `<small class="bepsl">하락장별 ${r.beps.map((v, i) => `<span>${eps[i] ? eps[i].from.slice(0, 4) : ''} <b class="${v > eps[i].idx ? 'up' : 'dn'}">${pct(v)}</b></span>`).join(' · ')}</small>` : ''}</td>
     <td class="n cp">${px(r.p, cur)}</td>
     <td class="n" data-l="평균 낙폭">${fin(r.bavg) ? pct(r.bavg) : '—'}<small>지수 ${fin(r.bidx) ? pct(r.bidx) : '—'}</small></td>
     <td class="n" data-l="지수 대비">${!fin(r.bcap) ? '—' : r.bavg >= 0 ? '<small>평균은 오름</small>' : r.bcap + '%'}</td>
@@ -2918,7 +2922,7 @@ function bindFind() {
     const m = e.target.closest('[data-mkt]'); if (m) { fst.mkt = m.dataset.mkt; fst.ind = ''; save(); renderFind(); return; }
     const pr = e.target.closest('[data-pre]');
     if (pr) { const p = SP.presets.find(x => x.id === pr.dataset.pre); fst.preset = pr.dataset.pre; if (p) { fst.f = {...p.f}; fst.sort = p.sort; } fst.open = !p; save(); renderFind(); return; }
-    const o = e.target.closest('[data-open]'); if (o) { const r = scFind(fst.mkt, o.dataset.open); if (r) openStock({mkt: fst.mkt, code: r.c, name: r.n}); return; }
+    const o = e.target.closest('[data-fopen]'); if (o) { const r = scFind(fst.mkt, o.dataset.fopen); if (r) openStock({mkt: fst.mkt, code: r.c, name: r.n}); return; }
     const b = e.target.closest('[data-pbuy]'); if (b) { paperBuy(b.dataset.pbuy); return; }
   });
   root.addEventListener('change', e => {

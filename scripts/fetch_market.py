@@ -8,6 +8,7 @@ SEC는 접속자 연락처를 요구하므로 Secret SEC_USER_AGENT를 그쪽 �
 """
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -419,6 +420,8 @@ def _market(sym, it):
         return "KS"
     if sym.endswith(".KQ"):
         return "KQ"
+    if re.fullmatch(r"\d{4}[0-9A-Z]{2}", sym):
+        return "KR"  # 6자리 한국 코드는 market 값이 틀려도 한국 (미국 티커는 숫자로만 된 것이 없음)
     return m if m in ("KS", "KQ", "KR") else "US"
 
 
