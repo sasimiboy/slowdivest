@@ -66,10 +66,107 @@ def data_brief(root, text):
             out.append(f"### {k} 재무 (DART·SEC 공시에서 수집, 출처: {(fs.get('fin') or {}).get('source', '미확인')})\n" + json.dumps(fs, ensure_ascii=False))
         else:
             out.append(f"### {k} 재무: 수집 실패. 웹에서 찾은 값만 쓰고 출처를 붙인다.")
+        sr = screen_row(root, k)
+        if sr:
+            out.append(f"### {k} 발굴표 지표 (data/screen.json; inst=기관+외국인 {sr.get('instd')}일 순매수 거래량 대비 %, bavg/bworst=과거 약세장 평균·최악 하락률, rs=상대강도 순위)\n" + json.dumps(sr, ensure_ascii=False))
+        base = k.split(".")[0]
+        if re.fullmatch(r"\d{4}[0-9A-Z]{2}", base):
+            out.append(kr_flow_brief(base))
+            mf = market_flow_brief(root)
+            if mf:
+                out.append(mf)
     if not hit:
         out.append("질문에 나온 종목은 아직 수집 전이다. 숫자는 웹에서 찾고 출처를 붙인다.")
     out.append("위 숫자가 있으니 data/ 파일은 읽지 않는다.")
     return "\n".join(out)
+
+
+def _num(x):
+    try:
+        return int(str(x or "0").replace(",", "").replace("+", ""))
+    except ValueError:
+        return 0
+
+
+def naver(path):
+    import urllib.request
+    req = urllib.request.Request("https://m.stock.naver.com/api/stock/" + path, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def kr_flow_brief(code):
+    """한국 종목 투자자별 수급(주 단위)과 최근 60일 가격 구조. 출처: 네이버 증권 모바일 API."""
+    out = []
+    try:
+        t = naver(f"{code}/trend?pageSize=30")
+        rows = [{"d": x["bizdate"], "close": _num(x["closePrice"]), "frg": _num(x["foreignerPureBuyQuant"]),
+                 "inst": _num(x["organPureBuyQuant"]), "ind": _num(x["individualPureBuyQuant"]),
+                 "hold": x.get("foreignerHoldRatio"), "vol": _num(x.get("accumulatedTradingVolume"))} for x in t]
+
+        def run(key):  # 최근부터 같은 방향이 며칠 이어졌나 (+면 순매수 연속, -면 순매도 연속)
+            n, sign = 0, 0
+            for r in rows:
+                v = 1 if r[key] > 0 else -1 if r[key] < 0 else 0
+                if n == 0:
+                    sign = v
+                if v != sign or v == 0:
+                    break
+                n += 1
+            return n * sign
+        summ = {"days": len(rows), "last_date": rows[0]["d"] if rows else None}
+        for k in ("frg", "inst", "ind"):
+            summ[k] = {"5d": sum(r[k] for r in rows[:5]), "20d": sum(r[k] for r in rows[:20]), "30d": sum(r[k] for r in rows), "streak": run(k)}
+        summ["frg_hold"] = {"now": rows[0]["hold"] if rows else None, "30d_ago": rows[-1]["hold"] if rows else None}
+        out.append("### 종목 투자자별 순매수 (주 단위, 네이버 증권 m.stock.naver.com/api/stock/<코드>/trend, 당일분은 장 마감 후 반영)\n"
+                   "요약(streak: +n = n일 연속 순매수, -n = n일 연속 순매도): " + json.dumps(summ, ensure_ascii=False)
+                   + "\n최근 10일: " + json.dumps(rows[:10], ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001
+        out.append(f"### 종목 수급: 수집 실패 ({e}). 웹에서 확인한 값만 쓰고 출처를 붙인다.")
+    try:
+        p = naver(f"{code}/price?pageSize=60&page=1")
+        pr = [{"d": x["localTradedAt"][:10], "o": _num(x["openPrice"]), "h": _num(x["highPrice"]), "l": _num(x["lowPrice"]), "c": _num(x["closePrice"])} for x in p]
+        lo = min(pr, key=lambda r: r["l"]); hi = max(pr, key=lambda r: r["h"])
+        after = [r for r in pr if r["d"] > lo["d"]]
+        rh = max(after, key=lambda r: r["h"]) if after else None
+        sw = {"60d_low": lo, "60d_high": hi, "high_after_low": rh}
+        if rh:
+            rng = rh["h"] - lo["l"]
+            sw["retrace_from_rebound_high"] = {"38.2%": round(rh["h"] - rng * 0.382), "50%": round(rh["h"] - rng * 0.5), "61.8%": round(rh["h"] - rng * 0.618)}
+        out.append("### 최근 60거래일 가격 구조 (네이버 증권 일봉)\n" + json.dumps(sw, ensure_ascii=False)
+                   + "\n최근 10일 일봉: " + json.dumps(pr[:10], ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001
+        out.append(f"### 60일 가격 구조: 수집 실패 ({e})")
+    try:
+        c = naver(f"{code}/integration").get("consensusInfo")
+        if c:
+            out.append("### 증권사 컨센서스 (네이버 증권): " + json.dumps(c, ensure_ascii=False))
+    except Exception:  # noqa: BLE001
+        pass
+    return "\n".join(out)
+
+
+def screen_row(root, key):
+    try:
+        s = json.load(open(os.path.join(root, "data", "screen.json"), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    base = key.split(".")[0]
+    for r in (s.get("kr") or []) + (s.get("us") or []):
+        if str(r.get("c")) == base:
+            return r
+    return None
+
+
+def market_flow_brief(root):
+    try:
+        f = json.load(open(os.path.join(root, "data", "flows.json"), encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return ""
+    k = f.get("KOSPI") or (f.get("markets") or {}).get("KOSPI") or []
+    if isinstance(k, list) and k:
+        return "### 코스피 투자자별 순매수 최근 10일 (억원, data/flows.json, 출처 네이버 증권): " + json.dumps(k[-10:], ensure_ascii=False)
+    return ""
 
 
 def fetch_now(sym):

@@ -1428,7 +1428,7 @@ function trackLink(r) {
 function researchPrompt(r) {
   const k = keyOf(r) || r.code;
   return `${r.name} (${k}, ${r.mkt === 'US' ? '미국' : '한국'}) 종합 분석 보고서를 써 줘.
-재무 → 업계 → 경영진·거버넌스 → 해자 → 제품 → 가격 추세·기술적 지표·거래량 → 뉴스 → 투자자 심리 → 거시·정책·글로벌·경기 사이클 → 종합 판결(기업 품질 / 주식 매수 매력 분리) 순서로, 표와 출처를 붙여서.${keyOf(r) ? '' : '\n아직 수집 전인 종목이니 숫자 수집도 시작해 줘.'}`;
+재무 → 업계 → 경영진·거버넌스 → 해자 → 제품 → 가격 추세·기술적 지표·거래량 → 수급(외국인·기관) → 뉴스 → 투자자 심리 → 거시·정책·글로벌·경기 사이클 → 종합 판결(기업 품질 / 주식 매수 매력 분리, 차트·수급 기준 매수 실행 조건 포함) 순서로, 표와 출처를 붙여서.${keyOf(r) ? '' : '\n아직 수집 전인 종목이니 숫자 수집도 시작해 줘.'}`;
 }
 function stockBrief(sym) {
   if (!sym) return '';
@@ -1986,7 +1986,7 @@ function fairHTML(f) {
 function decorateReport(root) {
   // PART 제목: 번호 배지
   root.querySelectorAll('h3.m2').forEach(h => {
-    const m = h.textContent.match(/^PART\s+([IVXLC]+(?:\s*~\s*[IVXLC]+)?)\.?\s*(.*)$/);
+    const m = h.textContent.match(/^PART\s+([IVXLC]+(?:-\d+)?(?:\s*~\s*[IVXLC]+)?)\.?\s*(.*)$/);
     if (m) h.innerHTML = `<span class="pno">PART ${esc(m[1].replace(/\s+/g, ''))}</span><span>${esc(m[2])}</span>`;
   });
   // 한 줄 판결 → 최종 판단 패널
@@ -2055,7 +2055,7 @@ function renderReport(r, k, qk, S) {
   const tmp = document.createElement('div'); tmp.innerHTML = md(rp); decorateReport(tmp);
   const hs = [...tmp.querySelectorAll('h3.m2')];
   hs.forEach((h, i) => { h.id = 'rp' + i; });
-  const toc = hs.map((h, i) => `<a href="#rp${i}" data-jump="rp${i}">${esc(h.textContent.replace(/^PART\s+([IVXLC~]+)\.?\s*/, '$1 · ').slice(0, 28))}</a>`).join('');
+  const toc = hs.map((h, i) => `<a href="#rp${i}" data-jump="rp${i}">${esc(h.textContent.replace(/^PART\s+([IVXLC~]+(?:-\d+)?)\.?\s*/, '$1 · ').slice(0, 28))}</a>`).join('');
   box.innerHTML = `<div class="repbar">${live}<span class="sub">Claude 분석 보고서 · 사실마다 출처 링크</span>${S.rj ? '' : '<button class="sm" data-act="research">다시 분석</button>'}</div>`
     + (toc ? `<nav class="reptoc" aria-label="보고서 목차">${toc}</nav>` : '')
     + `<article class="panel rep">${tmp.innerHTML}</article>`;
