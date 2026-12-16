@@ -1,9 +1,44 @@
 {
   "symbol": "NVDA",
   "label": "NVIDIA",
-  "asof": "2026-12-09",
-  "by": "Claude 웹 검색 (사람 검토 전)",
+  "asof": "2026-12-17",
+  "by": "Claude (GitHub Actions)",
   "src": {
+    "q3pr": {
+      "t": "NVIDIA 3분기(FY2027) 실적 보도자료 (SEC 8-K 첨부)",
+      "u": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+      "d": "2026-11-17"
+    },
+    "nt10q": {
+      "t": "NT 10-Q: 지연 사유, 내부통제 중대한 취약점 4건, 조사 범위",
+      "u": "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000095/q3fy27nt10-q.htm",
+      "d": "2026-12-04"
+    },
+    "dec15": {
+      "t": "Motley Fool: 12/15 중국 출하 중단 보도, Nscale 공사 중단",
+      "u": "https://www.fool.com/coverage/stock-market-today/2026/12/15/stock-market-today-dec-15-why-nvidia-stock-plunged-today-as-amd-and-broadcom-bucked-the-semiconductor-sell-off/",
+      "d": "2026-12-15"
+    },
+    "megaspeed": {
+      "t": "The Hill: 상무부·법무부 Megaspeed 형사 수사",
+      "u": "https://thehill.com/policy/technology/6224649-us-investigates-megaspeed-nvidia-chips/amp/",
+      "d": "2026-11"
+    },
+    "hsbc": {
+      "t": "247 Wall St.: HSBC 보유로 하향, 목표가 $170",
+      "u": "https://247wallst.com/investing/2026/11/14/hsbc-just-downgraded-nvidia-and-cut-its-target-to-170/",
+      "d": "2026-11-14"
+    },
+    "amd": {
+      "t": "Crypto Briefing: AI 칩 경쟁, AMD MI450 약정 (2차 집계)",
+      "u": "https://cryptobriefing.com/nvidia-amd-intel-ai-chip-race-2026/",
+      "d": "2026"
+    },
+    "hopper": {
+      "t": "bdnews24 (Reuters): Hopper 중국 출하 중단",
+      "u": "https://bdnews24.com/business/pyentjtvr9",
+      "d": "2026-11-18"
+    },
     "q3": {
       "t": "NVIDIA 3분기(FY2027) 실적 보도자료",
       "u": "https://investor.nvidia.com/news/press-release-details/2026/NVIDIA-Announces-Financial-Results-for-Third-Quarter-Fiscal-2027/",
@@ -131,8 +166,10 @@
     {
       "name": "AMD",
       "area": "GPU",
-      "note": "범용 GPU 경쟁사. 이번 조사에서 점유율 수치는 확인하지 않음",
-      "src": []
+      "note": "AI 가속기 매출 점유율 약 5~7%. MI450·Helios 배치 약정 OpenAI 6GW, Meta 6GW, Anthropic 2GW (2차 매체)",
+      "src": [
+        "amd"
+      ]
     }
   ],
   "trends": [
@@ -152,9 +189,18 @@
     },
     {
       "t": "중국 데이터센터 매출 0 가정",
-      "d": "4분기 가이던스는 중국 데이터센터 컴퓨트 매출을 가정하지 않음. 3분기 호퍼 $2.4B 중국 출하",
+      "d": "4분기 가이던스는 중국 데이터센터 컴퓨트 매출을 가정하지 않음. 3분기 호퍼 $2.4B 중국 출하 후 출하 중단, 12/15 추가 출하 중단 보도",
       "src": [
-        "q3"
+        "q3pr",
+        "hopper",
+        "dec15"
+      ]
+    },
+    {
+      "t": "AI 인프라 자금 조달 경색",
+      "d": "Nscale이 자금 부족으로 웨스트버지니아 데이터센터 공사 중단. 연준 12/9 금리 인상(4.00~4.25%)",
+      "src": [
+        "dec15"
       ]
     }
   ],
@@ -216,24 +262,25 @@
   "checks": {
     "g1": {
       "hit": true,
-      "ev": "11/12 CEO 사임 → 11/23 복귀. 독립위원회 조사 계속, 캘리포니아 조사 착수 보도",
+      "ev": "11/11 CEO 사임 → 11/23 복귀. 독립위원회 조사(CEO 관계·수출통제 위반 가능성·대만 출하 재평가) 진행 중, 고객사 Megaspeed 형사 수사",
       "src": [
         "ceo1",
         "ceo2",
-        "forbes"
+        "nt10q",
+        "megaspeed"
       ]
     },
     "g2": {
       "hit": true,
-      "ev": "NT 10-Q에서 재무보고 내부통제의 중대한 취약점(공개되지 않은 이해충돌 관련) 공시. 과거 재무제표 수정은 없다고 밝힘",
+      "ev": "NT 10-Q에서 내부통제 중대한 취약점 4건(경영진 조직 분위기, 관계 신고 누락, 정보 전달, 내부 신고 처리) 공시. FY2026 10-K의 내부통제 유효 결론과 감사의견을 의존하지 말라고 공시. 재무제표 재작성은 없음",
       "src": [
-        "nt",
-        "fin"
+        "nt10q",
+        "nt"
       ]
     },
     "g4": {
       "hit": true,
-      "ev": "2026-11-12 CEO 사임, 11-23 복귀 (12개월 안의 CEO 변동)",
+      "ev": "2026-11-11 CEO 사임(크레스 CFO 임시 CEO), 11-23 복귀 (12개월 안의 CEO 변동)",
       "src": [
         "ceo1",
         "ceo2"
@@ -269,10 +316,13 @@
     },
     "c5": {
       "hit": false,
-      "ev": "최대 고객인 구글·아마존·메타가 자체 칩(TPU·Trainium·MTIA) 확대",
+      "ev": "최대 고객인 구글·아마존·메타가 자체 칩(TPU·Trainium·MTIA) 확대, AMD 대형 약정. HSBC는 가격 결정력 약화를 근거로 하향, 4분기 총이익률 가이던스 71~72%(3분기 74.8%)",
       "src": [
         "asic",
-        "fool"
+        "fool",
+        "amd",
+        "hsbc",
+        "q3pr"
       ]
     },
     "r1": {
@@ -291,11 +341,12 @@
     },
     "r3": {
       "hit": true,
-      "ev": "중국 데이터센터 매출 0 가정(수출 제한). 수출통제 관련 상무부·법무부 검토 보도",
+      "ev": "중국 데이터센터 매출 0 가정, Hopper 출하 중단(3분기 $2.4B). 고객사 Megaspeed 형사 수사, 대만 통제 품목 출하 재평가",
       "src": [
-        "q3",
-        "china",
-        "scmp"
+        "q3pr",
+        "hopper",
+        "megaspeed",
+        "nt10q"
       ]
     },
     "r4": {
@@ -314,8 +365,8 @@
     }
   },
   "buffett": {
-    "asof": "2026-12-09",
-    "by": "Claude (주주서한 1977–2025 읽기 메모 기준, 사람 검토 전)",
+    "asof": "2026-12-17",
+    "by": "Claude (GitHub Actions)",
     "summary": "서한 원칙으로는 지금 매수 근거가 서지 않습니다. 수익성 숫자는 훌륭한 사업의 모습이지만, 능력 범위와 경영진이라는 두 관문을 통과하지 못합니다.",
     "needs": [
       "CEO 관련 독립 조사의 결론, 그리고 분기보고서(10-Q)의 정상 제출과 내부통제 취약점 해소 확인",
