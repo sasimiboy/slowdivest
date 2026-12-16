@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=20261215f">
+<link rel="stylesheet" href="style.css?v=20261216a">
 </head>
 <body>
 <header class="top">
@@ -124,6 +124,29 @@
     <div class="hello"><h1 id="mineTitle">내 자산</h1><p class="sub" id="mineSub">금액은 이 브라우저에만 저장됩니다. 공개 저장소에는 티커만 올라갑니다.</p></div>
     <div class="seg whoseg" id="whoSeg" role="tablist" aria-label="누구의 자산"><button type="button" role="tab" data-who="me" aria-selected="true">내 자산</button><button type="button" role="tab" data-who="her" aria-selected="false">그분 자산</button></div>
     <div class="panel">
+      <form id="hxForm" class="hxbox" autocomplete="off" novalidate>
+        <div class="hxhead"><b>매매 기록</b><span class="sub">체결 내역을 넣으면 수량·평균단가와 같은 증권사 예수금이 함께 바뀝니다</span></div>
+        <div class="hxrow">
+          <div class="seg hxside" role="tablist" aria-label="매수 매도"><button type="button" role="tab" data-side="sell" aria-selected="true">매도</button><button type="button" role="tab" data-side="buy" aria-selected="false">매수</button></div>
+          <select id="hxHold" aria-label="종목"></select>
+        </div>
+        <div id="hxNew" class="hxrow" hidden>
+          <input id="hxName" maxlength="60" placeholder="이름 (증권사 포함, 예: PLTR (토스))" aria-label="이름">
+          <input id="hxSym" maxlength="20" placeholder="티커 (예: PLTR, 005930.KS)" aria-label="티커">
+          <select id="hxType" aria-label="유형"></select>
+          <select id="hxCur" aria-label="통화"><option value="USD">달러</option><option value="KRW">원화</option></select>
+          <select id="hxAcct" aria-label="계좌"><option>해외직투</option><option>일반</option><option>ISA</option><option>연금저축</option><option>IRP</option><option>코인</option></select>
+        </div>
+        <div class="hxrow">
+          <input id="hxQty" type="number" step="any" min="0" inputmode="decimal" placeholder="수량" aria-label="수량">
+          <input id="hxPx" type="number" step="any" min="0" inputmode="decimal" placeholder="체결가" aria-label="체결가">
+          <input id="hxFee" type="number" step="any" min="0" inputmode="decimal" placeholder="수수료 (선택)" aria-label="수수료">
+          <button class="primary" type="submit">기록</button>
+        </div>
+        
+        <label class="chk hxchk"><input type="checkbox" id="hxCash" checked>예수금에 반영 (매도 대금 더하기, 매수 금액 빼기)</label>
+        <p class="msg" id="hxMsg" role="status"></p>
+      </form>
       <div id="pfMix"></div>
       <div id="holdTable" class="acctlist"></div>
       <div class="actions">
@@ -303,6 +326,6 @@
     <p>이 사이트는 개인 점검 도구이며 투자 권유가 아닙니다.</p>
   </div>
 </footer>
-<script src="app.js?v=20261215f"></script>
+<script src="app.js?v=20261216a"></script>
 </body>
 </html>

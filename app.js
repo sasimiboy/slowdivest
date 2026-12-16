@@ -354,6 +354,10 @@ async function loadLive() {
 }
 const fxNow = () => { const a = qt('KRW=X'); return a && fin(a.last) ? a.last : null; };
 function holdCalc(h) {
+  if (h.type === 'cash' && h.cur === 'USD' && h.amt !== undefined && h.amt !== '') {  // 달러 예수금: 달러 금액 × 환율
+    const fx = fxNow(), n = +h.amt || 0;
+    return {v: fx ? n * fx : (+h.value || 0), vN: n, cN: null, live: !!fx, asof: '', usd: true};
+  }
   const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, a = M && h.symbol && qt(h.symbol);
   // 원화로 기록한 해외주식(예: KB 해외직투 원화 평단): 달러 시세 × 환율로 원화 평가
   const xw = !usd && a && a.currency === 'USD';
@@ -390,7 +394,7 @@ function holdDay(h) {
 }
 const dayTxt = x => x ? `<span class="hday pl ${plCls(x.d)}">전일 대비 ${esc(plWon(x.d))} (${esc(sgn(x.chg) + Math.abs(x.chg).toFixed(2) + '%')})</span>` : '';
 function renderHolds() {
-  const holds = HL(); renderWho(); renderHerPlan(); renderSig();
+  const holds = HL(); renderWho(); renderHerPlan(); renderSig(); hxOpts();
   const total = holds.reduce((s, h) => s + (+h.value || 0), 0);
   const groups = [['지수형', h => isIdx(h.type) || h.type === 'mix50', 'var(--rose)'], ['개별·테마', h => h.type === 'stock' || h.type === 'theme', '#c77dff'], ['레버리지', h => h.type === 'lev', 'var(--bad)'], ['코인·금', h => h.type === 'btc' || h.type === 'alt' || h.type === 'gold', 'var(--warn)'], ['채권·현금', h => h.type === 'bond' || h.type === 'cash', 'var(--dusk)']];
   const g = groups.map(([n, f, c]) => [n, total ? holds.filter(f).reduce((s, h) => s + (+h.value || 0), 0) / total * 100 : 0, c]);
@@ -591,6 +595,7 @@ dlg.addEventListener('close', () => {
       qty: $('#f_qty').value === '' ? '' : Math.max(0, +$('#f_qty').value), avg: $('#f_avg').value === '' ? '' : Math.max(0, +$('#f_avg').value), cur: $('#f_cur').value, cost: $('#f_cost').value === '' ? '' : Math.max(0, +$('#f_cost').value),
       reason: $('#f_reason').value.trim(), exit: $('#f_exit').value.trim(), cyclical: $('#f_cyclical').checked, hold10: $('#f_hold10').checked, understand: $('#f_understand').checked};
     if (!h.name) return;
+    if (h.type === 'cash' && h.cur === 'USD') { const fx = fxNow(), o = editIdx >= 0 ? HL()[editIdx] : null; h.amt = fx ? r2(h.value / fx) : (o && o.amt !== undefined ? o.amt : ''); }
     { const c = holdCalc(h); if (c.live) h.value = Math.round(c.v); }
     if (editIdx >= 0) HL()[editIdx] = h; else HL().push(h);
     saveHolds('저장했습니다.');
@@ -603,6 +608,94 @@ function saveHolds(msg) {
   $('#pfMsg').textContent = ok ? msg : '이 브라우저에 저장하지 못했습니다(비공개 모드일 수 있음). 내보내기로 파일을 남겨 두세요.';
   renderHolds(); renderOurs(); renderBuffett(); renderBuyForms(); renderBuy();
 }
+// 매매 기록: 체결 내역으로 보유 수량·평균단가·원금과 같은 증권사·계좌의 예수금을 함께 고친다
+const r2 = x => Math.round(x * 100) / 100, r6 = x => Math.round(x * 1e6) / 1e6;
+let hxSide = 'sell';
+$('#hxType').innerHTML = Object.entries(TYPES).filter(([k]) => k !== 'cash').map(([k, v]) => `<option value="${k}"${k === 'stock' ? ' selected' : ''}>${esc(v.l)}</option>`).join('');
+function hxOpts() {
+  const L = HL(), sel = $('#hxHold'), prevName = sel.selectedOptions[0] && sel.selectedOptions[0].dataset.name, prev = sel.value;
+  sel.innerHTML = L.map((h, i) => h.type === 'cash' ? '' : `<option value="${i}" data-name="${esc(h.name)}">${esc(h.name)}${+h.qty > 0 ? ' · ' + num(+h.qty, 6) + (h.type === 'btc' || h.type === 'alt' ? '개' : '주') : ''}</option>`).join('') + '<option value="new">+ 새 종목 매수</option>';
+  const keep = [...sel.options].find(o => prevName ? o.dataset.name === prevName : o.value === prev);
+  if (keep) sel.value = keep.value;
+  hxSync();
+}
+function hxSync() {
+  const v = $('#hxHold').value, isNew = v === 'new', h = isNew ? null : HL()[+v];
+  if (isNew) hxSide = 'buy';
+  $$('#hxForm [data-side]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.side === hxSide)));
+  $('#hxNew').hidden = !isNew;
+  const usd = isNew ? $('#hxCur').value === 'USD' : !!h && h.cur === 'USD';
+  $('#hxPx').placeholder = `체결가 ${usd ? '$' : '원'}`;
+  $('#hxFee').placeholder = `수수료 ${usd ? '$' : '원'}`;
+}
+$('#hxForm').addEventListener('click', e => {
+  const b = e.target.closest('[data-side]'); if (!b) return;
+  hxSide = b.dataset.side;
+  if (hxSide === 'sell' && $('#hxHold').value === 'new') { const o = $('#hxHold').options[0]; if (o && o.value !== 'new') $('#hxHold').value = o.value; }
+  hxSync();
+});
+$('#hxHold').addEventListener('change', hxSync);
+$('#hxCur').addEventListener('change', hxSync);
+$('#hxForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = t => { $('#hxMsg').textContent = t; };
+  const L = HL(), sel = $('#hxHold').value, n = +$('#hxQty').value, p = +$('#hxPx').value, fee = Math.max(0, +$('#hxFee').value || 0);
+  if (!(n > 0) || !(p > 0)) return msg('수량과 체결가를 넣어 주세요.');
+  const snap = JSON.stringify(L);
+  let h;
+  if (sel === 'new') {
+    const name = $('#hxName').value.trim();
+    if (!name) return msg('새 종목 이름을 넣어 주세요. 증권사를 괄호로 붙이면 같은 증권사 예수금과 연결됩니다. 예: PLTR (토스)');
+    h = {name, type: $('#hxType').value, value: 0, symbol: $('#hxSym').value.trim(), theme: '', account: $('#hxAcct').value, ter: '', qty: 0, avg: '', cur: $('#hxCur').value, cost: '', reason: '', exit: '', cyclical: false, hold10: false, understand: false};
+  } else {
+    h = L[+sel];
+    if (!h) return msg('종목을 골라 주세요.');
+  }
+  const usd = h.cur === 'USD', fx = fxNow(), q = +h.qty || 0, where = holdWhere(h), acct = h.account, gross = n * p;
+  const toW = x => usd ? (fx ? x * fx : 0) : x;
+  if (hxSide === 'sell') {
+    if (!(q > 0)) return msg('이 종목은 수량이 기록돼 있지 않아 매도를 계산할 수 없습니다. 먼저 보유 수정에서 수량을 넣어 주세요.');
+    if (n > q + 1e-9) return msg(`보유 수량(${num(q, 6)})보다 많이 팔 수 없습니다.`);
+    const rem = r6(q - n);
+    if (rem <= 1e-6) L.splice(L.indexOf(h), 1);
+    else {
+      const k = rem / q, live = holdCalc(h).live;
+      h.qty = rem;
+      if (+h.cost > 0) h.cost = r2(+h.cost * k);
+      if (!live) h.value = Math.round((+h.value || 0) * k);
+    }
+  } else {
+    if (sel === 'new') L.push(h);
+    const nq = r6(q + n), live0 = holdCalc(h).live;
+    if (+h.avg > 0 && q > 0) h.avg = Math.round((q * +h.avg + gross) / nq * 10000) / 10000;
+    else if (!(+h.cost > 0)) h.avg = p;
+    if (+h.cost > 0) h.cost = r2(+h.cost + gross);
+    h.qty = nq;
+    if (!live0) h.value = Math.round((+h.value || 0) + toW(gross));
+  }
+  if (L.includes(h)) { const c = holdCalc(h); if (c.live) h.value = Math.round(c.v); }
+  let cashTxt = '';
+  if ($('#hxCash').checked) {
+    const amt = hxSide === 'sell' ? gross - fee : -(gross + fee);
+    const isUsdCash = x => x.cur === 'USD' && x.amt !== undefined && x.amt !== '';
+    let c = L.find(x => x.type === 'cash' && x.account === acct && holdWhere(x) === where && (usd ? isUsdCash(x) : !isUsdCash(x) && x.name.indexOf('달러') < 0));
+    if (!c) {
+      c = {name: `${usd ? '달러' : '원화'} 예수금${where ? ` (${where})` : ''}`, type: 'cash', value: 0, symbol: '', theme: '', account: acct, ter: '', qty: '', avg: '', cur: usd ? 'USD' : 'KRW', cost: '', reason: '', exit: '', cyclical: false, hold10: false, understand: false};
+      if (usd) c.amt = 0;
+      L.push(c);
+    }
+    let short = false;
+    if (usd) { let na = r2((+c.amt || 0) + amt); if (na < 0) { short = true; na = 0; } c.amt = na; if (fx) c.value = Math.round(na * fx); }
+    else { let nv = Math.round((+c.value || 0) + amt); if (nv < 0) { short = true; nv = 0; } c.value = nv; }
+    cashTxt = ` · ${c.name} ${amt >= 0 ? '+' : '−'}${usd ? '$' + num(Math.abs(amt), 2) : won(Math.abs(amt))}` + (short ? ' (예수금이 부족해 0으로 두었습니다)' : '');
+  }
+  setHL(L);
+  const line = `${holdLabel(h)}${where ? ` (${where})` : ''} ${hxSide === 'sell' ? '매도' : '매수'} ${num(n, 6)} @ ${usd ? '$' + num(p, 4) : won(p)}${cashTxt}`;
+  saveHolds('기록했습니다: ' + line);
+  $('#hxQty').value = ''; $('#hxPx').value = ''; $('#hxFee').value = ''; msg('');
+  if (sel === 'new') { $('#hxName').value = ''; $('#hxSym').value = ''; }
+  toast('기록했습니다: ' + line, {label: '되돌리기', fn: () => { setHL(JSON.parse(snap)); saveHolds('방금 기록을 되돌렸습니다.'); }});
+});
 $('#addHold').addEventListener('click', () => openEdit(-1));
 $('#holdTable').addEventListener('click', e => { const b = e.target.closest('[data-edit]'); if (b) openEdit(+b.dataset.edit); });
 $('#exportBtn').addEventListener('click', () => {
