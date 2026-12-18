@@ -1,7 +1,7 @@
 {
   "symbol": "071050.KS",
   "label": "한국금융지주",
-  "asof": "2026-12-15",
+  "asof": "2026-12-18",
   "by": "Claude (GitHub Actions)",
   "src": {
     "q3": {"t": "미디어펜: 3분기 실적 쇼크, 외환손실·자회사 적자", "u": "https://www.mediapen.com/newsamp/view/1135903", "d": "2026-11-07"},
@@ -19,7 +19,10 @@
     "vol": {"t": "파이낸셜뉴스: 코스피 거래대금 연중 최저", "u": "https://www.fnnews.com/news/202612091806342611", "d": "2026-12-09"},
     "vol2": {"t": "녹색경제신문: 거래대금 15% 감소, 신용융자 감소", "u": "https://www.greened.kr/news/articleView.html?idxno=356294", "d": "2026-12"},
     "ic": {"t": "더팩트: 내부통제 'D'인데 성과급 2500%? 한투증권", "u": "https://news.tf.co.kr/read/economy/2307114.htm", "d": "2026"},
-    "bok": {"t": "한국은행 통화정책방향 (기준금리 3.25%)", "u": "https://www.bok.or.kr/portal/bbs/P0000559/view.do?depth=200690&menuNo=200690&nttId=11067084&programType=newsData&relate=Y", "d": "2026-11-26"}
+    "bok": {"t": "한국은행 통화정책방향 (기준금리 3.25%)", "u": "https://www.bok.or.kr/portal/bbs/P0000559/view.do?depth=200690&menuNo=200690&nttId=11067084&programType=newsData&relate=Y", "d": "2026-11-26"},
+    "els": {"t": "SBS Biz: 홍콩ELS 불완전판매, 한국투자증권 등 6개 증권사에 과징금 92억원", "u": "https://biz.sbs.co.kr/amp/article/20000344250", "d": "2026-11-04"},
+    "els2": {"t": "더팩트: 홍콩 ELS 과징금 99.6% 한투에", "u": "https://news.tf.co.kr/read/economy/2385223.htm", "d": "2026-11"},
+    "q4": {"t": "비즈워치: 대형 증권사 4분기 합산 이익 컨센서스 43.8% 하회 추정", "u": "https://news.bizwatch.co.kr/article/market/2026/12/03/0004", "d": "2026-12-03"}
   },
   "segments": [
     {"name": "한국투자증권", "val": "영업이익 3,487억원", "share": null, "period": "2026년 3분기", "note": "지주 이익의 대부분. 지주 연결 영업이익(3,004억원)보다 큼. 위탁매매 2,078억원, IB·기타 수수료 1,956억원", "src": ["q3", "q3fn"]},
@@ -56,7 +59,8 @@
     "t": [
       {"t": "거래대금·신용융자 연중 최저", "src": ["vol", "vol2"]},
       {"t": "금리 인상과 원화 강세에 따른 평가손실", "src": ["bok", "hd"]},
-      {"t": "홍콩 ELS 제재 등 반복 제재", "src": ["sanction"]}
+      {"t": "홍콩 ELS 과징금(업계의 99.6%) 등 반복 제재", "src": ["els", "sanction"]},
+      {"t": "대형 증권사 4분기 이익 컨센서스 하회 전망", "src": ["q4"]}
     ]
   },
   "checks": {
@@ -72,16 +76,16 @@
     "r2": {"hit": false, "ev": "개인·기관 고객이 분산된 구조. 단일 고객 비중 공시는 직접 확인하지 못함", "src": []},
     "r3": {"hit": true, "ev": "모험자본 공급 의무비율 2026년 10% → 2027년 20% → 2028년 25% 상향", "src": ["cap"]},
     "r4": {"hit": false, "ev": "실물 공급망 없음. 조달시장·인가 의존은 있으나 단일 공급처는 아님", "src": []},
-    "r5": {"hit": true, "ev": "홍콩 H지수 ELS 제재: 금융위가 2026-05 금감원에 보완 요청, 최종 수위 미확인", "src": ["sanction"]}
+    "r5": {"hit": true, "ev": "홍콩 H지수 ELS 불완전판매 과징금 92억4,500만원(과태료 포함 92억5,700만원) 2026-11-04 금융위 확정. 증권사 과징금의 99.6%. 자본 대비 약 0.07%로 금액 영향은 작음", "src": ["els", "els2", "sanction"]}
   },
   "buffett": {
-    "asof": "2026-12-15",
+    "asof": "2026-12-18",
     "by": "Claude (주주서한 원칙 기준, 사람 검토 전)",
     "summary": "가격은 서한 기준으로도 매력적인 구간이지만, 레버리지 높은 금융사의 이익 지속성과 이익 유보에 대한 주주 대우가 확인돼야 확신할 수 있습니다.",
     "needs": [
       "운용·외환 손실이 반복되지 않는다는 4분기·2027년 1분기 실적 확인",
       "이익 유보가 주주가치를 키우는지 보여 줄 주주환원 정책(배당 확정, 자사주 소각)",
-      "PF·저축은행 충당금과 ELS 제재가 자본을 크게 깎지 않는다는 확인"
+      "PF·저축은행 충당금이 자본을 크게 깎지 않는다는 확인 (ELS 과징금은 92억원으로 확정)"
     ],
     "points": [
       {"k": "레버리지 금융업", "s": "concern", "view": "서한은 자산이 자본의 20배인 금융업에서는 자산 일부의 실수가 자본 상당 부분을 없앨 수 있다고 경고했고, 그래서 경영진의 질이 결정적이라고 봤습니다. 이 회사는 자산이 자본의 약 11배이고, 3분기 한 분기 운용·외환 손실로 순이익이 7천억원 줄었습니다", "letters": [1990], "quote": "When assets are twenty times equity – a common ratio in this industry – mistakes that involve only a small portion of assets can destroy a major portion of equity.", "facts": ["q3"]},
