@@ -52,6 +52,7 @@ def yahoo_daily(symbol):
         rows.append({
             "d": d,
             "c": float(c),
+            "o": float(q["open"][i] if q["open"][i] is not None else c),
             "h": float(q["high"][i] if q["high"][i] is not None else c),
             "l": float(q["low"][i] if q["low"][i] is not None else c),
             "v": float(q["volume"][i] or 0),
@@ -84,7 +85,7 @@ def upbit_daily(market="KRW-BTC"):
         if not batch:
             break
         for b in batch:
-            rows.append({"d": b["candle_date_time_kst"][:10], "c": float(b["trade_price"]),
+            rows.append({"d": b["candle_date_time_kst"][:10], "c": float(b["trade_price"]), "o": float(b["opening_price"]),
                          "h": float(b["high_price"]), "l": float(b["low_price"]),
                          "v": float(b["candle_acc_trade_price"])})
         if len(batch) < 200:
@@ -458,6 +459,26 @@ def qual_index():
     return out
 
 
+OHLC_DAYS = 400  # 사이트 차트: 최근 1년 + 이동평균(120일)·MACD 계산 여유분
+
+
+def ohlc_file(sym):
+    return re.sub(r"[^A-Za-z0-9._-]", "_", sym) + ".json"
+
+
+def save_ohlc(sym, rows, item):
+    """종목 화면 차트용 일봉(날짜·시가·고가·저가·종가·거래량). 개별 종목과 보유·추적 종목만."""
+    if item.get("kind") != "stock" and not item.get("mine") and not item.get("tracked"):
+        return
+    big = (rows[-1]["c"] or 0) >= 1000
+    rd = (lambda x: round(x)) if big else (lambda x: round(x, 4))
+    out = [[r["d"], rd(r.get("o", r["c"])), rd(r["h"]), rd(r["l"]), rd(r["c"]), int(r.get("v") or 0)] for r in rows[-OHLC_DAYS:]]
+    d = os.path.join(ROOT, "data", "ohlc")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, ohlc_file(sym)), "w", encoding="utf-8") as f:
+        json.dump({"symbol": sym, "source": "Yahoo Finance" if item.get("source") != "upbit" else "Upbit", "rows": out}, f, separators=(",", ":"))
+
+
 def fetch_rows(item):
     """KR(시장 미정)이면 .KS → .KQ 순서로 시도하고 찾은 티커를 돌려준다."""
     sym = item["symbol"]
@@ -530,6 +551,10 @@ def new_only():
                       "currency": meta["currency"], "source": meta["source"], "mine": bool(item.get("mine")),
                       "tracked": bool(item.get("tracked")), "market": item.get("market"), "splits": meta.get("splits", [])})
             out["symbols"][sym] = a
+            try:
+                save_ohlc(sym, rows, item)
+            except Exception as e:
+                print(f"ohlc ERR {sym} {e}", file=sys.stderr)
             for lst in (mine, track):
                 for m in lst:
                     if m["symbol"] == item["symbol"]:
@@ -565,6 +590,10 @@ def main():
                       "tracked": bool(item.get("tracked")), "market": item.get("market"), "splits": meta.get("splits", [])})
             out["symbols"][sym] = a
             resolved[item["symbol"]] = sym
+            try:
+                save_ohlc(sym, rows, item)
+            except Exception as e:
+                print(f"ohlc ERR {sym} {e}", file=sys.stderr)
             print(f"ok {sym} {a['asof']} {a['last']}", file=sys.stderr)
         except Exception as e:
             out["errors"].append({"symbol": item["symbol"], "error": str(e)[:300]})

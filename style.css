@@ -1093,6 +1093,35 @@ nav a[aria-current]{background:var(--ink);color:#0e141d}
 .hxside{flex:none}
 .hxchk{margin-top:10px;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
 @media (max-width:640px){#hxHold{flex:1 1 160px}#hxQty,#hxPx,#hxFee{flex:1 1 30%;width:auto}.hxrow .primary{flex:1 1 100%}}
+
+/* 종목 일봉 차트 (renderChart) */
+.cpanel{padding:14px 16px 12px;margin-bottom:14px}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cseg button{min-height:30px;padding:3px 12px;font-size:13px}
+.clegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mute);margin:8px 0 4px}
+.clegend i,.ctip i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.k20{background:#ffb020}.k60{background:#38bdf8}.k120{background:#b48cff}.kml{background:var(--ink)}.ksg{background:#ff6b9a}
+.ctip{font-size:12.5px;color:var(--mute);min-height:42px;line-height:1.6;font-variant-numeric:tabular-nums}
+.ctip b{color:var(--ink);font-weight:600}
+.cwrap{overflow:hidden;touch-action:pan-y}
+svg.kchart{display:block;max-width:100%;height:auto;user-select:none}
+.kchart .cg{stroke:var(--line);stroke-width:1}
+.kchart .cz{stroke:var(--mute);stroke-width:1;stroke-dasharray:3 3}
+.kchart .cx{stroke:var(--mute);stroke-width:1}
+.kchart .ct,.kchart .cl{font-size:11px;fill:var(--mute);font-family:inherit}
+.kchart .cl{font-weight:600}
+.kchart .cu{stroke:var(--up);stroke-width:1}.kchart .cd{stroke:var(--dn);stroke-width:1}
+.kchart .cuf{fill:var(--up)}.kchart .cdf{fill:var(--dn)}
+.kchart .cvu{fill:var(--up);opacity:.45}.kchart .cvd{fill:var(--dn);opacity:.45}
+.kchart .chu{fill:var(--up);opacity:.55}.kchart .chd{fill:var(--dn);opacity:.55}
+.kchart .m20,.kchart .m60,.kchart .m120,.kchart .mline,.kchart .msig{fill:none;stroke-width:1.6}
+.kchart .m20{stroke:#ffb020}.kchart .m60{stroke:#38bdf8}.kchart .m120{stroke:#b48cff}
+.kchart .mline{stroke:var(--ink)}.kchart .msig{stroke:#ff6b9a}
+.csh{margin:12px 0 4px;font-size:15px}.csh small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
+.csays{margin:0;padding-left:20px;font-size:14px;line-height:1.7}
+.csays li{margin:3px 0}
+.chelp{margin-top:8px;font-size:13.5px}.chelp summary{cursor:pointer;color:var(--mute)}.chelp ul{padding-left:20px;margin:6px 0}
+.csrc{font-size:12px;margin:8px 0 0}
 /* 보고서 PDF 저장 (printReport): 인쇄 때만 보고서 사본만 보이게, 밝은 색으로 */
 @media screen{#printRep{display:none}}
 @media print{
@@ -1129,5 +1158,6 @@ body.prep{background:#fff;color:#111}
 #printRep .rep a{color:#0645ad;text-decoration-color:#9fb5e0}
 #printRep .fcur em{color:#fff}#printRep .fair .vbadge.good{background:#0a7d3b}#printRep .fair .vbadge.bad{background:#c62828}
 #printRep .vconc{background:#f4f2ff;border:1px solid #cfc8f5;color:#111}#printRep .vconc p{color:#111}#printRep .vconc a{color:#0645ad}#printRep .vconc .vlab{background:#4d7c0f;color:#fff}
+#printRep .prchart{border:1px solid #d6dbe3;border-radius:10px;padding:10px 12px;margin-bottom:14px;break-inside:avoid;background:#fff}#printRep .kchart .k20,#printRep .k20{background:#d97706}#printRep .kchart .m20{stroke:#d97706}#printRep .kchart .m60{stroke:#0284c7}#printRep .k60{background:#0284c7}#printRep .kchart .m120{stroke:#7c3aed}#printRep .k120{background:#7c3aed}#printRep .kchart .msig{stroke:#db2777}#printRep .ksg{background:#db2777}#printRep svg.kchart{width:100%;height:auto}
 #printRep .prfoot{margin-top:18px;padding-top:6px;border-top:1px solid #d6dbe3;font-size:8.5pt;color:#555}
 }

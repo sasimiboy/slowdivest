@@ -2170,6 +2170,8 @@ function printReport() {
   const box = document.createElement('div'); box.id = 'printRep';
   box.innerHTML = `<div class="prhead"><span>slowdivest · 종목 분석 보고서</span><span>${esc(qSel.name)} (${esc(qk)})${asof ? ' · 기준일 ' + esc(asof) : ''} · 저장일 ${today}</span></div>`;
   const c = art.cloneNode(true);
+  const ch = $('#chartBox .cpanel');
+  if (ch && ch.querySelector('svg')) { const cc = ch.cloneNode(true); cc.querySelectorAll('.cseg,.chelp,.ctip').forEach(x => x.remove()); cc.classList.add('prchart'); box.append(cc); }
   c.querySelectorAll('details').forEach(x => { x.open = true; });
   c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
   box.append(c);
@@ -2184,6 +2186,103 @@ function printReport() {
   window.addEventListener('afterprint', done);
   window.print();
 }
+// ---------- 종목 차트: 캔들 + 20/60/120일선 + 거래량 + MACD (data/ohlc/<심볼>.json) ----------
+const OC = {};  // 심볼 → {rows} | null(없음) | undefined(불러오는 중)
+let cRange = store.get('sd.crange', 126);
+const ohlcFile = s => String(s).replace(/[^A-Za-z0-9._-]/g, '_') + '.json';
+async function loadOhlc(k) {
+  if (k in OC) return;
+  OC[k] = undefined;
+  try { OC[k] = await getJSON('data/ohlc/' + ohlcFile(k)); } catch (e) { OC[k] = null; }
+  renderChart();
+}
+const smaAt = (c, n) => c.map((_, i) => i + 1 < n ? null : c.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n);
+function emaArr(c, n) { const a = 2 / (n + 1), o = []; c.forEach((v, i) => o.push(i ? a * v + (1 - a) * o[i - 1] : v)); return o; }
+function chartCalc(rows) {
+  const c = rows.map(r => r[4]);
+  const e12 = emaArr(c, 12), e26 = emaArr(c, 26), ml = e12.map((v, i) => v - e26[i]), sg = emaArr(ml, 9);
+  return {c, m20: smaAt(c, 20), m60: smaAt(c, 60), m120: smaAt(c, 120), ml, sg, hist: ml.map((v, i) => v - sg[i])};
+}
+// 지금 차트가 말하는 것 (쉬운 말로, 숫자와 함께)
+function chartSays(rows, K, cur) {
+  const n = rows.length - 1, c = K.c[n], f = v => px(v, cur), out = [];
+  const pos = (m, name) => m[n] == null ? null : `${name}(${f(m[n])}) ${c >= m[n] ? '위' : '아래'} ${pct((c / m[n] - 1) * 100)}`;
+  const p = [pos(K.m20, '20일선'), pos(K.m60, '60일선'), pos(K.m120, '120일선')].filter(Boolean);
+  const above = [K.m20, K.m60, K.m120].filter(m => m[n] != null && c >= m[n]).length, tot = [K.m20, K.m60, K.m120].filter(m => m[n] != null).length;
+  out.push(`<li><b>가격 위치:</b> ${p.join(' · ')}. ${above === tot ? '모든 이동평균 위라 상승 추세입니다.' : above === 0 ? '모든 이동평균 아래라 아직 하락 추세입니다.' : `이동평균 ${tot}개 중 ${above}개 위입니다. 추세가 바뀌는 중인지 확인하는 구간입니다.`}</li>`);
+  if (K.m20[n] != null && K.m60[n] != null && K.m20[n - 5] != null && K.m60[n - 5] != null) {
+    const d20 = K.m20[n] - K.m20[n - 5], d60 = K.m60[n] - K.m60[n - 5];
+    let x = ''; for (let i = n; i > Math.max(0, n - 60); i--) { if (K.m20[i - 1] == null || K.m60[i - 1] == null) break; const a = K.m20[i] - K.m60[i], b = K.m20[i - 1] - K.m60[i - 1]; if (a * b < 0) { x = `${rows[i][0]}에 20일선이 60일선을 ${a > 0 ? '위로 뚫었습니다(골든크로스)' : '아래로 뚫었습니다(데드크로스)'}.`; break; } }
+    out.push(`<li><b>이동평균 방향:</b> 20일선은 5일 전보다 ${d20 >= 0 ? '오르는' : '내리는'} 중, 60일선은 ${d60 >= 0 ? '오르는' : '내리는'} 중입니다. 20일선이 60일선보다 ${K.m20[n] >= K.m60[n] ? '위' : '아래'}에 있습니다. ${x}</li>`);
+  }
+  const h = K.hist, last = h[n], prev = h[n - 1];
+  let cx = ''; for (let i = n; i > Math.max(0, n - 60); i--) if (h[i] * h[i - 1] < 0) { cx = `${rows[i][0]} ${h[i] > 0 ? '상향' : '하향'} 교차`; break; }
+  out.push(`<li><b>MACD:</b> 선이 신호선보다 ${last >= 0 ? '위(상승 힘이 더 큼)' : '아래(하락 힘이 더 큼)'}입니다${cx ? ` · 마지막 ${cx}` : ''}. 막대(둘의 차이)는 전날보다 ${Math.abs(last) < Math.abs(prev) ? '짧아져서 그 힘이 약해지는 중' : '길어져서 그 힘이 세지는 중'}입니다.</li>`);
+  const v = rows.map(r => r[5]), v20 = v.slice(Math.max(0, n - 20), n).reduce((a, b) => a + b, 0) / Math.min(20, n);
+  if (v20 > 0) out.push(`<li><b>거래량:</b> 마지막 날 ${num(v[n], 0)}주로 20일 평균의 ${num(v[n] / v20, 2)}배입니다. ${v[n] / v20 >= 1.5 ? '평소보다 많이 거래돼, 이 날의 움직임을 믿을 만합니다.' : v[n] / v20 < 0.7 ? '평소보다 적어, 이 날의 움직임은 아직 힘이 약합니다.' : '평소 수준입니다.'}</li>`);
+  return `<ul class="csays">${out.join('')}</ul>`;
+}
+function chartSVG(rows, K, from, W, cur) {
+  const H1 = 250, H2 = 56, H3 = 96, G = 14, top = 8, L = 6, R = 64, H = top + H1 + G + H2 + G + H3 + 18;
+  const idx = []; for (let i = from; i < rows.length; i++) idx.push(i);
+  const N = idx.length, cw = (W - L - R) / N, X = j => L + cw * (j + .5);
+  let lo = Infinity, hi = -Infinity;
+  idx.forEach(i => { lo = Math.min(lo, rows[i][3]); hi = Math.max(hi, rows[i][2]); [K.m20, K.m60, K.m120].forEach(m => { if (m[i] != null) { lo = Math.min(lo, m[i]); hi = Math.max(hi, m[i]); } }); });
+  const pad = (hi - lo) * .04; lo -= pad; hi += pad;
+  const Y = v => top + (hi - v) / (hi - lo) * H1;
+  const vmax = Math.max(...idx.map(i => rows[i][5])) || 1, y2 = top + H1 + G, VY = v => y2 + H2 - v / vmax * H2;
+  const y3 = y2 + H2 + G, mm = Math.max(...idx.flatMap(i => [Math.abs(K.ml[i]), Math.abs(K.sg[i]), Math.abs(K.hist[i])])) || 1, MY = v => y3 + H3 / 2 - v / mm * (H3 / 2 - 4);
+  const fmt = v => cur === 'USD' ? '$' + num(v, v < 100 ? 2 : 0) : num(v, 0);
+  const ticks = []; for (let t = 0; t <= 4; t++) { const v = lo + (hi - lo) * t / 4; ticks.push(`<line class="cg" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="ct" x="${W - R + 6}" y="${(Y(v) + 4).toFixed(1)}">${fmt(v)}</text>`); }
+  const months = []; let pm = '';
+  idx.forEach((i, j) => { const m = rows[i][0].slice(0, 7); if (m !== pm && j > 0) months.push(`<line class="cg" x1="${X(j).toFixed(1)}" x2="${X(j).toFixed(1)}" y1="${top}" y2="${y3 + H3}"/><text class="ct" x="${(X(j) + 3).toFixed(1)}" y="${H - 4}">${+m.slice(5)}월</text>`); pm = m; });
+  const bw = Math.max(1, cw * .7);
+  const candles = idx.map((i, j) => { const [, o, h, l, c] = rows[i], up = c >= o, x = X(j); return `<line class="${up ? 'cu' : 'cd'}" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(h).toFixed(1)}" y2="${Y(l).toFixed(1)}"/><rect class="${up ? 'cuf' : 'cdf'}" x="${(x - bw / 2).toFixed(1)}" y="${Y(Math.max(o, c)).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, Math.abs(Y(o) - Y(c))).toFixed(1)}"/>`; }).join('');
+  const line = (m, cls, yf) => { let d = '', st = false; idx.forEach((i, j) => { if (m[i] == null) { st = false; return; } d += (st ? 'L' : 'M') + X(j).toFixed(1) + ',' + yf(m[i]).toFixed(1); st = true; }); return d ? `<path class="${cls}" d="${d}"/>` : ''; };
+  const vols = idx.map((i, j) => { const up = j ? rows[i][4] >= rows[idx[j - 1]][4] : rows[i][4] >= rows[i][1]; return `<rect class="${up ? 'cvu' : 'cvd'}" x="${(X(j) - bw / 2).toFixed(1)}" y="${VY(rows[i][5]).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y2 + H2 - VY(rows[i][5])).toFixed(1)}"/>`; }).join('');
+  const hist = idx.map((i, j) => { const v = K.hist[i], y0 = MY(0), y = MY(v); return `<rect class="${v >= 0 ? 'chu' : 'chd'}" x="${(X(j) - bw / 2).toFixed(1)}" y="${Math.min(y, y0).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(.5, Math.abs(y - y0)).toFixed(1)}"/>`; }).join('');
+  const lab = (t, y) => `<text class="cl" x="${L + 2}" y="${y}">${t}</text>`;
+  return `<svg class="kchart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="일봉 차트와 이동평균, 거래량, MACD" data-n="${N}" data-l="${L}" data-cw="${cw}">
+    ${ticks.join('')}${months.join('')}${candles}${line(K.m120, 'm120', Y)}${line(K.m60, 'm60', Y)}${line(K.m20, 'm20', Y)}
+    ${lab('가격 · 이동평균', top + 12)}
+    <line class="cg" x1="${L}" x2="${W - R}" y1="${y2 + H2}" y2="${y2 + H2}"/>${vols}${lab('거래량', y2 + 11)}
+    <line class="cz" x1="${L}" x2="${W - R}" y1="${MY(0).toFixed(1)}" y2="${MY(0).toFixed(1)}"/>${hist}${line(K.ml, 'mline', MY)}${line(K.sg, 'msig', MY)}${lab('MACD', y3 + 11)}
+    <line class="cx" x1="0" x2="0" y1="${top}" y2="${y3 + H3}" visibility="hidden"/></svg>`;
+}
+function chartTip(rows, K, i, cur) {
+  const r = rows[i], f = v => v == null ? '—' : px(v, cur), ch = i ? (r[4] / rows[i - 1][4] - 1) * 100 : null;
+  return `<b>${esc(r[0])}</b> 시 ${f(r[1])} · 고 ${f(r[2])} · 저 ${f(r[3])} · 종 <b>${f(r[4])}</b>${ch != null ? ` <span class="pc ${ch > 0 ? 'up' : ch < 0 ? 'dn' : ''}">${pct(ch, 2)}</span>` : ''} · 거래량 ${num(r[5], 0)}<br><i class="k20"></i>20일 ${f(K.m20[i])} <i class="k60"></i>60일 ${f(K.m60[i])} <i class="k120"></i>120일 ${f(K.m120[i])} · MACD ${num(K.ml[i], 1)} / 신호 ${num(K.sg[i], 1)}`;
+}
+function renderChart() {
+  const box = $('#chartBox'); if (!box) return;
+  const r = qSel, k = r ? keyOf(r) : null;
+  if (!k) { box.innerHTML = ''; return; }
+  if (!(k in OC)) { loadOhlc(k); }
+  const d = OC[k];
+  if (d === undefined) { box.innerHTML = '<div class="panel cpanel"><i class="sk"></i><i class="sk short"></i></div>'; return; }
+  if (!d || !d.rows || d.rows.length < 30) { box.innerHTML = '<div class="panel cpanel"><p class="sub">차트 데이터가 아직 없습니다. 다음 시세 수집(07:10·16:10) 뒤에 나옵니다.</p></div>'; return; }
+  const rows = d.rows, K = chartCalc(rows), a = mk(k), cur = a ? a.currency : (r.mkt === 'US' ? 'USD' : 'KRW');
+  const from = Math.max(0, rows.length - cRange), W = Math.max(320, Math.round(box.clientWidth || 900) - 2);
+  const seg = [[63, '3개월'], [126, '6개월'], [250, '1년']].map(([v, t]) => `<button type="button" data-cr="${v}" aria-pressed="${v === cRange}">${t}</button>`).join('');
+  box.innerHTML = `<div class="panel cpanel"><div class="chead"><b>일봉 차트</b><div class="seg cseg">${seg}</div></div>
+    <div class="clegend"><span><i class="k20"></i>20일선 · 약 한 달 평균</span><span><i class="k60"></i>60일선 · 약 석 달 평균</span><span><i class="k120"></i>120일선 · 약 반년 평균</span><span><i class="kml"></i>MACD 선</span><span><i class="ksg"></i>신호선</span></div>
+    <div class="ctip">${chartTip(rows, K, rows.length - 1, cur)}</div>
+    <div class="cwrap">${chartSVG(rows, K, from, W, cur)}</div>
+    <h4 class="csh">지금 차트가 말하는 것 <small>${esc(rows[rows.length - 1][0])} 기준</small></h4>${chartSays(rows, K, cur)}
+    <details class="chelp"><summary>선과 막대 읽는 법</summary><ul>
+      <li><b>캔들(막대):</b> 하루의 시작가·최고가·최저가·종가. 빨간색은 종가가 시작가보다 높은 날, 파란색은 낮은 날입니다.</li>
+      <li><b>이동평균선:</b> 최근 20·60·120일 종가의 평균. 가격이 선 위면 그 기간에 산 사람들이 평균적으로 이익, 아래면 손실 상태라 선이 지지나 저항으로 작동하기 쉽습니다. 짧은 선이 긴 선을 위로 뚫으면(골든크로스) 추세가 좋아지는 신호로 봅니다.</li>
+      <li><b>거래량:</b> 그날 거래된 주식 수. 오르는 날 거래량이 많아야 그 상승을 믿을 수 있습니다.</li>
+      <li><b>MACD:</b> 짧은 평균(12일)과 긴 평균(26일)의 차이를 선으로 그린 것. 0보다 위면 단기 흐름이 장기보다 강하다는 뜻입니다. 신호선(MACD의 9일 평균)을 위로 뚫으면 상향 교차, 아래로 뚫으면 하향 교차입니다. 막대는 MACD와 신호선의 차이라서, 막대가 줄어들면 지금 방향의 힘이 약해지는 중입니다.</li>
+      <li><b>한계:</b> 모두 과거 가격으로 계산한 지표라 방향이 바뀐 뒤에 늦게 신호가 나옵니다. 오르내림이 반복되는 구간에서는 신호가 자주 틀립니다.</li></ul></details>
+    <p class="sub csrc">출처: ${esc(d.source || 'Yahoo Finance')} 일봉. 마지막 날이 장중이면 그 시점 값입니다. 이동평균과 MACD는 이 데이터로 사이트에서 계산합니다.</p></div>`;
+  const svg = box.querySelector('svg.kchart'), tip = box.querySelector('.ctip'), cx = svg.querySelector('.cx');
+  const pick = e => { const b = svg.getBoundingClientRect(), x = (e.clientX - b.left) * (W / b.width); const j = Math.min(+svg.dataset.n - 1, Math.max(0, Math.floor((x - +svg.dataset.l) / +svg.dataset.cw))); const xx = +svg.dataset.l + +svg.dataset.cw * (j + .5); cx.setAttribute('x1', xx); cx.setAttribute('x2', xx); cx.setAttribute('visibility', 'visible'); tip.innerHTML = chartTip(rows, K, from + j, cur); };
+  svg.addEventListener('pointermove', pick); svg.addEventListener('pointerdown', pick);
+  svg.addEventListener('pointerleave', () => { cx.setAttribute('visibility', 'hidden'); tip.innerHTML = chartTip(rows, K, rows.length - 1, cur); });
+}
+$('#chartBox').addEventListener('click', e => { const b = e.target.closest('[data-cr]'); if (!b) return; cRange = +b.dataset.cr; store.set('sd.crange', cRange); renderChart(); });
+let cRsz = 0; window.addEventListener('resize', () => { clearTimeout(cRsz); cRsz = setTimeout(() => { if (curView() === 'stock') renderChart(); }, 200); });
 function openStock(r) {
   qSel = {mkt: r.mkt, code: r.code, name: r.name}; store.set('sd.q', qSel);
   if (location.hash !== '#stock') location.hash = '#stock'; else route();
@@ -2234,6 +2333,7 @@ function renderStock() {
   wrap.hidden = !a && !rp;
   $$('#lensTabs [data-lens]').forEach(b => { b.hidden = !a && b.dataset.lens !== 'rep'; });
   renderReport(r, k, qk, S);
+  renderChart();
   if (!a && rp) setLens('rep');
   if (a) {
     gpSel = k; bzSel = k; store.set('sd.gp', k); store.set('sd.bz', k);
