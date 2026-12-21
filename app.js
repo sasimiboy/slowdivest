@@ -2149,16 +2149,41 @@ function renderReport(r, k, qk, S) {
   const hs = [...tmp.querySelectorAll('h3.m2')];
   hs.forEach((h, i) => { h.id = 'rp' + i; });
   const toc = hs.map((h, i) => `<a href="#rp${i}" data-jump="rp${i}">${esc(h.textContent.replace(/^PART\s+([IVXLC~]+(?:-\d+)?)\.?\s*/, '$1 · ').slice(0, 28))}</a>`).join('');
-  box.innerHTML = `<div class="repbar">${live}<span class="sub">Claude 분석 보고서 · 사실마다 출처 링크</span>${S.rj ? '' : '<button class="sm" data-act="research">다시 분석</button>'}</div>`
+  box.innerHTML = `<div class="repbar">${live}<span class="sub">Claude 분석 보고서 · 사실마다 출처 링크</span><button class="sm" data-act="pdf">PDF 저장</button>${S.rj ? '' : '<button class="sm" data-act="research">다시 분석</button>'}</div>`
     + (toc ? `<nav class="reptoc" aria-label="보고서 목차">${toc}</nav>` : '')
     + `<article class="panel rep">${tmp.innerHTML}</article>`;
 }
 $('#repBody').addEventListener('click', async e => {
   const j = e.target.closest('[data-jump]');
   if (j) { e.preventDefault(); const t = document.getElementById(j.dataset.jump); if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  if (e.target.closest('[data-act=pdf]')) { printReport(); return; }
   const b = e.target.closest('[data-act=research]'); if (!b || !qSel) return;
   b.disabled = true; await researchStart(qSel); b.disabled = false;
 });
+// 보고서 PDF: 보고서 본문만 담은 인쇄용 사본을 만들고 브라우저 인쇄(→ PDF로 저장)를 연다. 보유 정보는 넣지 않는다.
+function printReport() {
+  const art = $('#repBody article.rep'); if (!art || !qSel) return;
+  const old = document.getElementById('printRep'); if (old) old.remove();
+  const qk = qualKey(qSel) || qSel.code, rp = RP[qk] || '';
+  const asof = (rp.match(/기준일\s*:?\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || '';
+  const d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const box = document.createElement('div'); box.id = 'printRep';
+  box.innerHTML = `<div class="prhead"><span>slowdivest · 종목 분석 보고서</span><span>${esc(qSel.name)} (${esc(qk)})${asof ? ' · 기준일 ' + esc(asof) : ''} · 저장일 ${today}</span></div>`;
+  const c = art.cloneNode(true);
+  c.querySelectorAll('details').forEach(x => { x.open = true; });
+  c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+  box.append(c);
+  const foot = document.createElement('p'); foot.className = 'prfoot';
+  foot.textContent = 'Claude가 작성한 분석으로 투자 권유가 아닙니다. 수치는 기준일 데이터이며 출처 링크로 확인할 수 있습니다. https://sasimiboy.github.io/slowdivest/';
+  box.append(foot);
+  document.body.append(box);
+  const t0 = document.title;
+  document.title = `${qSel.name}_분석보고서_${asof || today}`.replace(/[\\/:*?"<>|\s]+/g, '_');
+  document.body.classList.add('prep');
+  const done = () => { document.body.classList.remove('prep'); document.title = t0; box.remove(); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
 function openStock(r) {
   qSel = {mkt: r.mkt, code: r.code, name: r.name}; store.set('sd.q', qSel);
   if (location.hash !== '#stock') location.hash = '#stock'; else route();

@@ -1093,3 +1093,41 @@ nav a[aria-current]{background:var(--ink);color:#0e141d}
 .hxside{flex:none}
 .hxchk{margin-top:10px;font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
 @media (max-width:640px){#hxHold{flex:1 1 160px}#hxQty,#hxPx,#hxFee{flex:1 1 30%;width:auto}.hxrow .primary{flex:1 1 100%}}
+/* 보고서 PDF 저장 (printReport): 인쇄 때만 보고서 사본만 보이게, 밝은 색으로 */
+@media screen{#printRep{display:none}}
+@media print{
+@page{size:A4;margin:14mm 12mm}
+body.prep>*:not(#printRep){display:none!important}
+body.prep{background:#fff;color:#111}
+#printRep{color-scheme:light;--bg:#fff;--panel:#fff;--panel2:#f2f4f7;--ink:#111;--mute:#555;--line:#d6dbe3;--ok:#0a7d3b;--bad:#c62828;--warn:#9a5b00;--up:#c62828;--dn:#1d4ed8;--sky:#0369a1;--teal:#0f766e;--cyan:#0f766e;--blue:#0369a1;--violet:#5b4bd6;--dusk:#5b4bd6;--rose:#be185d;--amber:#9a5b00;--lime:#4d7c0f;--shadow:none;color:#111;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#printRep .prhead{display:flex;justify-content:space-between;gap:12px;font-size:9pt;color:#555;border-bottom:1px solid #d6dbe3;padding-bottom:6px;margin-bottom:12px}
+#printRep .rep{padding:0;border:0;border-radius:0;box-shadow:none;background:#fff;font-size:10.5pt;line-height:1.65}
+#printRep .rep h2.m1{font-size:20pt}
+#printRep .rep h3.m2{font-size:14pt;border-top-color:#d6dbe3;margin-top:22px;padding-top:12px;break-after:avoid}
+#printRep .rep h4.m3,#printRep .rep h5.m4{break-after:avoid;color:#222}
+#printRep .rep .mdt{overflow:visible;border-color:#d6dbe3}
+#printRep .mdt table{font-size:9pt}
+#printRep .mdt th{white-space:normal}
+#printRep .rep pre{background:#f2f4f7;color:#111}
+#printRep tr,#printRep .vconc,#printRep .verdict,#printRep .pverdict,#printRep .fair,#printRep blockquote{break-inside:avoid}
+#printRep a{color:#0645ad}
+#printRep .good{--tc:#0a7d3b;--tt:#e3f4e9}#printRep .info{--tc:#2f56c4;--tt:#e6ecfb}#printRep .warn{--tc:#b45d00;--tt:#fdf0de}#printRep .bad{--tc:#c62828;--tt:#fbe6e6}#printRep .mute{--tc:#5b6473;--tt:#eef1f5}
+#printRep .rep blockquote{background:#f6f9e8;border-color:#c9d98a}
+#printRep .rep .mdt th{background:#f2f4f7;color:#333}
+#printRep .pno{background:#eef1f5;color:#333;border-color:#d6dbe3}
+#printRep .verdict,#printRep .pverdict{background:#fff;border-color:#d6dbe3;box-shadow:none}
+#printRep .pverdict{box-shadow:inset 4px 0 0 var(--tc)}
+#printRep .verdict .vh,#printRep .verdict .vwhy{background:#f7f8fa;border-color:#e3e7ed;color:#333}
+#printRep .verdict .vh b{background:#111;color:#fff}
+#printRep .vk+.vk,#printRep .fair{border-color:#e3e7ed}
+#printRep .vk .kl,#printRep .pverdict .ph,#printRep .fair .kl{color:#555}
+#printRep .vbadge{color:#fff}
+#printRep .gauge .gs i,#printRep .fbar{background:#e3e7ed}
+#printRep .gauge .gs i.on{background:var(--tc)}
+#printRep .gauge .gl,#printRep .fair .kl small{color:#666}
+#printRep .fbar i{background:var(--tc)}
+#printRep .rep a{color:#0645ad;text-decoration-color:#9fb5e0}
+#printRep .fcur em{color:#fff}#printRep .fair .vbadge.good{background:#0a7d3b}#printRep .fair .vbadge.bad{background:#c62828}
+#printRep .vconc{background:#f4f2ff;border:1px solid #cfc8f5;color:#111}#printRep .vconc p{color:#111}#printRep .vconc a{color:#0645ad}#printRep .vconc .vlab{background:#4d7c0f;color:#fff}
+#printRep .prfoot{margin-top:18px;padding-top:6px;border-top:1px solid #d6dbe3;font-size:8.5pt;color:#555}
+}
