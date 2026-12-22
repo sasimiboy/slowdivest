@@ -1,7 +1,7 @@
 {
   "symbol": "ANT",
   "label": "Anthropic, PBC",
-  "asof": "2026-12-15",
+  "asof": "2026-12-23",
   "by": "Claude (GitHub Actions)",
   "note": "작성 모델(Claude)이 Anthropic 제품이라 이해상충이 있음",
   "src": {
@@ -69,6 +69,21 @@
       "t": "FinanceFeeds: 12/15 보호예수 3.03억 주 해제와 이후 일정",
       "u": "https://financefeeds.com/anthropic-lock-up-expiration-303-million-shares-december-15/",
       "d": "2026-12"
+    },
+    "lockcal": {
+      "t": "aistockwire: 보호예수 전체 일정 (첫 실적 후 약 17억 주)",
+      "u": "https://aistockwire.com/blog/anthropic-ant-ipo-lockup-expiration-dates-calendar",
+      "d": "2026-12"
+    },
+    "midgard": {
+      "t": "Midgard Finance: 최종 투자설명서 재무·약정 정리",
+      "u": "https://www.midgardfinance.com/research/anthropic/",
+      "d": "2026-11"
+    },
+    "yf1222": {
+      "t": "Yahoo Finance: 나스닥100 편입 후 하락, 신모델 공개",
+      "u": "https://finance.yahoo.com/technology/article/anthropic-stock-extends-losses-after-nasdaq-100-debut-despite-flurry-of-product-announcements-140033635.html",
+      "d": "2026-12-22"
     }
   },
   "segments": [
@@ -122,8 +137,8 @@
     },
     {
       "t": "컴퓨트 확보가 곧 자본 경쟁",
-      "d": "컴퓨트 약정 약 $8,954억, 2030년 말까지 $4,475억",
-      "src": ["s1a"]
+      "d": "컴퓨트 약정 약 $9,009억, 2030년 말까지 $4,516억",
+      "src": ["midgard"]
     }
   ],
   "swot": {
@@ -141,7 +156,7 @@
     "t": [
       {"t": "경쟁사 신모델로 성능 우위 상실", "src": ["bbg", "cnbc"]},
       {"t": "국방부 공급망 위험 지정 유지", "src": ["dod3"]},
-      {"t": "2027-02-02까지 보호예수 해제 약 13.6억 주", "src": ["lock"]}
+      {"t": "2027-02-02까지 보호예수 해제 약 10.1억 주, 첫 실적 직후 약 17억 주 추가", "src": ["lock", "lockcal"]}
     ]
   },
   "checks": {
@@ -176,9 +191,9 @@
       "src": ["s1a"]
     },
     "c4": {
-      "hit": null,
-      "ev": "최근 12개월 신모델 출시는 있었을 것으로 보이지만 이번 조사에서 출처로 확인하지 않음",
-      "src": []
+      "hit": true,
+      "ev": "2026-12-21 Opus 5.6, Sonnet 5.6 공개",
+      "src": ["yf1222"]
     },
     "c5": {
       "hit": false,
@@ -212,7 +227,7 @@
     }
   },
   "buffett": {
-    "asof": "2026-12-15",
+    "asof": "2026-12-23",
     "by": "Claude (주주서한 읽기 메모 기준, 사람 검토 전. 작성 모델이 Anthropic 제품이라 이해상충 있음)",
     "summary": "서한 원칙으로는 지금 매수 근거가 서지 않습니다. 성장은 압도적이지만 입증된 수익력이 없고, 능력 범위 밖의 기술 산업이며, 이익수익률이 국채 금리에 크게 못 미칩니다.",
     "needs": [
@@ -260,14 +275,14 @@
       {
         "k": "가격",
         "s": "concern",
-        "view": "2026년 예상 EPS 기준 이익수익률은 약 0.13%로 10년물 국채 4.86%에 크게 못 미칩니다. 덤불 속 새가 언제, 몇 마리, 얼마나 확실히 나올지 말할 수 없는 사업에는 이 가격의 안전마진이 없습니다",
+        "view": "2026년 예상 EPS 기준 이익수익률은 약 0.31%로 10년물 국채 5.01%에 크게 못 미칩니다. 덤불 속 새가 언제, 몇 마리, 얼마나 확실히 나올지 말할 수 없는 사업에는 이 가격의 안전마진이 없습니다",
         "letters": [1989, 2000, 2012]
       }
     ],
     "questions": [
       "10년 뒤 이 회사의 이익을 대략이라도 말할 수 있나?",
       "경쟁사가 더 나은 모델을 내면 고객 중 몇 %가 남는가?",
-      "컴퓨트 약정 $4,475억(2030년까지)을 매출이 감당하지 못하면 어떻게 되나?",
+      "컴퓨트 약정 $4,516억(2030년까지)을 매출이 감당하지 못하면 어떻게 되나?",
       "주식보상까지 넣은 오너 이익 대비 지금 가격은 국채보다 나은가?"
     ]
   }
