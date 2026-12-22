@@ -1,0 +1,90 @@
+{
+  "symbol": "AMZN",
+  "label": "Amazon.com",
+  "asof": "2026-12-22",
+  "by": "Claude (GitHub Actions)",
+  "src": {
+    "q3": {"t": "Amazon 2026년 3분기 실적 요약", "u": "https://aboutamazon.com/news/company-news/amazon-earnings-q3-2026-report", "d": "2026-10-29"},
+    "pr": {"t": "Amazon 3분기 실적 발표문 (Finviz 게재)", "u": "https://finviz.com/news/412054/amazoncom-announces-third-quarter-results", "d": "2026-10-29"},
+    "10q": {"t": "Amazon 10-Q (2026-09-30)", "u": "https://www.sec.gov/Archives/edgar/data/0001018724/000101872426000040/amzn-20260930.htm", "d": "2026-10-30"},
+    "call": {"t": "3분기 실적 통화 기록 (Motley Fool)", "u": "https://www.fool.com/earnings/call-transcripts/2026/10/30/amazon-amzn-q3-2026-earnings-call-transcript/", "d": "2026-10-30"},
+    "cb": {"t": "SEC 8-K: 전환사채 $13B 발행 완료", "u": "https://www.sec.gov/Archives/edgar/data/0001018724/000110465926134848/tm2631152d1_8k.htm", "d": "2026-12-04"},
+    "syn": {"t": "CRN Asia: Synergy 3분기 클라우드 점유율", "u": "https://www.crnasia.com/news-network/2026/cloud-market-share-q3-google-cloud-gains-as-aws-loses-ground-anthropic-and-spacex-crack-into-top-10", "d": "2026"},
+    "ftcad": {"t": "FTC: 22개 주와 광고 경매 소송 제기", "u": "https://ftc.gov/news-events/news/press-releases/2026/08/ftc-states-sue-amazon-over-secret-ad-surcharge-scheme", "d": "2026-08-31"},
+    "ftcat": {"t": "PYMNTS: FTC 반독점 재판 연기 요청 기각", "u": "https://pymnts.com/cpi-posts/amazon-loses-bid-to-delay-ftc-antitrust-trial-as-california-case-looms", "d": "2026-10"},
+    "ca": {"t": "MLex: 캘리포니아 반독점 재판 2027-02-01로 이동", "u": "https://www.mlex.com/mlex/antitrust/articles/2541848", "d": "2026"},
+    "chip": {"t": "ITdaily: Trainium4, 자체 칩 매출", "u": "https://itdaily.com/news/datacenter/aws-trainium4-nitro-v7-graviton5/", "d": "2026-12"},
+    "own": {"t": "sec-api.io: 3분기 주요 주주", "u": "https://sec-api.io/insights/who-holds-amazon-com-inc-amzn-top-13f-holders-at-q3-2026-bezos-8-1-vanguard-7-9-sec-filing-analysis", "d": "2026-12-11"},
+    "org": {"t": "GeekWire: AWS 임원 인사", "u": "https://www.geekwire.com/2026/amazon-names-aws-exec-prasad-kalyanaraman-to-s-team-promotes-dave-brown-to-svp/", "d": "2026-04"}
+  },
+  "segments": [
+    {"name": "북미", "val": "$112.9B", "share": 0.559, "period": "2026년 3분기", "note": "전년 대비 +6%, 영업이익 $8.7B", "src": ["q3"]},
+    {"name": "해외", "val": "$43.1B", "share": 0.213, "period": "2026년 3분기", "note": "전년 대비 +5%, 영업이익 $1.6B", "src": ["q3"]},
+    {"name": "AWS", "val": "$46.0B", "share": 0.228, "period": "2026년 3분기", "note": "전년 대비 +39%, 영업이익 $17.8B (전체의 63%)", "src": ["q3"]}
+  ],
+  "competitors": [
+    {"name": "Microsoft Azure", "area": "클라우드", "note": "점유율 19% (1년 전 20%)", "src": ["syn"]},
+    {"name": "Google Cloud", "area": "클라우드", "note": "점유율 16% (1년 전 13%), 상위 3사 중 상승폭 최대", "src": ["syn"]},
+    {"name": "Oracle", "area": "클라우드", "note": "점유율 4% (1년 전 3%)", "src": ["syn"]}
+  ],
+  "trends": [
+    {"t": "수요가 공급을 앞섬", "d": "AWS 수주잔고 $578B, 대형 용량은 2027~2028년까지 예약", "src": ["call", "10q"]},
+    {"t": "자체 칩 확대", "d": "자체 칩 연 환산 매출 $25B 이상(2분기), OpenAI가 Trainium 2GW 약정", "src": ["chip"]},
+    {"t": "투자가 현금흐름을 넘어섬", "d": "2026년 설비투자 약 $220B, 최근 12개월 잉여현금흐름 -$42.4B, 전환사채 $13B 발행", "src": ["q3", "cb"]},
+    {"t": "AI 회사의 클라우드 진입", "d": "Anthropic과 SpaceX/xAI가 클라우드 상위 10위 진입", "src": ["syn"]}
+  ],
+  "swot": {
+    "s": [
+      {"t": "클라우드 점유율 1위 (26%)", "src": ["syn"]},
+      {"t": "영업이익률 13.9%로 사상 최고", "src": ["q3"]}
+    ],
+    "w": [
+      {"t": "최근 12개월 잉여현금흐름 -$42.4B", "src": ["q3"]},
+      {"t": "장기부채 $65.6B에서 $173.1B로 증가", "src": ["10q"]}
+    ],
+    "o": [
+      {"t": "AWS 2027·2028년 각각 40% 이상 성장 전망(회사)", "src": ["q3"]},
+      {"t": "2027년 말 Trainium 외부 판매", "src": ["call"]}
+    ],
+    "t": [
+      {"t": "2027년 반독점 재판 2건과 광고 경매 소송", "src": ["ftcat", "ca", "ftcad"]},
+      {"t": "AI 수요 둔화 시 과잉 설비와 감가상각", "src": ["call"]}
+    ]
+  },
+  "checks": {
+    "g1": {"hit": null, "ev": "회사 대상 소송(FTC 반독점, 캘리포니아, 광고 경매)은 진행 중. 경영진·이사회 개인을 겨냥한 조사는 찾지 못했으나 전수 확인은 못 함", "src": ["ftcad", "ftcat", "ca"]},
+    "g2": {"hit": null, "ev": "중대한 취약점 공시를 찾지 못했으나 10-Q의 내부통제 항목을 직접 읽지 못함", "src": []},
+    "g4": {"hit": false, "ev": "CEO Jassy, CFO Olsavsky 재직. 교체 보도를 찾지 못함. AWS·AI 조직 임원 이동은 있었음", "src": ["org", "call"]},
+    "g5": {"hit": false, "ev": "Bezos 직접 지분 약 8.1%로 지배주주 구조로 보기 어려움. 차등의결권 공시는 찾지 못함", "src": ["own"]},
+    "c1": {"hit": true, "ev": "클라우드 인프라 점유율 26%로 1위 (1년 전 29%)", "src": ["syn"]},
+    "c2": {"hit": true, "ev": "AWS 장기 계약 $578B, 가중평균 잔여기간 6.1년", "src": ["10q"]},
+    "c4": {"hit": true, "ev": "2026년 12월 Trainium3SR 제한 공개. Trainium4는 2027년 하반기 예정", "src": ["chip"]},
+    "c5": {"hit": false, "ev": "AI 고객인 Anthropic이 클라우드 상위 10위(2%)에 진입해 직접 인프라를 제공", "src": ["syn"]},
+    "r1": {"hit": false, "ev": "최대 부문인 북미가 매출의 55.9%. 단 영업이익은 63%가 AWS", "src": ["q3"]},
+    "r2": {"hit": null, "ev": "고객별 매출 비중을 확인하지 못함. 회사는 수주잔고가 잘 분산됐다고만 설명", "src": ["call"]},
+    "r3": {"hit": null, "ev": "미국 소송은 진행 중이나 새 규제 시행은 확인 못 함. EU 규제·관세의 최신 상황 미확인", "src": ["ftcad"]},
+    "r4": {"hit": null, "ev": "메모리 등 부품 가격 부담은 확인. 단일 공급처 의존 여부는 공시에서 직접 확인하지 못함", "src": ["call"]},
+    "r5": {"hit": false, "ev": "소송은 진행 중이나 예비 판단 이상의 불리한 결정은 찾지 못함. 캘리포니아 재판 2027-02-01, FTC 재판 2027-03-29", "src": ["ca", "ftcat", "ftcad"]}
+  },
+  "buffett": {
+    "asof": "2026-12-22",
+    "by": "Claude (GitHub Actions)",
+    "summary": "서한 원칙으로 보면 해자와 경영진은 대체로 부합합니다. 걸리는 것은 이익의 질과 막대한 자본 소요이고, 가격은 판단 보류입니다.",
+    "needs": [
+      "분기 잉여현금흐름의 흑자 전환",
+      "수주잔고에서 OpenAI·Anthropic이 차지하는 비중",
+      "늘어난 감가상각을 넣고도 AWS 이익률이 유지되는지"
+    ],
+    "points": [
+      {"k": "해자", "s": "fit", "view": "물류와 데이터센터의 규모, 장기 계약이 경쟁자를 막습니다. 다만 점유율이 29%에서 26%로 내려와 해자가 넓어지고 있다고 말하기는 어렵습니다", "letters": [1986, 2007], "facts": ["syn", "10q"]},
+      {"k": "자본 소요", "s": "concern", "view": "서한은 성장에 자본이 적게 드는 사업을 가장 좋게 봤습니다. 지금은 영업현금흐름보다 많은 돈을 설비에 넣고 부족분을 빚으로 채웁니다", "letters": [2007], "facts": ["q3", "cb"]},
+      {"k": "이익의 질", "s": "concern", "view": "올해 9개월 기타손익 $68.4B는 대부분 투자 평가이익입니다. 서한은 미실현 평가손익이 순이익을 왜곡하므로 영업이익을 보라고 했습니다", "letters": [2017, 2018], "facts": ["pr", "10q"]},
+      {"k": "가격", "s": "open", "view": "공시 PER 21배와 달리 본업 PER은 약 35배입니다. 본업 이익수익률 약 2.9%는 10년물 금리 5.0%보다 낮아 성장의 확실성에 기대야 합니다", "letters": [1992, 2000]}
+    ],
+    "questions": [
+      "설비투자가 멈춘 해의 잉여현금흐름은 얼마일까?",
+      "OpenAI와 Anthropic이 주문을 절반으로 줄여도 지금 투자가 회수되나?",
+      "투자 평가이익을 뺀 이익으로도 이 가격을 낼 것인가?"
+    ]
+  }
+}
