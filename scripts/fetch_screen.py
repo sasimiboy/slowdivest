@@ -347,6 +347,9 @@ def kr_nh(code, mkt):
     d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ys}?range=2y&interval=1d", tries=2)["chart"]["result"][0]
     q = d["indicators"]["quote"][0]
     rows = [(t, c, v or 0) for t, c, v in zip(d.get("timestamp") or [], q.get("close") or [], q.get("volume") or []) if c]
+    kst = NOW + timedelta(hours=9)
+    if rows and datetime.fromtimestamp(rows[-1][0] + 32400, timezone.utc).date() == kst.date() and (kst.hour, kst.minute) < (15, 45):
+        rows = rows[:-1]  # 장중 수집이면 오늘 미완성 봉(거래량이 덜 쌓임)은 빼고 어제 종가까지로 판정
     if len(rows) < 252 + 50 + NH_OLD:
         return None  # 상장 1년 남짓 미만: 52주 고점이 '상장 뒤 최고'일 뿐이라 제외
     ts = [datetime.fromtimestamp(t + 32400, timezone.utc).date().isoformat() for t, _, _ in rows]
