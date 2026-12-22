@@ -330,6 +330,77 @@ def dart_annual(rows, cache, errors):
     return n
 
 
+# ---------------- 신고가 돌파 (한국 전용) ----------------
+# 검증(2018~2026, 한국 시총 상위 293종목, Yahoo 일봉): 52주 종가 고점을 거래량 50일 평균 1.5배 이상으로 처음 넘은 날
+# (직전 돌파에서 20거래일이 지난 뒤의 돌파)부터 3거래일 안에 사면 이후 20일 동안 전체 종목보다 평균 +0.6~1.4%p
+# (코스피 200일선 위 +1.8~2.0%p). 거래량 없이 넘은 돌파와, 아직 넘지 못한 '고점 −5% 이내'는 초과 수익이 확인되지 않았다.
+# 네이버 일봉 종가는 시간외 가격이 섞이는 날이 있어 검증과 같은 Yahoo 정규장 종가를 쓴다.
+NH_WAIT = 0.95     # 돌파 대기: 종가 ÷ 직전 52주 종가 고점
+NH_VOL = 1.5       # 돌파일 거래량 ÷ 직전 50일 평균
+NH_FRESH = 3       # 돌파 확인: 첫 돌파 뒤 0~3거래일
+NH_OLD = 10        # 4~10거래일: 효과 약해짐 표시
+NH_STOP = 0.92     # 무효선: 돌파일 종가 −8%
+
+
+def kr_nh(code, mkt):
+    ys = code + (".KQ" if mkt == "KOSDAQ" else ".KS")
+    d = get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ys}?range=2y&interval=1d", tries=2)["chart"]["result"][0]
+    q = d["indicators"]["quote"][0]
+    rows = [(t, c, v or 0) for t, c, v in zip(d.get("timestamp") or [], q.get("close") or [], q.get("volume") or []) if c]
+    if len(rows) < 252 + 50 + NH_OLD:
+        return None  # 상장 1년 남짓 미만: 52주 고점이 '상장 뒤 최고'일 뿐이라 제외
+    ts = [datetime.fromtimestamp(t + 32400, timezone.utc).date().isoformat() for t, _, _ in rows]
+    C = [c for _, c, _ in rows]; V = [v for _, _, v in rows]; t = len(C) - 1
+    ret = [C[k] / C[k - 1] - 1 for k in range(t - 251, t + 1)]
+    def sd(a):
+        m = sum(a) / len(a); return (sum((x - m) ** 2 for x in a) / len(a)) ** 0.5
+    s20, s252 = sd(ret[-20:]), sd(ret)
+    if s252 == 0 or s20 < s252 / 3:
+        return None  # 매각·공개매수 등으로 가격이 묶인 종목
+    # 검증과 같은 정의: 처음부터 훑으며 신고가가 나온 날을 돌파로 세고, 직전 돌파에서 20거래일이 지나야 새 돌파로 센다
+    last, ev = -99, None
+    for j in range(252, t + 1):
+        if C[j] > max(C[j - 252:j]) and j - last > 20:
+            last = j
+            if t - j <= NH_OLD:
+                v50 = sum(V[j - 50:j]) / 50
+                ev = {"age": t - j, "j": j, "vx": round(V[j] / v50, 2) if v50 else None}
+    base = {"c": round(C[t]), "asof": ts[t]}
+    if ev:
+        j = ev["j"]; bp = C[j]; stop = bp * NH_STOP
+        if min(C[j:t + 1]) < stop:
+            return None  # 돌파 뒤 무효선 이탈
+        vol_ok = ev["vx"] is not None and ev["vx"] >= NH_VOL
+        if vol_ok and ev["age"] <= NH_FRESH:
+            st = "bo"
+        elif vol_ok:
+            st = "old"
+        elif ev["age"] <= NH_FRESH:
+            st = "nv"
+        else:
+            st = None
+        if st:
+            return {**base, "st": st, "d": ts[j], "age": ev["age"], "bp": round(bp), "stop": round(stop), "vx": ev["vx"]}
+    H = max(C[t - 252:t])
+    if NH_WAIT <= C[t] / H < 1:
+        return {**base, "st": "wait", "hp": round(H), "gap": rnd((H / C[t] - 1) * 100, 1)}
+    return None
+
+
+def add_nh(rows, errors):
+    """매 수집마다 새로 계산(돌파는 그날그날 바뀌므로 캐시하지 않음)."""
+    def job(r):
+        try:
+            r["nh"] = kr_nh(r["c"], r.get("m"))
+        except Exception as e:
+            r["nh"] = None
+            with lock:
+                errors.append(f"kr {r['c']} 신고가: {e}"[:120])
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        list(ex.map(job, rows))
+    return sum(1 for r in rows if r.get("nh"))
+
+
 def add_hist(side, rows, key, fn, cache, errors):
     """주가·거래량 지표를 붙임. 20시간 캐시."""
     hc = cache.setdefault("hist_" + side, {})
@@ -719,6 +790,11 @@ def main():
         nh = add_hist("kr", out["kr"], "c", kr_hist, cache, out["errors"])
         print(f"screen kr: {len(kr)}종목, 재무 새로 {len(need)}건, 주가 새로 {nh}건", file=sys.stderr)
         try:
+            nn = add_nh(out["kr"], out["errors"])
+            print(f"screen kr 신고가: 대기·돌파 {nn}종목", file=sys.stderr)
+        except Exception as e:
+            out["errors"].append(f"kr 신고가: {e}"[:200])
+        try:
             dart_annual(out["kr"], cache, out["errors"])
         except Exception as e:
             out["errors"].append(f"kr DART 연간: {e}"[:200])
@@ -739,7 +815,7 @@ def main():
             derive(r)
         rank_rs(out[side])
     out["src"] = {"us": "Yahoo Finance 섹터 스크리너(가격·PER·PBR·배당) · Yahoo Finance 재무 시계열(연간·분기·최근 12개월) · Yahoo Finance 일봉 1년(상대강도·거래량) · Yahoo Finance 주봉 2005년~(하락장 성적)",
-                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일) · DART 다중회사 주요계정(연간 당기순이익 4개 연도, CAN SLIM A) · Yahoo Finance 주봉 2005년~(하락장 성적)"}
+                  "kr": "네이버 증권 (시총 순위 · 종목 지표 · 연간·분기 재무 · 일봉 약 300거래일) · DART 다중회사 주요계정(연간 당기순이익 4개 연도, CAN SLIM A) · Yahoo Finance 일봉 2년(신고가 돌파, 정규장 종가) · Yahoo Finance 주봉 2005년~(하락장 성적)"}
     if not out["us"] and not out["kr"]:
         print("screen: 수집 실패, 기존 파일 유지", file=sys.stderr)
         sys.exit(1)

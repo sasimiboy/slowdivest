@@ -1014,6 +1014,10 @@ nav a[aria-current]{background:var(--ink);color:#0e141d}
 .csm{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;margin:10px 0 12px;background:#131b27}
 .csm.ok{background:#163c26}.csm.no{background:#3f1216}
 .csm .csl{width:26px;height:26px;font-size:13px;flex:none}
+.nhs{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#1c2533;color:#c9d3e0;white-space:nowrap}
+.nhs.ok{background:#4bdd89;color:#0e141d}.nhs.wt{background:#2a3446;color:#e8eef6}.nhs.na{background:#1c2533;color:#8b97a8}
+.tbl.nh td small{display:block}
+@media (max-width:640px){.scr.nh td small{white-space:normal}.scr.nh td[data-l="상태"]{grid-column:1/5}.scr.nh td:last-child{grid-row:1;grid-column:4/5;align-self:start}}
 .csm b{display:block;font-size:14.5px}.csm small{display:block;color:var(--mute);font-size:12.5px;line-height:1.5;margin-top:2px}
 .csnear{margin-top:14px}.csnear summary{cursor:pointer;font-size:14px;padding:6px 0}
 .cshelp{margin-top:12px}.cshelp summary{cursor:pointer;font-size:14px;padding:6px 0}

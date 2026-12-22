@@ -2720,6 +2720,42 @@ function bearTable(rows, mkt, cur, held) {
       <p><b>읽는 법</b> 평균 낙폭은 그 종목이 겪은 하락장마다 지수 고점 주 → 저점 주 동안의 수익률(배당 포함)을 평균한 값. 지수 대비 70% = 지수가 10% 빠질 때 평균 7% 빠짐. 구간별 숫자에서 초록 = 그 하락장에서 지수보다 덜 빠짐, 빨강 = 지수보다 더 빠짐.</p>
       <p><b>한계</b> 저점에서 ${B.up}% 넘게 반등해야 하락장이 끝난 것으로 봄. 마지막 구간이 아직 반등 전이면 진행 중인 하락장. 상장한 지 오래되지 않은 종목은 겪은 하락장이 적어 빠집니다. 지금 시총 상위에 살아남은 종목만 보므로 실제보다 좋게 보입니다. 덜 빠지는 종목은 반등장에서도 덜 오르는 경우가 많습니다.</p></details>` : '');
 }
+// ---------- 신고가 돌파 (한국 전용, scripts/fetch_screen.py kr_nh가 계산) ----------
+const NHST = {bo: ['돌파 확인', 'ok'], wait: ['돌파 대기', 'wt'], old: ['돌파 4~10일째', 'na'], nv: ['거래량 부족 돌파', 'na']};
+const NHORD = {bo: 0, wait: 1, old: 2, nv: 3};
+function nhPick(all) {
+  return all.filter(r => r.nh && NHST[r.nh.st] && (!fst.ind || r.s === fst.ind)).sort((a, b) => {
+    const x = a.nh, y = b.nh;
+    if (x.st !== y.st) return NHORD[x.st] - NHORD[y.st];
+    if (x.st === 'wait') return x.gap - y.gap;
+    return x.age - y.age || (y.vx || 0) - (x.vx || 0);
+  });
+}
+function nhTable(rows, mkt, held) {
+  if (mkt === 'US') return '<p class="panel csnone">이 프리셋은 한국 전용입니다. 미국은 같은 검증(2018~2026, 875종목)에서 신고가 돌파·근접 종목이 시장보다 못해서 넣지 않았습니다.</p>';
+  const a = M && M.symbols && M.symbols['^KS11'], s = a && a.sig && a.sig.state, up = s && fin(s.p200) ? s.p200 > 0 : null;
+  const reg = up === null ? '' : `<div class="csm ${up ? 'ok' : 'no'}"><span class="csl ${up ? 'ok' : 'no'}">M</span><div><b>코스피 200일선 ${up ? '위' : '아래'}</b><small>${up ? '검증에서 효과가 확인된 국면입니다 (돌파 확인 뒤 20일 초과 +2.0%p).' : '이 국면에서는 돌파 확인도 초과 수익이 통계적으로 확인되지 않았습니다 (+0.9%p, 유의하지 않음). 참고만 하세요.'}</small></div></div>`;
+  const row = r => {
+    const h = r.nh, [lab, cls] = NHST[h.st], brk = h.st !== 'wait';
+    const sub = brk ? `${h.d.slice(5).replace('-', '/')} 돌파 · ${h.age ? h.age + '거래일째' : '오늘'}${h.st === 'old' ? ' · 효과 약해짐' : h.st === 'nv' ? ' · 검증상 효과 없음' : ''}` : `고점까지 +${num(h.gap, 1)}%`;
+    return `<tr>
+    <td><button type="button" class="lnk" data-fopen="${esc(r.c)}">${esc(r.n)}</button><small>${esc(r.s || '')} · ${capTxt(r, mkt)}</small></td>
+    <td data-l="상태"><span class="nhs ${cls}">${lab}</span><small>${sub}</small></td>
+    <td class="n" data-l="종가">${won(h.c)}<small>${esc(h.asof.slice(5).replace('-', '/'))} 정규장</small></td>
+    <td class="n" data-l="돌파 기준">${brk ? won(h.bp) + '<small>돌파일 종가</small>' : won(h.hp) + '<small>52주 종가 고점 · 종가로 넘어야 함</small>'}</td>
+    <td class="n" data-l="무효선">${brk ? won(h.stop) + `<small>지금보다 ${pct((h.stop / h.c - 1) * 100)}</small>` : '—<small>돌파 뒤 정해짐</small>'}</td>
+    <td class="n" data-l="돌파일 거래량">${brk && fin(h.vx) ? num(h.vx, 1) + '배' + `<small>50일 평균 대비 · 1.5배 이상이어야 확인</small>` : '—'}</td>
+    <td>${pbuyCell(r, mkt, held)}</td></tr>`;
+  };
+  return reg + (rows.length ? `<div class="ftbl"><table class="tbl stbl scr nh"><thead><tr><th>종목</th><th>상태</th><th>종가</th><th>돌파 기준</th><th>무효선</th><th>돌파일 거래량</th><th></th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>` : '<p class="panel csnone">지금 돌파 확인·대기 종목이 없습니다. 고점 근처 종목이 적은 하락 국면에서는 자주 비어 있습니다.</p>')
+    + `<details class="fhelp"><summary>판정 기준과 검증 결과</summary>
+      <p><b>돌파 확인</b> 종가가 직전 252거래일(약 1년) 종가 최고값을 넘은 날, 거래량이 직전 50일 평균의 1.5배 이상이고 그날부터 3거래일 이내. 직전 돌파에서 20거래일이 지나야 새 돌파로 셉니다.</p>
+      <p><b>돌파 대기</b> 종가가 52주 종가 고점의 95% 이상이고 아직 넘지 못한 종목. 지켜볼 목록이고, 넘는 날 거래량이 붙는지를 봅니다.</p>
+      <p><b>4~10일째 · 거래량 부족 돌파</b> 참고용 표시. 돌파 뒤 무효선(돌파일 종가 −8%)을 종가로 깬 종목은 목록에서 뺍니다.</p>
+      <p><b>검증</b> 한국 시총 상위 293종목, Yahoo 일봉 2018~2026, 같은 날 전체 종목 대비 이후 20일 수익률(매매비용 0.3% 차감). 돌파 확인 당일 +1.44%p(t=3.1), 3거래일 뒤 +0.62%p로 줄어듦. 코스피 200일선 위 +1.8~2.0%p, 아래 +0.5~0.9%p(유의하지 않음). 돌파 대기 +0.18%p(유의하지 않음), 거래량 없는 돌파 −0.29%p. 돌파 확인 종목도 44%는 20일 안에 무효선까지 빠졌고, 시장보다 나은 종목은 44%였습니다(평균은 크게 오른 일부가 끌어올림).</p>
+      <p><b>한계</b> 지금 시총 상위 종목만으로 과거를 시험해 생존 편향이 있습니다. 기간이 약 9년으로 짧습니다. 상장 1년 남짓 안 된 종목과 매각·공개매수로 가격이 묶인 종목(20일 변동성이 1년 평균의 1/3 미만)은 뺍니다. 종가는 네이버 대신 Yahoo 정규장 종가를 씁니다(네이버 일봉은 시간외 가격이 섞이는 날이 있음).</p>
+      <p>신고가 매수와 −8% 손절은 우리 규칙(개별주에 새 돈을 넣지 않음)과 다릅니다. 이 프리셋은 관찰용이고, 실제 매수는 12/31 안건으로만 다룹니다.</p></details>`;
+}
 // ---------- 테마 흐름: 네이버 테마별로 돈이 몰리는 곳 (scripts/fetch_themes.py가 계산) ----------
 let TH = null, thLoading = false;
 const modeSeg = () => `<div class="seg fmode" role="tablist">${[['screen', '조건 검색'], ['theme', '테마 흐름']].map(([k, n]) => `<button type="button" role="tab" data-fmode="${k}" aria-selected="${(fst.mode || 'screen') === k}">${n}</button>`).join('')}</div>`;
@@ -2784,7 +2820,8 @@ function renderFind() {
   const made = SC.made ? new Date(SC.made).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
   const held = new Set(paper().filter(p => !p.xd).map(p => p.mkt + ':' + p.c));
   const cur = mkt === 'US' ? 'USD' : 'KRW';
-  const nOn = SP.fields.filter(d => fin(fst.f[d.id])).length, isCS = fst.preset === 'canslim';
+  const nOn = SP.fields.filter(d => fin(fst.f[d.id])).length, isCS = fst.preset === 'canslim', isNH = fst.preset === 'nh';
+  const nhRows = isNH ? (mkt === 'KR' ? nhPick(all) : []) : null;
   box.innerHTML = `${modeSeg()}
   <div class="fbar2">
     <div class="seg" role="tablist">${['US', 'KR'].map(m => `<button type="button" role="tab" data-mkt="${m}" aria-selected="${m === mkt}">${m === 'US' ? '미국' : '한국'}</button>`).join('')}</div>
@@ -2792,7 +2829,7 @@ function renderFind() {
   </div>
   <div class="pchips">${SP.presets.map(p => `<button type="button" data-pre="${p.id}" aria-pressed="${p.id === fst.preset}">${esc(p.n)}</button>`).join('')}<button type="button" data-pre="" aria-pressed="${!fst.preset}">직접 설정</button></div>
   ${pre ? `<p class="pdesc">${esc(pre.d)}</p><p class="psrc">근거: ${esc(pre.src)}</p>` : '<p class="pdesc">아래 칸을 직접 바꿔 보세요. 비운 칸은 조건에서 빠집니다.</p>'}
-  <details class="panel fpanel"${fst.open ? ' open' : ''}><summary>조건 ${nOn}개${fst.ind ? ' · ' + esc(fst.ind) : ''} · 펼쳐서 바꾸기</summary>
+  ${isNH ? '' : `<details class="panel fpanel"${fst.open ? ' open' : ''}><summary>조건 ${nOn}개${fst.ind ? ' · ' + esc(fst.ind) : ''} · 펼쳐서 바꾸기</summary>
     <div class="fgrid">${SP.fields.filter(d => d.op !== 'flag').map(d => `<label>${esc(d.lab)}<span><input type="number" inputmode="decimal" step="any" data-ff="${d.id}" value="${fin(fst.f[d.id]) ? fst.f[d.id] : ''}" placeholder="제한 없음">${d.u ? `<i>${d.u}</i>` : ''}</span></label>`).join('')}
       <label>산업<span><select data-ind><option value="">전체</option>${inds.map(s => `<option${s === fst.ind ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></span></label>
       ${SP.fields.filter(d => d.op === 'flag').map(d => `<label class="fchk"><input type="checkbox" data-fflag="${d.id}"${fst.f[d.id] === 1 ? ' checked' : ''}> ${esc(d.lab)}</label>`).join('')}
@@ -2803,11 +2840,11 @@ function renderFind() {
       <p><b>금융업</b> 은행·보험·증권은 예금·보험금이 부채로 잡혀 부채비율이 원래 수백~수천%이고 영업이익 개념도 다릅니다. 그래서 두 조건은 금융업에 적용하지 않고, PBR·ROE로 봅니다.</p>
       <p><b>해외 기업</b> 미국 목록에서 ‘해외’ 표시는 미국에 상장된 외국 회사(ADR 등)입니다. 비율 지표는 통화와 무관해 그대로 비교할 수 있습니다.</p>
     </div>
-  </details>
-  <div class="fres"><b>${rows.length}개</b> <span class="sub">/ ${all.length}</span>
-    <select data-sort aria-label="정렬">${Object.entries(SP.sorts).map(([k, n]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></div>
-  ${isCS ? csTable(rows, mkt, cur, held, all) : fst.preset === 'bear' ? bearTable(rows, mkt, cur, held) : stdTable(rows, mkt, cur, held)}
-  ${rows.length > 150 ? '<p class="sub">상위 150개만 표시. 조건을 좁혀 보세요.</p>' : ''}
+  </details>`}
+  <div class="fres"><b>${isNH ? nhRows.length : rows.length}개</b> <span class="sub">/ ${all.length}</span>
+    ${isNH ? '<span class="sub">돌파 확인 → 대기 순</span>' : `<select data-sort aria-label="정렬">${Object.entries(SP.sorts).map(([k, n]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`}</div>
+  ${isNH ? nhTable(nhRows, mkt, held) : isCS ? csTable(rows, mkt, cur, held, all) : fst.preset === 'bear' ? bearTable(rows, mkt, cur, held) : stdTable(rows, mkt, cur, held)}
+  ${!isNH && rows.length > 150 ? '<p class="sub">상위 150개만 표시. 조건을 좁혀 보세요.</p>' : ''}
   <p class="sub">출처: ${esc((SC.src || {})[mkt === 'US' ? 'us' : 'kr'] || '')}. 하루 2번(07:10·16:10) 갱신, 재무는 7일마다 새로 받습니다.</p>`;
   renderAuto(); renderPaper();
 }
